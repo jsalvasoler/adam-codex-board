@@ -39,6 +39,7 @@ import {
   listTasks,
   moveTask as moveTaskRequest,
   publishHostRuntime,
+  openNativeTaskChat,
   removeTaskRelation,
   resolveTaskboardUrl,
   resolveTaskboardWebSocketUrl,
@@ -104,7 +105,6 @@ import {
 import { buildIssueUrl, readIssueIdentifier } from "./issueRoute";
 import {
   getTaskboardI18n,
-  resolveTaskboardLanguage,
   taskStatusLabel,
   TaskboardLanguageProvider,
 } from "./i18n";
@@ -738,10 +738,9 @@ export function App() {
   const undoShortcut = navigator.userAgent.includes("Macintosh") ? "⌘Z" : "Ctrl+Z";
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
   const [hostContext, setHostContext] = useState<HostContext | null>(null);
+  const [codexHostNames, setCodexHostNames] = useState<Record<string, string>>({});
   const [hostConnectionRevision, setHostConnectionRevision] = useState(0);
-  const language = resolveTaskboardLanguage(
-    hostContext?.language ?? query.get("lang") ?? navigator.language,
-  );
+  const language = "en";
   const { locale, text } = getTaskboardI18n(language);
   const [embeddedFrameChallenge, setEmbeddedFrameChallengeState] = useState("");
   const [developmentScan, setDevelopmentScan] = useState<DevelopmentScan>({ workspacePath: null, contexts: [] });
@@ -1225,12 +1224,24 @@ export function App() {
       ...sortedChoices.filter((project) => project.issueCount === 0),
     ];
   }, [hostContext?.projects, projectCodexIdentities, projects, recentProjectIds, text]);
+  function projectChoiceLabel(project: ProjectChoice): string {
+    const hostId = project.codexIdentity?.codexHostId;
+    if (!hostId) return project.name;
+    if (hostId === "local") return `${project.name} · ${text("本机", "Local")}`;
+    const hostAlias = hostId.replace(/^remote-ssh-codex-managed:/, "");
+    const hostName = Object.hasOwn(codexHostNames, hostId) ? codexHostNames[hostId] : undefined;
+    const hostLabel = hostName ?? (/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(hostAlias)
+      ? `${text("未知主机", "Unknown host")} (${hostAlias.slice(0, 8)})`
+      : hostAlias);
+    return `${project.name} · ${hostLabel}`;
+  }
+
   const projectMenuCandidates = projectChoices.filter(
     (project) => project.id !== GLOBAL_PROJECT_ID || project.issueCount > 0,
   );
   const projectMenuNeedle = projectMenuSearch.trim().toLocaleLowerCase();
   const projectMenuChoices = projectMenuNeedle
-    ? projectMenuCandidates.filter((project) => project.name.toLocaleLowerCase().includes(projectMenuNeedle))
+    ? projectMenuCandidates.filter((project) => projectChoiceLabel(project).toLocaleLowerCase().includes(projectMenuNeedle))
     : projectMenuCandidates;
   const firstEmptyProjectId = projectMenuChoices.find((project) => project.issueCount === 0)?.id ?? null;
   const hasProjectsWithIssues = projectMenuChoices.some((project) => project.issueCount > 0);
@@ -1241,7 +1252,7 @@ export function App() {
   const createTargetProjects = projectChoices.flatMap((choice) => {
     const project = projects.find((candidate) => candidate.id === choice.id);
     return project && project.source !== "jira"
-      ? [{ id: choice.id, name: choice.name }]
+      ? [{ id: choice.id, name: projectChoiceLabel(choice) }]
       : [];
   });
   const closeContextMenu = useCallback(() => setContextMenu(null), []);
@@ -1947,7 +1958,7 @@ export function App() {
       current?.operation === "initial" ? { ...current, requestId } : current
     ));
     try {
-      const [nextProjects, metadata, workspaces] = await Promise.all([
+      const [nextProjects, metadata, { workspaces, hostNames }] = await Promise.all([
         listProjects(signal),
         getTaskboardMetadata(signal),
         listDeviceWorkspaces(signal),
@@ -1969,6 +1980,7 @@ export function App() {
           ? current
           : metadata
       ));
+      setCodexHostNames(hostNames ?? {});
       setManageTaskboardSkillPath(metadata.manageTaskboardSkillPath ?? "");
       setLocalAiChatAvailable(metadata.capabilities?.localAiChat === true);
       setDeviceWorkspacePaths((current) => {
@@ -3122,6 +3134,19 @@ export function App() {
   }
 
   async function openTaskInThread(task: Task) {
+    if (host === "native-plugin") {
+      if (openingThreadTaskId) return;
+      setOpeningThreadTaskId(task.id);
+      setActionError(null);
+      try {
+        await openNativeTaskChat(task.id);
+      } catch (error) {
+        setActionError(errorMessage(error));
+      } finally {
+        setOpeningThreadTaskId(null);
+      }
+      return;
+    }
     if (task.threadBinding) {
       openThread(task.threadBinding);
       return;
@@ -3638,7 +3663,7 @@ export function App() {
                             }}
                           >
                             <TaskboardIcon className="project-avatar" name="projectFolder" />
-                            <span>{project.name}</span>
+                            <span>{projectChoiceLabel(project)}</span>
                             {project.id === selectedProjectId && <span className="project-menu-check" aria-hidden="true"><LinearIcon name="check" /></span>}
                           </button>
                         </Fragment>
@@ -3808,9 +3833,7 @@ export function App() {
                     <div className="gantt-view-menu" role="menu">
                       {GANTT_ZOOM_OPTIONS.map((value) => (
                         <button type="button" role="menuitemradio" aria-checked={ganttZoom === value} className={ganttZoom === value ? "active" : ""} onClick={() => { setGanttZoom(value); setGanttViewMenuOpen(false); }} key={value}>
-                          <span>{language === "zh"
-                            ? { day: "日视图", week: "周视图", month: "月视图" }[value]
-                            : { day: "Day", week: "Week", month: "Month" }[value]}</span>
+                          <span>{{ day: "Day", week: "Week", month: "Month" }[value]}</span>
                           {ganttZoom === value && <LinearIcon name="check" />}
                         </button>
                       ))}
@@ -3877,7 +3900,7 @@ export function App() {
           <TaskDetail
             projectOptions={projectChoices.filter(project => project.id === detailTask.projectId || !project.codexIdentity?.workspacePath.includes("/Claude/scratch-workspaces/")).map(project => ({
               id: project.id,
-              label: project.codexIdentity ? `${project.name} · ${project.codexIdentity.codexHostId === "local" ? text("本机", "Local") : project.codexIdentity.codexHostId.replace("remote-ssh-codex-managed:", "")}` : project.name,
+              label: projectChoiceLabel(project),
             }))}
             onSelectProject={selectTaskProject}
             onCreateProject={createTaskBoardProject}

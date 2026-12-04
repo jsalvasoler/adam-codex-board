@@ -1213,17 +1213,29 @@ function codexProjectRoot(state, projectId) {
   return typeof root === "string" && root.trim() ? root : null;
 }
 
-async function readCodexProjectWorkspaces(codexStatePath) {
+async function readCodexDeviceWorkspaces(codexStatePath, includeHostNames) {
   try {
     const state = JSON.parse(await readFile(codexStatePath, "utf8"));
     const projects = state["local-projects"];
-    if (!projects || typeof projects !== "object" || Array.isArray(projects)) return {};
-    return Object.fromEntries(Object.keys(projects).flatMap((projectId) => {
+    const projectIds = projects && typeof projects === "object" && !Array.isArray(projects)
+      ? Object.keys(projects)
+      : [];
+    const workspaces = Object.fromEntries(projectIds.flatMap((projectId) => {
       const root = codexProjectRoot(state, projectId);
       return root ? [[projectId, root]] : [];
     }));
+    const connections = state["codex-managed-remote-connections"];
+    if (!includeHostNames || !Array.isArray(connections)) return { workspaces };
+    const hostNames = Object.fromEntries(connections.flatMap((connection) => {
+      const hostId = typeof connection?.hostId === "string" ? connection.hostId.trim() : "";
+      const displayName = typeof connection?.displayName === "string" ? connection.displayName.trim() : "";
+      const alias = typeof connection?.alias === "string" ? connection.alias.trim() : "";
+      const name = displayName || alias;
+      return hostId && name ? [[hostId, name]] : [];
+    }));
+    return { workspaces, hostNames };
   } catch {
-    return {};
+    return { workspaces: {} };
   }
 }
 
@@ -1852,6 +1864,15 @@ export function createTaskboardServer(options = {}) {
         if (resolved.central) throw new ApiError(409, "LOCAL_COMPANION_REQUIRED", "This operation needs the optional local connector");
         assertLoopbackRequest(request);
       }
+      const nativeTaskChat = pathname.match(/^\/api\/local\/tasks\/([^/]+)\/open-chat$/);
+      if (nativeTaskChat && options.openNativeTaskChat) {
+        if (request.method !== "POST") return methodNotAllowed(response, ["POST"]);
+        if (request.headers["x-taskboard-action"] !== "open-chat") {
+          throw new ApiError(400, "INVALID_ACTION", "Missing open-chat action header");
+        }
+        const result = await options.openNativeTaskChat(decodeURIComponent(nativeTaskChat[1]));
+        return sendJson(response, 200, { threadId: result.threadId });
+      }
       const isMachineCapabilityRoute = pathname === "/api/meta"
         || pathname === "/api/device-workspaces"
         || isDevelopmentContextsRoute;
@@ -2341,9 +2362,10 @@ export function createTaskboardServer(options = {}) {
         if ([...url.searchParams.keys()].length > 0) {
           throw new ApiError(400, "UNKNOWN_QUERY_PARAMETER", "GET /api/device-workspaces does not accept query parameters");
         }
-        return sendJson(response, 200, {
-          workspaces: resolved.central ? {} : await readCodexProjectWorkspaces(resolved.codexStatePath),
-        });
+        const deviceWorkspaces = resolved.central
+          ? { workspaces: {} }
+          : await readCodexDeviceWorkspaces(resolved.codexStatePath, isLoopbackAddress(request.socket.remoteAddress));
+        return sendJson(response, 200, deviceWorkspaces);
       }
 
 

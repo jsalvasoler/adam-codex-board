@@ -443,12 +443,16 @@ export function subscribeAiChatThread(
   return () => source.close();
 }
 
-export async function listDeviceWorkspaces(signal?: AbortSignal): Promise<Record<string, string>> {
+interface DeviceWorkspaces {
+  workspaces: Record<string, string>;
+  hostNames?: Record<string, string>;
+}
+
+export async function listDeviceWorkspaces(signal?: AbortSignal): Promise<DeviceWorkspaces> {
   try {
-    const data = await request<{ workspaces: Record<string, string> }>("/api/device-workspaces", { signal });
-    return data.workspaces;
+    return await request<DeviceWorkspaces>("/api/device-workspaces", { signal });
   } catch (error) {
-    if (error instanceof ApiError && error.code === "LOCAL_COMPANION_REQUIRED") return {};
+    if (error instanceof ApiError && error.code === "LOCAL_COMPANION_REQUIRED") return { workspaces: {} };
     throw error;
   }
 }
@@ -573,6 +577,13 @@ async function listTasksByArchive(
 
 export function listTasks(projectId?: string, signal?: AbortSignal): Promise<Task[]> {
   return listTasksByArchive(projectId, "false", signal);
+}
+
+export function openNativeTaskChat(taskId: string) {
+  return request<{ threadId: string }>(`/api/local/tasks/${encodeURIComponent(taskId)}/open-chat`, {
+    method: "POST",
+    headers: { "X-Taskboard-Action": "open-chat" },
+  });
 }
 
 export async function getTask(taskId: string, signal?: AbortSignal): Promise<Task> {

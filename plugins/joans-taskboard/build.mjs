@@ -1,0 +1,17 @@
+import { build } from "esbuild";
+import { cp, mkdir, writeFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+
+execFileSync("npm", ["run", "build:web"], {cwd:"../..", stdio:"inherit"});
+await cp("../../dist/web","package/web",{recursive:true});
+await cp("../../skills/manage-taskboard","package/skills/manage-taskboard",{recursive:true});
+await mkdir("package/runtime",{recursive:true});
+await cp("../../server/codex-slash-commands-0.139.0.json","package/runtime/codex-slash-commands-0.139.0.json");
+await build({
+  entryPoints:{"runtime/server":"server.mjs","runtime/ai-turn-owner":"../../server/ai-turn-owner.mjs","cli/taskctl":"../../cli/taskctl.mjs"},
+  bundle:true,platform:"node",format:"esm",outdir:"package",outExtension:{".js":".mjs"},
+  banner:{js:'import {createRequire} from "node:module"; const require=createRequire(import.meta.url);'}
+});
+await writeFile("package/.mcp.json",JSON.stringify({mcpServers:{"joans-taskboard":{command:"./launch",cwd:"."}}},null,2)+"\n");
+
+await build({entryPoints:["ui.js"],bundle:true,format:"esm",minify:true,outfile:"package/runtime/handshake.js"});

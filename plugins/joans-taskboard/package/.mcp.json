@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "joans-taskboard": {
+      "command": "./launch",
+      "cwd": "."
+    }
+  }
+}

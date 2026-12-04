@@ -17,8 +17,9 @@ export class CodexAppServerError extends Error {
 }
 
 export class CodexAppServer {
-  constructor({ executable, processEnv = process.env, requestTimeoutMs } = {}) {
+  constructor({ executable, commandPrefix = [], processEnv = process.env, requestTimeoutMs } = {}) {
     this.executable = executable;
+    this.commandPrefix = commandPrefix;
     this.processEnv = withoutTaskboardLauncherEnvironment(processEnv);
     this.requestTimeoutMs = requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
     this.child = null;
@@ -94,7 +95,7 @@ export class CodexAppServer {
     if (this.child && this.child.exitCode === null && this.child.signalCode === null) return this.child;
 
     const starting = new Promise((resolve, reject) => {
-      const command = executableCommand(this.executable, ["app-server", "--stdio"]);
+      const command = executableCommand(this.executable, [...this.commandPrefix, "app-server", "--stdio"]);
       const child = spawn(command.executable, command.args, {
         env: this.processEnv,
         stdio: ["pipe", "pipe", "pipe"],
