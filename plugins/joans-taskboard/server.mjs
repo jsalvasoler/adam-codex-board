@@ -18,7 +18,7 @@ try { settings = JSON.parse(await readFile(join(stateDir, "settings.json"), "utf
 catch (error) { if (error.code !== "ENOENT") throw error; }
 const greetingName = settings.greetingName || userInfo().username;
 const dashboardTitle = settings.dashboardTitle || "Taskboard";
-const server = new McpServer({name:"joans-taskboard", version:"0.8.1"});
+const server = new McpServer({name:"joans-taskboard", version:"0.8.2"});
 const uri = "ui://joans-taskboard/board.html";
 const packageFile = relative => fileURLToPath(new URL(relative, import.meta.url));
 const token = randomUUID();

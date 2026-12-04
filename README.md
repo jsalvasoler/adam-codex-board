@@ -3,7 +3,7 @@
 This fork packages the board as a desktop plugin. Add the versioned Git marketplace and install the plugin with the Codex CLI:
 
 ```sh
-codex plugin marketplace add jsalvasoler/adam-codex-board --ref taskboard-plugin-v0.8.1
+codex plugin marketplace add jsalvasoler/adam-codex-board --ref taskboard-plugin-v0.8.2
 codex plugin add joans-taskboard@joan-taskboard-lab
 ```
 

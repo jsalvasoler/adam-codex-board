@@ -1,3 +1,4 @@
+import codexAgentLogo from "../assets/codex-agent-logo.png";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import "./DashboardView.css";
@@ -274,7 +275,7 @@ function DashboardSummary({
           aria-label={summaryReady ? summary : text("Codex 正在整理项目总结", "Codex is preparing the project summary")}
         >{displayedSummary}</p>
       </div>
-      <img className="dashboard-codex-mark" src="codex-agent-logo.png" alt="" aria-hidden="true" />
+      <img className="dashboard-codex-mark" src={codexAgentLogo} alt="" aria-hidden="true" />
     </section>
   );
 }

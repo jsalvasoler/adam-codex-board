@@ -53246,7 +53246,7 @@ try {
 }
 var greetingName = settings.greetingName || userInfo().username;
 var dashboardTitle = settings.dashboardTitle || "Taskboard";
-var server = new McpServer({ name: "joans-taskboard", version: "0.8.1" });
+var server = new McpServer({ name: "joans-taskboard", version: "0.8.2" });
 var uri = "ui://joans-taskboard/board.html";
 var packageFile = (relative) => fileURLToPath3(new URL(relative, import.meta.url));
 var token = randomUUID7();
