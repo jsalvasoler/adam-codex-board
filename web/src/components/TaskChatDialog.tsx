@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from "react";
 
 export interface ChatOptions {
   hosts: { id: string; name: string }[];
-  chats: { threadId: string; hostId: string; cwd: string; projectName?: string }[];
+  partialErrors?: string[];
+  chats: { threadId: string; hostId: string; cwd: string; title?: string; parentThreadId?: string }[];
 }
 interface Project { id: string; name: string; cwd: string }
 export type ChatTarget = { hostId: string; threadId: string } | { hostId: string; projectId: string; cwd: string; useWorktree: boolean };
 
-export function TaskChatDialog({ options, title, newChat, onOpen, onClose }: {
+export function TaskChatDialog({ taskId, options: initialOptions, title, newChat, onOpen, onClose }: {
+  taskId: string;
   options: ChatOptions;
   title: string;
   newChat: boolean;
@@ -15,7 +17,39 @@ export function TaskChatDialog({ options, title, newChat, onOpen, onClose }: {
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [creating, setCreating] = useState(newChat || !options.chats.length);
+  const [creating, setCreating] = useState(newChat);
+  const [options, setOptions] = useState(initialOptions);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState("");
+  const refresh = useRef<() => void>(() => {});
+  useEffect(() => {
+    if (creating) return;
+    let active = true;
+    let pending = false;
+    async function refreshList() {
+      if (pending || document.hidden) return;
+      pending = true;
+      setRefreshing(true);
+      try {
+        const latest = await window.taskboardPanel!.call<ChatOptions>("task_chat_options", {taskId, discoverForks:true});
+        if (active) { setOptions(latest); setRefreshError(""); }
+      } catch (e) {
+        if (active) setRefreshError(e instanceof Error ? e.message : String(e));
+      } finally {
+        pending = false;
+        if (active) setRefreshing(false);
+      }
+    }
+    refresh.current = refreshList;
+    void refreshList();
+    const timer = window.setInterval(refreshList, 30_000);
+    document.addEventListener("visibilitychange", refreshList);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshList);
+    };
+  }, [taskId, creating]);
   const [hostId, setHostId] = useState("");
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectKey, setProjectKey] = useState("");
@@ -44,7 +78,7 @@ export function TaskChatDialog({ options, title, newChat, onOpen, onClose }: {
   const project = projects.find(p => workspaceKey(p) === projectKey);
   return <dialog ref={dialog} className="task-chat-dialog" aria-labelledby="chat-picker-title"
     onCancel={event => { event.preventDefault(); if (!opening) onClose(); }}>
-    <h2 id="chat-picker-title">{creating ? "Start a task chat" : "Task chats"}</h2>
+    <h2 id="chat-picker-title">{creating ? "Start a task chat" : "Linked chats"}</h2>
     <p>{title}</p>
     {creating ? <>
       <label>Host<select aria-label="Host" value={hostId} disabled={opening} onChange={e => {
@@ -63,12 +97,27 @@ export function TaskChatDialog({ options, title, newChat, onOpen, onClose }: {
         <option value="existing">Existing project folder</option>
       </select></label>
       {hostId && !loading && !error && !projects.length && <p>No Codex projects on this host.</p>}
-    </> : options.chats.map(c => <button key={c.hostId + c.threadId} type="button" className="button"
-      disabled={opening} onClick={() => void open({hostId:c.hostId,threadId:c.threadId})}>
-      {options.hosts.find(h => h.id === c.hostId)?.name || c.hostId} · {c.cwd} · {c.threadId.slice(-8)}
-    </button>)}
+    </> : <>
+      <div className="linked-chat-list">
+        {options.chats.map(chat => {
+          const parent = chat.parentThreadId && options.chats.find(other =>
+            other.hostId === chat.hostId && other.threadId === chat.parentThreadId);
+          const host = options.hosts.find(entry => entry.id === chat.hostId);
+          return <button key={chat.hostId + chat.threadId} type="button" className="linked-chat-row"
+            title={chat.cwd} disabled={opening} onClick={() => void open({hostId:chat.hostId, threadId:chat.threadId})}>
+            <strong>{chat.title || `Chat ${chat.threadId.slice(-8)}`}</strong>
+            <span>{host?.name || chat.hostId} · {chat.threadId.slice(-8)}</span>
+            {chat.parentThreadId && <span>Fork of {parent && parent.title || chat.parentThreadId.slice(-8)}</span>}
+          </button>;
+        })}
+      </div>
+      {!options.chats.length && <p role="status">{refreshing ? "Checking linked chats…" : "No linked chats yet."}</p>}
+      {options.partialErrors?.map(message => <p role="status" key={message}>{message}</p>)}
+      {refreshError && <p role="alert">{refreshError}</p>}
+    </>}
     {error && <p role="alert">{error}</p>}
-    <footer><button type="button" className="button" onClick={onClose} disabled={opening}>Cancel</button>
+    <footer><button type="button" className="button" onClick={onClose} disabled={opening}>{creating ? "Cancel" : "Close"}</button>
+      {!creating && <button type="button" className="button" disabled={refreshing || opening} onClick={() => refresh.current()}>{refreshing ? "Refreshing…" : "Refresh"}</button>}
       {creating ? <button type="button" className="button primary" disabled={!project || opening}
         onClick={() => project && void open({hostId,projectId:project.id,cwd:project.cwd,useWorktree})}>{opening ? "Opening…" : "Start chat"}</button>
         : <button type="button" className="button primary" disabled={opening} onClick={() => setCreating(true)}>New chat…</button>}

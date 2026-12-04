@@ -9802,3 +9802,19 @@ kbd {
 .task-chat-dialog label { display: grid; gap: 6px; margin: 16px 0; }
 .task-chat-dialog select { width: 100%; padding: 8px; }
 .task-chat-dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+
+.linked-chat-list { display: grid; gap: 6px; }
+.linked-chat-row {
+  display: grid;
+  gap: 3px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  padding: 10px 12px;
+  border: 1px solid #8885;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.linked-chat-row:hover { background: #8881; }
+.linked-chat-row span { font-size: 12px; }

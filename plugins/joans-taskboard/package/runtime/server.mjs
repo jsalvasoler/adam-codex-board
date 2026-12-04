@@ -52953,7 +52953,10 @@ function chatDatabase() {
   db.exec(`PRAGMA busy_timeout=5000;
     CREATE TABLE IF NOT EXISTS task_chats (
       task TEXT NOT NULL, host TEXT NOT NULL, cwd TEXT NOT NULL, thread TEXT NOT NULL,
-      project TEXT NOT NULL, PRIMARY KEY(task,host,thread))`);
+      project TEXT NOT NULL, PRIMARY KEY(task,host,thread));
+    CREATE TABLE IF NOT EXISTS task_chat_lineage (
+      task TEXT NOT NULL, host TEXT NOT NULL, thread TEXT NOT NULL,
+      parent TEXT, title TEXT, cwd TEXT NOT NULL, PRIMARY KEY(task,host,thread))`);
   return db;
 }
 function taskChatOptions(taskId) {
@@ -52971,16 +52974,113 @@ function taskChatOptions(taskId) {
     }
     if (task.threadId) chats.push({ threadId: task.threadId, hostId: task.hostId, cwd: task.cwd || "" });
     chats.push(...task.commentChats);
+    const lineage = db.prepare(`SELECT thread AS threadId, host AS hostId, parent AS parentThreadId, title, cwd
+      FROM task_chat_lineage WHERE task=? ORDER BY rowid`).all(taskId);
+    const metadata = new Map(lineage.map((row) => [JSON.stringify([row.hostId, row.threadId]), row]));
+    chats.push(...lineage);
     const seen = /* @__PURE__ */ new Set();
     return { hosts, chats: chats.filter((chat) => {
       const key = JSON.stringify([chat.hostId, chat.threadId]);
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
-    }) };
+    }).map((chat) => ({ ...metadata.get(JSON.stringify([chat.hostId, chat.threadId])), ...chat })) };
   } finally {
     db.close();
   }
+}
+var forkParents = /* @__PURE__ */ new Map();
+async function discoverHostForks(taskId, hostId, roots) {
+  const api = appServer(hostId);
+  const index = /* @__PURE__ */ new Map();
+  let unreadable = false;
+  const timestamp = (id2) => /^[a-f0-9]{8}-[a-f0-9]{4}-7/i.test(id2) ? id2.slice(0, 13).toLowerCase() : "";
+  const earliest = roots.map((chat) => timestamp(chat.threadId)).sort()[0];
+  const candidates = /* @__PURE__ */ new Map();
+  try {
+    for (const archived of [false, true]) {
+      let cursor;
+      do {
+        const page = await api.request("thread/list", {
+          archived,
+          cursor,
+          limit: 100,
+          modelProviders: [],
+          useStateDbOnly: true,
+          currentAccountOnly: true,
+          sourceKinds: ["cli", "vscode", "exec", "appServer", "unknown", "subAgent", "subAgentReview", "subAgentCompact", "subAgentThreadSpawn", "subAgentOther"]
+        });
+        for (const thread of page.data) candidates.set(thread.id, thread);
+        cursor = page.nextCursor;
+      } while (cursor);
+    }
+    const rolloutIds = await hostCommand(hostId, ["sh", "-ec", `
+      base="\${CODEX_HOME:-$HOME/.codex}"
+      for dir in "$base/sessions" "$base/archived_sessions"; do
+        if test -d "$dir"; then find "$dir" -type f -name 'rollout-*.jsonl'; fi
+      done | sed -nE 's/.*-([[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12})[.]jsonl$/\\1/p'
+    `], { maxBuffer: 32 * 1024 * 1024 });
+    for (const id2 of [...rolloutIds.trim().split("\n"), ...roots.map((root) => root.threadId)]) {
+      if (id2 && !candidates.has(id2)) candidates.set(id2, { id: id2 });
+    }
+    const entries = [...candidates.values()].filter((thread) => {
+      const created = timestamp(thread.id);
+      return !created || !earliest || created >= earliest;
+    });
+    for (let offset = 0; offset < entries.length; offset += 8) {
+      await Promise.all(entries.slice(offset, offset + 8).map(async (thread) => {
+        const key = JSON.stringify([hostId, thread.id]);
+        const cached2 = forkParents.get(key);
+        if (cached2) {
+          index.set(thread.id, { thread: thread.cwd ? thread : cached2.thread, parent: cached2.parent });
+          return;
+        }
+        try {
+          const result = await api.request("thread/read", { threadId: thread.id, includeTurns: false });
+          const { id: id2, cwd, name, forkedFromId, preview } = result.thread;
+          const row = { thread: { id: id2, cwd, name, preview: preview?.slice(0, 120) }, parent: forkedFromId };
+          index.set(id2, row);
+          forkParents.set(key, row);
+        } catch {
+          unreadable = true;
+        }
+      }));
+    }
+  } finally {
+    await api.close();
+  }
+  const children = /* @__PURE__ */ new Map();
+  for (const { thread, parent } of index.values()) {
+    if (!parent) continue;
+    if (!children.has(parent)) children.set(parent, []);
+    children.get(parent).push(thread.id);
+  }
+  const pending = new Set(roots.map((chat) => chat.threadId));
+  const db = chatDatabase();
+  try {
+    const save = db.prepare(`INSERT INTO task_chat_lineage (task, host, thread, parent, title, cwd)
+      VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(task,host,thread) DO UPDATE
+      SET parent=COALESCE(excluded.parent,parent), title=excluded.title, cwd=excluded.cwd`);
+    for (const id2 of pending) {
+      for (const child of children.get(id2) ?? []) pending.add(child);
+      const row = index.get(id2);
+      if (row) save.run(taskId, hostId, id2, row.parent ?? null, row.thread.name || row.thread.preview?.slice(0, 120) || null, row.thread.cwd);
+    }
+  } finally {
+    db.close();
+  }
+  return unreadable;
+}
+async function linkedTaskChats(taskId) {
+  const { hosts, chats } = taskChatOptions(taskId);
+  const hostIds = [...new Set(chats.map((chat) => chat.hostId))];
+  const results = await Promise.allSettled(hostIds.map((hostId) => discoverHostForks(taskId, hostId, chats.filter((chat) => chat.hostId === hostId))));
+  const partialErrors = results.flatMap((result, i) => {
+    const name = hosts.find((host) => host.id === hostIds[i])?.name || hostIds[i];
+    if (result.status === "rejected") return [`Could not refresh chats on ${name}.`];
+    return result.value ? [`Some chat records on ${name} could not be read.`] : [];
+  });
+  return { ...taskChatOptions(taskId), partialErrors };
 }
 function sshArguments(hostId) {
   const host = connections().find((entry) => entry.hostId === hostId);
@@ -53039,11 +53139,11 @@ async function chatProjects(hostId) {
   }
 }
 var execute = promisify3(execFile3);
-async function hostCommand(hostId, args) {
+async function hostCommand(hostId, args, options) {
   try {
-    if (hostId === "local") return (await execute(args[0], args.slice(1))).stdout;
+    if (hostId === "local") return (await execute(args[0], args.slice(1), options)).stdout;
     const quoted = args.map((arg) => "'" + arg.replaceAll("'", `'"'"'`) + "'").join(" ");
-    return (await execute("/usr/bin/ssh", [...sshArguments(hostId), quoted])).stdout;
+    return (await execute("/usr/bin/ssh", [...sshArguments(hostId), quoted], options)).stdout;
   } catch (error62) {
     throw new Error(error62.stderr?.trim() || error62.message, { cause: error62 });
   }
@@ -53132,7 +53232,7 @@ try {
 }
 var greetingName = settings.greetingName || userInfo().username;
 var dashboardTitle = settings.dashboardTitle || "Taskboard";
-var server = new McpServer({ name: "joans-taskboard", version: "0.7.0" });
+var server = new McpServer({ name: "joans-taskboard", version: "0.8.0" });
 var uri = "ui://joans-taskboard/board.html";
 var packageFile = (relative) => fileURLToPath3(new URL(relative, import.meta.url));
 var token = randomUUID7();
@@ -53182,11 +53282,11 @@ server.registerTool("copy_to_clipboard", {
 });
 var id = external_exports.string().min(1);
 server.registerTool("task_chat_options", {
-  inputSchema: { taskId: id },
+  inputSchema: { taskId: id, discoverForks: external_exports.boolean().optional() },
   _meta: appOnly
-}, async ({ taskId }) => {
+}, async ({ taskId, discoverForks }) => {
   await boardOrigin();
-  return { content: [], structuredContent: taskChatOptions(taskId) };
+  return { content: [], structuredContent: discoverForks ? await linkedTaskChats(taskId) : taskChatOptions(taskId) };
 });
 server.registerTool("chat_projects", {
   inputSchema: { hostId: id },

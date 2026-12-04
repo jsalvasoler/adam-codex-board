@@ -11,14 +11,14 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import { createTaskboardServer } from "../../server/app.mjs";
 import { registerTaskTools } from "./task-tools.mjs";
-import { appServer, boardFile, stateDir, taskChat, taskChatOptions, chatProjects } from "./routing.mjs";
+import { appServer, boardFile, stateDir, taskChat, taskChatOptions, linkedTaskChats, chatProjects } from "./routing.mjs";
 
 let settings = {};
 try { settings = JSON.parse(await readFile(join(stateDir, "settings.json"), "utf8")); }
 catch (error) { if (error.code !== "ENOENT") throw error; }
 const greetingName = settings.greetingName || userInfo().username;
 const dashboardTitle = settings.dashboardTitle || "Taskboard";
-const server = new McpServer({name:"joans-taskboard", version:"0.7.0"});
+const server = new McpServer({name:"joans-taskboard", version:"0.8.0"});
 const uri = "ui://joans-taskboard/board.html";
 const packageFile = relative => fileURLToPath(new URL(relative, import.meta.url));
 const token = randomUUID();
@@ -68,10 +68,10 @@ server.registerTool("copy_to_clipboard", {
 });
 const id = z.string().min(1);
 server.registerTool("task_chat_options", {
-  inputSchema:{taskId:id}, _meta:appOnly,
-}, async ({taskId}) => {
+  inputSchema:{taskId:id, discoverForks:z.boolean().optional()}, _meta:appOnly,
+}, async ({taskId, discoverForks}) => {
   await boardOrigin();
-  return {content:[], structuredContent:taskChatOptions(taskId)};
+  return {content:[], structuredContent:discoverForks ? await linkedTaskChats(taskId) : taskChatOptions(taskId)};
 });
 server.registerTool("chat_projects", {
   inputSchema:{hostId:id}, _meta:appOnly,

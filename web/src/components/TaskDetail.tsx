@@ -137,6 +137,7 @@ interface TaskDetailProps {
   ) => Promise<RelationMutationResult>;
   onOpenThread: (binding: CodexThreadBinding) => void;
   onOpenLegacyLocalThread: (threadId: string) => void;
+  onLinkedChats?: (task: Task) => void;
   onNewChat?: (task: Task) => void;
   onOpenInThread: (task: Task) => void;
   onDiscussComment: (task: Task, commentId: string) => Promise<void>;
@@ -420,6 +421,7 @@ export function TaskDetail({
   onRemoveRelation,
   onOpenThread,
   onOpenLegacyLocalThread,
+  onLinkedChats,
   onNewChat,
   onOpenInThread,
   onDiscussComment,
@@ -1708,6 +1710,8 @@ export function TaskDetail({
                   ? text("正在打开…", "Opening…")
                   : text("打开任务会话", "Open task conversation")}</span>
               </button>
+              {onLinkedChats && <button type="button" className="detail-copy-action" disabled={openingThread}
+                onClick={() => onLinkedChats(currentTask)}>Linked chats</button>}
               {onNewChat && <button type="button" className="detail-copy-action" disabled={openingThread} onClick={() => onNewChat(currentTask)}>New chat…</button>}
               {currentTask.externalUrl && (
                 <a
