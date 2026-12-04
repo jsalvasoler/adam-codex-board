@@ -1,3 +1,4 @@
+import { TaskChatDialog, type ChatOptions, type ChatTarget } from "./components/TaskChatDialog";
 import { panelQuery } from "./nativePanel";
 import { Toasts, showToast, dismissUndoToast } from "./components/Toasts";
 import { agentPlatformLabel, sessionResumeCommand } from "./agentSessions";
@@ -40,7 +41,6 @@ import {
   listTasks,
   moveTask as moveTaskRequest,
   publishHostRuntime,
-  openNativeTaskChat,
   removeTaskRelation,
   resolveTaskboardUrl,
   resolveTaskboardWebSocketUrl,
@@ -794,9 +794,12 @@ export function App() {
     } | null>
   >({});
   const [recentProjectIds, setRecentProjectIds] = useState(readRecentProjectIds);
-  const initialProjectId = query.get("project") ?? recentProjectIds[0] ?? ALL_PROJECTS_ID;
+  const nativeBoard = host === "native-plugin";
+  const [chatPicker, setChatPicker] = useState<{task: Task; options: ChatOptions; newChat: boolean; commentId?: string} | null>(null);
+  const initialProjectId = nativeBoard ? ALL_PROJECTS_ID : query.get("project") ?? recentProjectIds[0] ?? ALL_PROJECTS_ID;
   const [projects, setProjects] = useState<Project[]>([]);
-  const [selectedProjectId, setSelectedProjectId] = useState(initialProjectId);
+  const [storedProjectId, setSelectedProjectId] = useState(initialProjectId);
+  const selectedProjectId = nativeBoard ? ALL_PROJECTS_ID : storedProjectId;
   const [tasks, setTasks] = useState<Task[]>([]);
   const [archivedTasks, setArchivedTasks] = useState<Task[]>([]);
   const [tasksLoading, setTasksLoading] = useState(false);
@@ -1273,7 +1276,7 @@ export function App() {
     : projectMenuCandidates;
   const firstEmptyProjectId = projectMenuChoices.find((project) => project.issueCount === 0)?.id ?? null;
   const hasProjectsWithIssues = projectMenuChoices.some((project) => project.issueCount > 0);
-  const editorProjectId = editor?.projectId
+  const editorProjectId = nativeBoard ? GLOBAL_PROJECT_ID : editor?.projectId
     ?? (newTaskDraft?.projectId === selectedProjectId ? newTaskDraft.targetProjectId : undefined)
     ?? (isAllProjects ? GLOBAL_PROJECT_ID : selectedProjectId);
   const developmentEditorProjectId = isAllProjects && editor ? editorProjectId : null;
@@ -2828,7 +2831,7 @@ export function App() {
     }
   }
 
-  async function persistProjectLabel(label: string, projectId = selectedProjectId) {
+  async function persistProjectLabel(label: string, projectId = nativeBoard ? (detailTask?.projectId ?? GLOBAL_PROJECT_ID) : selectedProjectId) {
     setActionError(null);
     try {
       const project = await createProjectLabelRequest(projectId, label);
@@ -2844,7 +2847,7 @@ export function App() {
   async function removeProjectLabel(label: string) {
     setActionError(null);
     try {
-      const project = await deleteProjectLabelRequest(selectedProjectId, label);
+      const project = await deleteProjectLabelRequest(nativeBoard ? (detailTask?.projectId ?? GLOBAL_PROJECT_ID) : selectedProjectId, label);
       setProjects((current) => current.map((candidate) => (
         candidate.id === project.id ? project : candidate
       )));
@@ -3031,7 +3034,13 @@ export function App() {
     };
   }
 
+  function reopenNativeChat(taskId: string, hostId: string, threadId: string) {
+    void window.taskboardPanel!.call("open_board_task_chat", {taskId, hostId, threadId})
+      .catch(error => setActionError(errorMessage(error)));
+  }
+
   function openThread(binding: CodexThreadBinding) {
+    if (nativeBoard && detailTask) return reopenNativeChat(detailTask.id, binding.codexHostId, binding.threadId);
     const remoteProject = binding.codexProjectKind === "remote"
       ? hostContext?.projects?.find((project) => (
           project.id === binding.codexProjectId
@@ -3066,6 +3075,7 @@ export function App() {
   }
 
   function openLegacyLocalThread(threadId: string) {
+    if (nativeBoard && detailTask) return reopenNativeChat(detailTask.id, "local", threadId);
     if (embedded && window.parent !== window) {
       postEmbeddedHostMessage({
         type: "taskboard:open-thread",
@@ -3085,6 +3095,9 @@ export function App() {
         text(`${label} 恢复命令已复制。`, `${label} resume command copied.`),
       );
       return;
+    }
+    if (nativeBoard && conversation.nativeThreadId) {
+      return reopenNativeChat(conversation.taskId, conversation.threadBinding?.codexHostId || "local", conversation.nativeThreadId);
     }
     if (conversation.threadBinding) {
       openThread(conversation.threadBinding);
@@ -3153,6 +3166,7 @@ export function App() {
   }
 
   async function discussTaskComment(task: Task, commentId: string) {
+    if (nativeBoard) return openTaskInThread(task, true, commentId);
     let target = codexProjectContextForTaskProject(task.projectId);
     const savedIdentity = projectCodexIdentities[task.projectId];
     if (savedIdentity?.codexProjectKind === "remote" && !target) {
@@ -3166,13 +3180,19 @@ export function App() {
     setAiThreads(current => [thread, ...current.filter(item => item.id !== thread.id)]);
   }
 
-  async function openTaskInThread(task: Task) {
+  async function openTaskInThread(task: Task, newChat = false, commentId?: string) {
     if (host === "native-plugin") {
       if (openingThreadTaskId) return;
       setOpeningThreadTaskId(task.id);
       setActionError(null);
       try {
-        await openNativeTaskChat(task.id);
+        const options = await window.taskboardPanel!.call<ChatOptions>("task_chat_options", {taskId: task.id});
+        if (!newChat && options.chats.length === 1) {
+          const {hostId, threadId} = options.chats[0];
+          await window.taskboardPanel!.call("open_board_task_chat", {taskId: task.id, hostId, threadId});
+        } else {
+          setChatPicker({task, options, newChat, commentId});
+        }
       } catch (error) {
         setActionError(errorMessage(error));
       } finally {
@@ -3609,7 +3629,7 @@ export function App() {
                   <LinearIcon name="codexSidebarExpand" />
                 </button>
               )}
-              <div className="header-project-switcher" data-project-switcher>
+              {nativeBoard ? <span className="project-name">{headerProjectName}</span> : <div className="header-project-switcher" data-project-switcher>
                 <button
                   className="header-project-button"
                   type="button"
@@ -3732,7 +3752,7 @@ export function App() {
                     </div>
                   </div>
                 )}
-              </div>
+              </div>}
             </div>
           </div>
 
@@ -3929,7 +3949,7 @@ export function App() {
           </div>
         )}
 
-        {detailTask && selectedProject ? (
+        {detailTask && (nativeBoard || selectedProject) ? (
           <TaskDetail
             projectOptions={projectChoices.filter(project => project.id === detailTask.projectId || !project.codexIdentity?.workspacePath.includes("/Claude/scratch-workspaces/")).map(project => ({
               id: project.id,
@@ -3961,6 +3981,7 @@ export function App() {
             onOpenThread={openThread}
             onOpenLegacyLocalThread={openLegacyLocalThread}
             onOpenInThread={openTaskInThread}
+            onNewChat={nativeBoard ? task => void openTaskInThread(task, true) : undefined}
             onDiscussComment={discussTaskComment}
             onCopy={(text, message) => void copyText(text, message)}
             openingThread={openingThreadTaskId === detailTask.id}
@@ -4105,7 +4126,7 @@ export function App() {
                         settlingTaskId={settlingTaskId}
                         contextMenuTaskId={contextMenu?.taskId ?? null}
                         availableLabels={availableLabels}
-                        projectNames={isAllProjects ? projectNames : undefined}
+                        projectNames={!nativeBoard && isAllProjects ? projectNames : undefined}
                         currentUser={currentUser}
                         showCover={boardDisplaySettings.cover}
                         showBody={boardDisplaySettings.body}
@@ -4142,7 +4163,7 @@ export function App() {
                     settlingTaskId={settlingTaskId}
                     contextMenuTaskId={contextMenu?.taskId ?? null}
                     availableLabels={availableLabels}
-                    projectNames={isAllProjects ? projectNames : undefined}
+                    projectNames={!nativeBoard && isAllProjects ? projectNames : undefined}
                     currentUser={currentUser}
                     showCover={boardDisplaySettings.cover}
                     showBody={boardDisplaySettings.body}
@@ -4382,11 +4403,15 @@ export function App() {
         </div>
       )}
 
+      {chatPicker && <TaskChatDialog options={chatPicker.options} title={chatPicker.task.title}
+        newChat={chatPicker.newChat} onClose={() => setChatPicker(null)}
+        onOpen={(target: ChatTarget) => window.taskboardPanel!.call<void>("open_board_task_chat", {taskId:chatPicker.task.id, commentId:chatPicker.commentId, ...target})}
+      />}
       {editor && (
         <TaskEditor
           key={`new-${selectedProjectId}-${editor.status}`}
           projectId={editorProjectId}
-          projectOptions={isAllProjects ? createTargetProjects : undefined}
+          projectOptions={!nativeBoard && isAllProjects ? createTargetProjects : undefined}
           onProjectChange={(projectId) => setEditor((current) => (
             current ? { ...current, projectId } : current
           ))}
@@ -4431,8 +4456,9 @@ export function App() {
           ).catch(() => {})}
           onDuplicate={(task) => void duplicateTask(task)}
           onCopy={(text, message) => void copyText(text, message)}
-          openInThreadDisabled={taskboardMetadata?.executionMode !== "central" && developmentScanLoading}
+          openInThreadDisabled={!nativeBoard && taskboardMetadata?.executionMode !== "central" && developmentScanLoading}
           onOpenInThread={openTaskInThread}
+            onNewChat={nativeBoard ? task => void openTaskInThread(task, true) : undefined}
           onArchive={(task) => void archiveTask(task)}
         />
       )}

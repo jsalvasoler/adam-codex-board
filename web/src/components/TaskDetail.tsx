@@ -137,6 +137,7 @@ interface TaskDetailProps {
   ) => Promise<RelationMutationResult>;
   onOpenThread: (binding: CodexThreadBinding) => void;
   onOpenLegacyLocalThread: (threadId: string) => void;
+  onNewChat?: (task: Task) => void;
   onOpenInThread: (task: Task) => void;
   onDiscussComment: (task: Task, commentId: string) => Promise<void>;
   onCopy: (text: string, announcement: string) => void;
@@ -419,6 +420,7 @@ export function TaskDetail({
   onRemoveRelation,
   onOpenThread,
   onOpenLegacyLocalThread,
+  onNewChat,
   onOpenInThread,
   onDiscussComment,
   onCopy,
@@ -1706,6 +1708,7 @@ export function TaskDetail({
                   ? text("正在打开…", "Opening…")
                   : text("打开任务会话", "Open task conversation")}</span>
               </button>
+              {onNewChat && <button type="button" className="detail-copy-action" disabled={openingThread} onClick={() => onNewChat(currentTask)}>New chat…</button>}
               {currentTask.externalUrl && (
                 <a
                   className="detail-copy-action detail-external-action"
@@ -1752,7 +1755,7 @@ export function TaskDetail({
               </button>
             </div>
             <h2>{text("属性", "Properties")}</h2>
-            <div className="detail-property-row">
+            {!onNewChat && <div className="detail-property-row">
               <span className="detail-property-label">{text("项目", "Project")}</span>
               <select
                 className="task-project-select"
@@ -1769,7 +1772,7 @@ export function TaskDetail({
                 {projectOptions.map(project => <option key={project.id} value={project.id}>{project.label}</option>)}
                 <option value="__create__">{text("＋ 新建 Codex 本机项目…", "+ New local Codex project…")}</option>
               </select>
-            </div>
+            </div>}
             {creatingProject && (
               <form className="task-project-create" onSubmit={event => { event.preventDefault(); void createTaskProject(); }}>
                 <input autoFocus maxLength={120} aria-label={text("新项目名称", "New project name")} placeholder={text("项目名称", "Project name")}

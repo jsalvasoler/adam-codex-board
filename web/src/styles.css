@@ -9788,3 +9788,17 @@ kbd {
 .project-share-dialog input { width: 100%; box-sizing: border-box; padding: 10px; margin: 8px 0 12px; }
 .project-share-dialog p { line-height: 1.6; }
 .project-share-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+
+.task-chat-dialog {
+  width: min(440px, 90vw);
+  padding: 24px;
+  border: 1px solid #8885;
+  border-radius: 12px;
+  background: Canvas;
+  color: CanvasText;
+}
+.task-chat-dialog::backdrop { background: #0005; }
+.task-chat-dialog h2 { font-size: 18px; margin: 0; }
+.task-chat-dialog label { display: grid; gap: 6px; margin: 16px 0; }
+.task-chat-dialog select { width: 100%; padding: 8px; }
+.task-chat-dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }

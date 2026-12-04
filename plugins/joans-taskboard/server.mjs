@@ -11,22 +11,22 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import { createTaskboardServer } from "../../server/app.mjs";
 import { registerTaskTools } from "./task-tools.mjs";
-import { appServer, boardFile, stateDir, taskChat } from "./routing.mjs";
+import { appServer, boardFile, stateDir, taskChat, taskChatOptions, chatProjects } from "./routing.mjs";
 
 let settings = {};
 try { settings = JSON.parse(await readFile(join(stateDir, "settings.json"), "utf8")); }
 catch (error) { if (error.code !== "ENOENT") throw error; }
 const greetingName = settings.greetingName || userInfo().username;
 const dashboardTitle = settings.dashboardTitle || "Taskboard";
-const server = new McpServer({name:"joans-taskboard", version:"0.5.1"});
+const server = new McpServer({name:"joans-taskboard", version:"0.6.0"});
 const uri = "ui://joans-taskboard/board.html";
 const packageFile = relative => fileURLToPath(new URL(relative, import.meta.url));
 const token = randomUUID();
 let board;
 let starting;
 
-async function openTaskChat(taskId) {
-  const chat = await taskChat(taskId);
+async function openTaskChat(selection) {
+  const chat = await taskChat(selection);
   await promisify(execFile)("/usr/bin/open", ["-b", "com.openai.codex", chat.url]);
   return chat;
 }
@@ -41,7 +41,6 @@ async function startBoard() {
     skillPath:packageFile("../skills/manage-taskboard/SKILL.md"),
     instanceToken:token,
     instanceSecret:randomUUID(),
-    openNativeTaskChat:openTaskChat,
   });
   const address = await board.listen({host:"127.0.0.1", port:0});
   return `http://127.0.0.1:${address.port}`;
@@ -53,14 +52,26 @@ function boardOrigin() {
 }
 
 registerTaskTools(server, async () => new URL(`/${token}/`, await boardOrigin()), greetingName);
-server.registerTool("open_board_task_chat", {
-  description:"Open the task's saved local or SSH chat.",inputSchema:{taskId:z.string().min(1)},
-  _meta:{ui:{visibility:["app"]}}
+const appOnly = {ui:{visibility:["app"]}};
+const id = z.string().min(1);
+server.registerTool("task_chat_options", {
+  inputSchema:{taskId:id}, _meta:appOnly,
 }, async ({taskId}) => {
-  const chat = await openTaskChat(taskId);
+  await boardOrigin();
+  return {content:[], structuredContent:taskChatOptions(taskId)};
+});
+server.registerTool("chat_projects", {
+  inputSchema:{hostId:id}, _meta:appOnly,
+}, async ({hostId}) => ({content:[], structuredContent:await chatProjects(hostId)}));
+server.registerTool("open_board_task_chat", {
+  description:"Open a saved chat or start one in the selected host and workspace.",
+  inputSchema:{taskId:id, hostId:id, threadId:id.optional(), projectId:id.optional(), cwd:id.optional(), commentId:id.optional()},
+  _meta:appOnly,
+}, async selection => {
+  await boardOrigin();
+  const chat = await openTaskChat(selection);
   return {content:[{type:"text",text:"Opened task chat"}],structuredContent:{threadId:chat.threadId}};
 });
-const appOnly = {ui:{visibility:["app"]}};
 server.registerTool("board_data_version",{inputSchema:{},_meta:appOnly},async () => {
   await boardOrigin();
   const row = board.database.database.prepare("SELECT * FROM pragma_data_version, (SELECT total_changes() AS own)").get();

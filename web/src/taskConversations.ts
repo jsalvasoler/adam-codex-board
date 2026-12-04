@@ -8,6 +8,7 @@ import type {
 } from "./types";
 
 export interface TaskConversationItem {
+  taskId: string;
   key: string;
   projectId: string;
   kind: "native" | "local-ai" | "agent-session";
@@ -68,7 +69,8 @@ export function taskConversations(task: Task, aiThreads: AiChatThread[]) {
       const current = items.get(key);
       const next: TaskConversationItem = {
         key,
-        projectId: task.projectId,
+        taskId: task.id,
+      projectId: task.projectId,
         kind: "agent-session",
         agentSession: ref.agentSession,
         title: ref.title || task.title,
@@ -90,6 +92,7 @@ export function taskConversations(task: Task, aiThreads: AiChatThread[]) {
     const current = items.get(key);
     const next: TaskConversationItem = {
       key,
+      taskId: task.id,
       projectId: task.projectId,
       kind: "native",
       title: ref.title || task.title,
@@ -125,6 +128,7 @@ export function taskConversations(task: Task, aiThreads: AiChatThread[]) {
     ].reduce(newerTimestamp);
     const candidate: TaskConversationItem = {
       key,
+      taskId: task.id,
       projectId: task.projectId,
       kind: "local-ai",
       title: thread.title || thread.origin.issueIdentifier || task.title,

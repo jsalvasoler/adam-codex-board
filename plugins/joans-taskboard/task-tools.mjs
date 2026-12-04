@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { TASK_PRIORITIES, TASK_STATUSES } from "../../shared/domain.mjs";
+import { DEFAULT_PROJECT_ID, TASK_PRIORITIES, TASK_STATUSES } from "../../shared/domain.mjs";
 
 export function registerTaskTools(server, boardUrl, userName) {
   async function request(route, method = "GET", body) {
@@ -40,20 +40,17 @@ export function registerTaskTools(server, boardUrl, userName) {
     dueDate: z.iso.date().nullable().optional(),
   };
   const taskPath = value => "tasks/" + encodeURIComponent(value);
-  server.registerTool("list_projects", {
-    description: "List projects in Joan's dashboard.", inputSchema: {}, annotations: { readOnlyHint: true },
-  }, () => request("projects"));
   server.registerTool("list_tasks", {
-    description: "List active board tasks, including IDs and versions for edits.",
-    inputSchema: { projectId: id.optional() }, annotations: { readOnlyHint: true },
-  }, ({projectId}) => request("tasks?" + new URLSearchParams(projectId ? {projectId, archived:"false"} : {archived:"false"})));
+    description: "List active tasks across the board, including IDs and versions for edits.",
+    inputSchema: {}, annotations: { readOnlyHint: true },
+  }, () => request("tasks?archived=false"));
   server.registerTool("create_task", {
-    description: "Create a task in the specified board project.",
-    inputSchema: {...fields, projectId:id, title:fields.title.unwrap(), status:status.optional()},
-  }, task => request("tasks","POST",task));
+    description: "Create a task on the board.",
+    inputSchema: {...fields, title:fields.title.unwrap(), status:status.optional()},
+  }, task => request("tasks","POST",{...task,projectId:DEFAULT_PROJECT_ID}));
   server.registerTool("edit_task", {
     description: "Update the supplied fields of an existing board task. Read its latest version first.",
-    inputSchema: {taskId, version, projectId:id.optional(), status:status.optional(), ...fields},
+    inputSchema: {taskId, version, status:status.optional(), ...fields},
   }, ({taskId,...patch}) => request(taskPath(taskId),"PATCH",patch));
   server.registerTool("move_task", {
     description: "Move a board card to a status column, optionally specifying its sort order.",

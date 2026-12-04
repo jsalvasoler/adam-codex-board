@@ -3539,15 +3539,15 @@ var init_schemas = __esm({
         const syms = normalized.symbolKeys;
         const doc = new Doc(["payload", "ctx"], { shape, inst, memo: memo2, syms });
         const parseStr = (k2) => `shape[${k2}]._zod.run({ value: input[${k2}], issues: [] }, ctx)`;
-        const prefixStr = (id, k2) => `
-          let ${id}_ab = false;
-          for (let i = 0; i < ${id}.issues.length; i++) {
-            const iss = ${id}.issues[i];
+        const prefixStr = (id2, k2) => `
+          let ${id2}_ab = false;
+          for (let i = 0; i < ${id2}.issues.length; i++) {
+            const iss = ${id2}.issues[i];
             iss.path = iss.path ? [${k2}, ...iss.path] : [${k2}];
             payload.issues.push(iss);
-            if (iss.continue !== true) ${id}_ab = true;
+            if (iss.continue !== true) ${id2}_ab = true;
           }
-          if (${id}_ab && ctx && ctx.abortEarly) {
+          if (${id2}_ab && ctx && ctx.abortEarly) {
             payload.value = newResult;
             return payload;
           }`;
@@ -3561,34 +3561,34 @@ var init_schemas = __esm({
         for (const key of normalized.allKeys) {
           if (key === "__proto__")
             continue;
-          const id = ids[key];
+          const id2 = ids[key];
           const k2 = typeof key === "symbol" ? `syms[${syms.indexOf(key)}]` : esc(key);
           const isPresent = `${k2} in input`;
           const schema = shape[key];
           const optin = schema?._zod?.optin;
           const isOptionalIn = optin !== void 0;
           const isOptionalOut = schema?._zod?.optout === "optional";
-          doc.write(`const ${id} = ${parseStr(k2)};`);
+          doc.write(`const ${id2} = ${parseStr(k2)};`);
           if (isOptionalIn && isOptionalOut) {
-            const assign = optin === "optional" ? `${id}_present` : `${id}.value !== undefined || ${id}_present`;
+            const assign = optin === "optional" ? `${id2}_present` : `${id2}.value !== undefined || ${id2}_present`;
             doc.write(`
-        const ${id}_present = ${isPresent};
-        if (!${id}.issues.length || ${id}_present) {
-          if (${id}.issues.length) {${prefixStr(id, k2)}
+        const ${id2}_present = ${isPresent};
+        if (!${id2}.issues.length || ${id2}_present) {
+          if (${id2}.issues.length) {${prefixStr(id2, k2)}
           }
 
           if (${assign}) {
-            newResult[${k2}] = ${id}.value;
+            newResult[${k2}] = ${id2}.value;
           }
         }
 
       `);
           } else if (!isOptionalIn) {
             doc.write(`
-        const ${id}_present = ${isPresent};
-        if (${id}.issues.length) {${prefixStr(id, k2)}
+        const ${id2}_present = ${isPresent};
+        if (${id2}.issues.length) {${prefixStr(id2, k2)}
         }
-        if (!${id}_present && !${id}.issues.length) {
+        if (!${id2}_present && !${id2}.issues.length) {
           payload.issues.push({
             code: "invalid_type",
             expected: "nonoptional",
@@ -3601,22 +3601,22 @@ var init_schemas = __esm({
           }
         }
 
-        if (${id}_present) {
-          newResult[${k2}] = ${id}.value;
+        if (${id2}_present) {
+          newResult[${k2}] = ${id2}.value;
         }
 
       `);
           } else {
             doc.write(`
-        if (${id}.issues.length) {${prefixStr(id, k2)}
+        if (${id2}.issues.length) {${prefixStr(id2, k2)}
         }
       `);
             if (optin === "defaulted") {
-              doc.write(`newResult[${k2}] = ${id}.value;`);
+              doc.write(`newResult[${k2}] = ${id2}.value;`);
             } else {
               doc.write(`
-        if (${id}.value !== undefined || ${isPresent}) {
-          newResult[${k2}] = ${id}.value;
+        if (${id2}.value !== undefined || ${isPresent}) {
+          newResult[${k2}] = ${id2}.value;
         }
       `);
             }
@@ -15724,26 +15724,26 @@ function extractDefs(ctx, schema) {
     return;
   const idToSchema = /* @__PURE__ */ new Map();
   for (const entry of ctx.seen.entries()) {
-    const id = ctx.metadataRegistry.get(entry[0])?.id;
-    if (id) {
-      const existing = idToSchema.get(id);
+    const id2 = ctx.metadataRegistry.get(entry[0])?.id;
+    if (id2) {
+      const existing = idToSchema.get(id2);
       if (existing && existing !== entry[0]) {
-        throw new Error(`Duplicate schema id "${id}" detected during JSON Schema conversion. Two different schemas cannot share the same id when converted together.`);
+        throw new Error(`Duplicate schema id "${id2}" detected during JSON Schema conversion. Two different schemas cannot share the same id when converted together.`);
       }
-      idToSchema.set(id, entry[0]);
+      idToSchema.set(id2, entry[0]);
     }
   }
   const makeURI = (entry) => {
     const defsSegment = ctx.target === "draft-2020-12" ? "$defs" : "definitions";
     if (ctx.external) {
       const externalId = ctx.external.registry.get(entry[0])?.id;
-      const uriGenerator = ctx.external.uri ?? ((id2) => id2);
+      const uriGenerator = ctx.external.uri ?? ((id3) => id3);
       if (externalId) {
         return { ref: uriGenerator(externalId) };
       }
-      const id = entry[1].defId ?? entry[1].schema.id ?? `schema${ctx.counter++}`;
-      entry[1].defId = id;
-      return { defId: id, ref: `${uriGenerator("__shared")}#/${defsSegment}/${encodeJSONPointerSegment(id)}` };
+      const id2 = entry[1].defId ?? entry[1].schema.id ?? `schema${ctx.counter++}`;
+      entry[1].defId = id2;
+      return { defId: id2, ref: `${uriGenerator("__shared")}#/${defsSegment}/${encodeJSONPointerSegment(id2)}` };
     }
     const uriPrefix = `#`;
     const defUriPrefix = `${uriPrefix}/${defsSegment}/`;
@@ -15791,8 +15791,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         continue;
       }
     }
-    const id = ctx.metadataRegistry.get(entry[0])?.id;
-    if (id) {
+    const id2 = ctx.metadataRegistry.get(entry[0])?.id;
+    if (id2) {
       extractToDef(entry);
       continue;
     }
@@ -16023,10 +16023,10 @@ function finalize(ctx, schema) {
   } else {
   }
   if (ctx.external?.uri) {
-    const id = ctx.external.registry.get(schema)?.id;
-    if (!id)
+    const id2 = ctx.external.registry.get(schema)?.id;
+    if (!id2)
       throw new Error("Schema is missing an `id` property");
-    result.$id = ctx.external.uri(id);
+    result.$id = ctx.external.uri(id2);
   }
   assignProps(result, root.defId ? root.schema : root.def ?? root.schema);
   const rootMetaId = ctx.metadataRegistry.get(schema)?.id;
@@ -16212,7 +16212,7 @@ function stringifyKeyNames(bySchema, json2, visited) {
   const values = json2.enum ?? (json2.const !== void 0 ? [json2.const] : void 0);
   if (!numericType && !values?.some((v2) => typeof v2 === "number"))
     return json2;
-  const { minimum, maximum, exclusiveMinimum, exclusiveMaximum, multipleOf, format, id, ...rest } = json2;
+  const { minimum, maximum, exclusiveMinimum, exclusiveMaximum, multipleOf, format, id: id2, ...rest } = json2;
   if (rest.enum)
     rest.enum = rest.enum.map((v2) => typeof v2 === "number" ? String(v2) : v2);
   else if (typeof rest.const === "number")
@@ -22664,10 +22664,10 @@ var require_resolve = __commonJS({
       }
       return count;
     }
-    function getFullPath(resolver, id = "", normalize) {
+    function getFullPath(resolver, id2 = "", normalize) {
       if (normalize !== false)
-        id = normalizeId(id);
-      const p2 = resolver.parse(id);
+        id2 = normalizeId(id2);
+      const p2 = resolver.parse(id2);
       return _getFullPath(resolver, p2);
     }
     exports.getFullPath = getFullPath;
@@ -22677,13 +22677,13 @@ var require_resolve = __commonJS({
     }
     exports._getFullPath = _getFullPath;
     var TRAILING_SLASH_HASH = /#\/?$/;
-    function normalizeId(id) {
-      return id ? id.replace(TRAILING_SLASH_HASH, "") : "";
+    function normalizeId(id2) {
+      return id2 ? id2.replace(TRAILING_SLASH_HASH, "") : "";
     }
     exports.normalizeId = normalizeId;
-    function resolveUrl(resolver, baseId, id) {
-      id = normalizeId(id);
-      return resolver.resolve(baseId, id);
+    function resolveUrl(resolver, baseId, id2) {
+      id2 = normalizeId(id2);
+      return resolver.resolve(baseId, id2);
     }
     exports.resolveUrl = resolveUrl;
     var ANCHOR = /^[a-z_][-a-z0-9._]*$/i;
@@ -23453,8 +23453,8 @@ var require_compile = __commonJS({
       if (Object.keys(root.schema).length > 0 && refPath === baseId) {
         return getJsonPointer.call(this, p2, root);
       }
-      const id = (0, resolve_1.normalizeId)(refPath);
-      const schOrRef = this.refs[id] || this.schemas[id];
+      const id2 = (0, resolve_1.normalizeId)(refPath);
+      const schOrRef = this.refs[id2] || this.schemas[id2];
       if (typeof schOrRef == "string") {
         const sch = resolveSchema.call(this, root, schOrRef);
         if (typeof (sch === null || sch === void 0 ? void 0 : sch.schema) !== "object")
@@ -23465,7 +23465,7 @@ var require_compile = __commonJS({
         return;
       if (!schOrRef.validate)
         compileSchema.call(this, schOrRef);
-      if (id === (0, resolve_1.normalizeId)(ref)) {
+      if (id2 === (0, resolve_1.normalizeId)(ref)) {
         const { schema } = schOrRef;
         const { schemaId } = this.opts;
         const schId = schema[schemaId];
@@ -24948,15 +24948,15 @@ var require_core = __commonJS({
             this.addSchema(sch, void 0, _meta, _validateSchema);
           return this;
         }
-        let id;
+        let id2;
         if (typeof schema === "object") {
           const { schemaId } = this.opts;
-          id = schema[schemaId];
-          if (id !== void 0 && typeof id != "string") {
+          id2 = schema[schemaId];
+          if (id2 !== void 0 && typeof id2 != "string") {
             throw new Error(`schema ${schemaId} must be string`);
           }
         }
-        key = (0, resolve_1.normalizeId)(key || id);
+        key = (0, resolve_1.normalizeId)(key || id2);
         this._checkUnique(key);
         this.schemas[key] = this._addSchema(schema, _meta, key, _validateSchema, true);
         return this;
@@ -25035,11 +25035,11 @@ var require_core = __commonJS({
           case "object": {
             const cacheKey = schemaKeyRef;
             this._cache.delete(cacheKey);
-            let id = schemaKeyRef[this.opts.schemaId];
-            if (id) {
-              id = (0, resolve_1.normalizeId)(id);
-              delete this.schemas[id];
-              delete this.refs[id];
+            let id2 = schemaKeyRef[this.opts.schemaId];
+            if (id2) {
+              id2 = (0, resolve_1.normalizeId)(id2);
+              delete this.schemas[id2];
+              delete this.refs[id2];
             }
             return this;
           }
@@ -25146,10 +25146,10 @@ var require_core = __commonJS({
         }
       }
       _addSchema(schema, meta3, baseId, validateSchema = this.opts.validateSchema, addSchema = this.opts.addUsedSchema) {
-        let id;
+        let id2;
         const { schemaId } = this.opts;
         if (typeof schema == "object") {
-          id = schema[schemaId];
+          id2 = schema[schemaId];
         } else {
           if (this.opts.jtd)
             throw new Error("schema must be object");
@@ -25159,7 +25159,7 @@ var require_core = __commonJS({
         let sch = this._cache.get(schema);
         if (sch !== void 0)
           return sch;
-        baseId = (0, resolve_1.normalizeId)(id || baseId);
+        baseId = (0, resolve_1.normalizeId)(id2 || baseId);
         const localRefs = resolve_1.getSchemaRefs.call(this, schema, baseId);
         sch = new compile_1.SchemaEnv({ schema, schemaId, meta: meta3, baseId, localRefs });
         this._cache.set(sch.schema, sch);
@@ -25172,9 +25172,9 @@ var require_core = __commonJS({
           this.validateSchema(schema, true);
         return sch;
       }
-      _checkUnique(id) {
-        if (this.schemas[id] || this.refs[id]) {
-          throw new Error(`schema with key or id "${id}" already exists`);
+      _checkUnique(id2) {
+        if (this.schemas[id2] || this.refs[id2]) {
+          throw new Error(`schema with key or id "${id2}" already exists`);
         }
       }
       _compileSchemaEnv(sch) {
@@ -39498,7 +39498,7 @@ var ExperimentalServerTasks = class {
       if (hasPreviousToolUse) {
         const toolUseIds = new Set(previousContent.filter((c) => c.type === "tool_use").map((c) => c.id));
         const toolResultIds = new Set(lastContent.filter((c) => c.type === "tool_result").map((c) => c.toolUseId));
-        if (toolUseIds.size !== toolResultIds.size || ![...toolUseIds].every((id) => toolResultIds.has(id))) {
+        if (toolUseIds.size !== toolResultIds.size || ![...toolUseIds].every((id2) => toolResultIds.has(id2))) {
           throw new Error("ids of tool_result blocks and tool_use blocks from previous message do not match");
         }
       }
@@ -39923,7 +39923,7 @@ var Server = class extends Protocol {
       if (hasPreviousToolUse) {
         const toolUseIds = new Set(previousContent.filter((c) => c.type === "tool_use").map((c) => c.id));
         const toolResultIds = new Set(lastContent.filter((c) => c.type === "tool_result").map((c) => c.toolUseId));
-        if (toolUseIds.size !== toolResultIds.size || ![...toolUseIds].every((id) => toolResultIds.has(id))) {
+        if (toolUseIds.size !== toolResultIds.size || ![...toolUseIds].every((id2) => toolResultIds.has(id2))) {
           throw new Error("ids of tool_result blocks and tool_use blocks from previous message do not match");
         }
       }
@@ -41331,11 +41331,11 @@ function parseVersion(value, { allowZero = false } = {}) {
   return value;
 }
 function validateProjectId(value, { required: required2 = true } = {}) {
-  const id = stringField(value, "id", { required: required2, maxLength: 64 });
-  if (id !== void 0 && !PROJECT_ID_PATTERN.test(id)) {
+  const id2 = stringField(value, "id", { required: required2, maxLength: 64 });
+  if (id2 !== void 0 && !PROJECT_ID_PATTERN.test(id2)) {
     throw new ApiError(400, "INVALID_FIELD", "'id' must be a lowercase slug containing letters, numbers, or hyphens");
   }
-  return id;
+  return id2;
 }
 
 // ../../shared/task-input.mjs
@@ -42888,12 +42888,12 @@ function sanitizeSkills(entries) {
       if (!skill || typeof skill !== "object" || skill.enabled === false || typeof skill.name !== "string" || !skill.name.trim()) {
         continue;
       }
-      const id = skill.name.trim();
-      if (unique.has(id)) continue;
+      const id2 = skill.name.trim();
+      if (unique.has(id2)) continue;
       const displayName = typeof skill.interface?.displayName === "string" ? skill.interface.displayName.trim() : "";
-      unique.set(id, {
-        id,
-        label: displayName || id,
+      unique.set(id2, {
+        id: id2,
+        label: displayName || id2,
         description: typeof skill.description === "string" ? skill.description.trim() : "",
         path: typeof skill.path === "string" ? skill.path.trim() : "",
         scope: ["user", "repo", "system", "admin"].includes(skill.scope) ? skill.scope : "user"
@@ -43484,16 +43484,16 @@ var CodexAppServer = class {
     if (!child || child !== this.child || child.exitCode !== null || child.signalCode !== null) {
       return Promise.reject(new CodexAppServerError("Codex app-server is not running"));
     }
-    const id = this.nextRequestId;
+    const id2 = this.nextRequestId;
     this.nextRequestId += 1;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
-        this.pending.delete(id);
+        this.pending.delete(id2);
         reject(new CodexAppServerError(`Codex app-server request '${method}' timed out`));
       }, this.requestTimeoutMs);
       timer.unref();
-      this.pending.set(id, { child, method, resolve, reject, timer });
-      child.stdin.write(`${JSON.stringify({ id, method, params })}
+      this.pending.set(id2, { child, method, resolve, reject, timer });
+      child.stdin.write(`${JSON.stringify({ id: id2, method, params })}
 `, (error62) => {
         if (error62) this.#handleExit(child, error62);
       });
@@ -43579,9 +43579,9 @@ var CodexAppServer = class {
     }, child);
   }
   #rejectPending(error62, child) {
-    for (const [id, pending] of this.pending) {
+    for (const [id2, pending] of this.pending) {
       if (child && pending.child !== child) continue;
-      this.pending.delete(id);
+      this.pending.delete(id2);
       clearTimeout(pending.timer);
       pending.reject(error62);
     }
@@ -45405,8 +45405,8 @@ var CentralExecutionService = class {
       lastSeenAt: new Date(row.last_seen).toISOString()
     }));
   }
-  worker(id) {
-    const row = this.sql.prepare("SELECT * FROM execution_workers WHERE id=?").get(id);
+  worker(id2) {
+    const row = this.sql.prepare("SELECT * FROM execution_workers WHERE id=?").get(id2);
     if (!row) fail(404, "WORKER_NOT_FOUND", "Execution worker is not registered");
     return row;
   }
@@ -45445,13 +45445,13 @@ var CentralExecutionService = class {
   listThreads() {
     return this.database.listAiChatThreads().map((thread) => this.decorate(thread));
   }
-  getThread(id) {
-    return this.decorate(this.database.getAiChatThread(id));
+  getThread(id2) {
+    return this.decorate(this.database.getAiChatThread(id2));
   }
-  getRun(id) {
-    const run = this.database.getAiChatRun(id);
+  getRun(id2) {
+    const run = this.database.getAiChatRun(id2);
     if (!run) fail(404, "RUN_NOT_FOUND", "Execution does not exist");
-    const job = this.sql.prepare("SELECT * FROM execution_jobs WHERE run_id=?").get(id);
+    const job = this.sql.prepare("SELECT * FROM execution_jobs WHERE run_id=?").get(id2);
     const worker = job ? this.workers().find((item) => item.id === job.worker_id) : null;
     return {
       ...run,
@@ -45460,23 +45460,23 @@ var CentralExecutionService = class {
       cancelRequested: Boolean(job?.cancel_requested)
     };
   }
-  getThreadSummary(id) {
-    return { thread: this.getThread(id), runs: this.database.listAiChatRuns(id).map((run) => this.getRun(run.id)) };
+  getThreadSummary(id2) {
+    return { thread: this.getThread(id2), runs: this.database.listAiChatRuns(id2).map((run) => this.getRun(run.id)) };
   }
-  getThreadSnapshot(id) {
-    return { ...this.getThreadSummary(id), events: this.database.listAiChatEvents(id) };
+  getThreadSnapshot(id2) {
+    return { ...this.getThreadSummary(id2), events: this.database.listAiChatEvents(id2) };
   }
-  subscribe(id, listener) {
-    const listeners = this.listeners.get(id) ?? /* @__PURE__ */ new Set();
+  subscribe(id2, listener) {
+    const listeners = this.listeners.get(id2) ?? /* @__PURE__ */ new Set();
     listeners.add(listener);
-    this.listeners.set(id, listeners);
+    this.listeners.set(id2, listeners);
     return () => {
       listeners.delete(listener);
-      if (!listeners.size) this.listeners.delete(id);
+      if (!listeners.size) this.listeners.delete(id2);
     };
   }
-  emit(id, event) {
-    for (const listener of this.listeners.get(id) ?? []) listener(event);
+  emit(id2, event) {
+    for (const listener of this.listeners.get(id2) ?? []) listener(event);
   }
   createThread(input2) {
     const issue2 = input2.issueId ? this.database.getTask(input2.issueId) : null;
@@ -45523,22 +45523,22 @@ var CentralExecutionService = class {
     }
     if (!["read-only", "workspace-write", "danger-full-access"].includes(settings2.sandbox)) fail(400, "INVALID_SANDBOX", "Invalid sandbox");
   }
-  updateThread(id, changes) {
-    const thread = this.getThread(id);
+  updateThread(id2, changes) {
+    const thread = this.getThread(id2);
     if (thread.currentRun) fail(409, "AI_CHAT_BUSY", "Wait for the current execution");
     if (!thread.workerId) fail(409, "WORKER_BINDING_REQUIRED", "This historical conversation has no worker binding");
     this.validateSettings(JSON.parse(this.worker(thread.workerId).catalog), { ...thread, ...changes });
-    return this.decorate(this.database.updateAiChatThread(id, changes));
+    return this.decorate(this.database.updateAiChatThread(id2, changes));
   }
-  deleteThread(id) {
-    if (this.getThread(id).currentRun) fail(409, "AI_CHAT_BUSY", "Stop execution before deleting its conversation");
-    return this.database.deleteAiChatThread(id);
+  deleteThread(id2) {
+    if (this.getThread(id2).currentRun) fail(409, "AI_CHAT_BUSY", "Stop execution before deleting its conversation");
+    return this.database.deleteAiChatThread(id2);
   }
   compactThread() {
     fail(409, "REMOTE_COMPACT_UNAVAILABLE", "Explicit compaction is not available for worker execution");
   }
-  startTurn(id, input2) {
-    const thread = this.getThread(id);
+  startTurn(id2, input2) {
+    const thread = this.getThread(id2);
     if (input2.contractVersion === "composer.v1") {
       if (input2.document.nodes.some((node2) => node2.type !== "text")) fail(400, "REMOTE_REFERENCE_UNAVAILABLE", "Remote execution currently accepts plain text");
       input2 = { ...input2, message: input2.document.nodes.map((node2) => node2.text).join(""), skillIds: [] };
@@ -45558,17 +45558,17 @@ var CentralExecutionService = class {
     const payload = { thread, input: { ...input2, attachments: (input2.attachments ?? []).map((a) => ({ filename: a.filename, contentType: a.contentType, dataBase64: a.data.toString("base64") })) }, issue: issue2 ? { identifier: issue2.identifier, title: issue2.title, description: issue2.description } : null };
     this.sql.exec("BEGIN IMMEDIATE");
     try {
-      this.sql.prepare(`INSERT INTO ai_chat_runs (id,thread_id,status,started_at) VALUES (?,?,'running',?)`).run(runId, id, timestamp);
-      this.sql.prepare(`UPDATE ai_chat_threads SET status='running',updated_at=? WHERE id=?`).run(timestamp, id);
+      this.sql.prepare(`INSERT INTO ai_chat_runs (id,thread_id,status,started_at) VALUES (?,?,'running',?)`).run(runId, id2, timestamp);
+      this.sql.prepare(`UPDATE ai_chat_threads SET status='running',updated_at=? WHERE id=?`).run(timestamp, id2);
       this.sql.prepare(`INSERT INTO execution_jobs (run_id,worker_id,payload,state,created_at) VALUES (?,?,?,'queued',?)`).run(runId, thread.workerId, JSON.stringify(payload), timestamp);
-      this.database.insertAiChatEvent({ threadId: id, runId, type: "user_message", role: "user", content: input2.message });
+      this.database.insertAiChatEvent({ threadId: id2, runId, type: "user_message", role: "user", content: input2.message });
       this.sql.exec("COMMIT");
     } catch (error62) {
       this.sql.exec("ROLLBACK");
       throw error62;
     }
     const run = this.getRun(runId);
-    this.emit(id, { type: "ai.run", run });
+    this.emit(id2, { type: "ai.run", run });
     return run;
   }
   heartbeat(workerId) {
@@ -47374,28 +47374,28 @@ var TaskboardDatabase = class {
       throw error62;
     }
   }
-  deleteProject(id) {
-    const project = this.getProject(id);
+  deleteProject(id2) {
+    const project = this.getProject(id2);
     if (!project) {
-      throw new ApiError(404, "PROJECT_NOT_FOUND", `Project '${id}' does not exist`);
+      throw new ApiError(404, "PROJECT_NOT_FOUND", `Project '${id2}' does not exist`);
     }
-    if (!id.startsWith("temp-")) {
+    if (!id2.startsWith("temp-")) {
       throw new ApiError(403, "PROJECT_DELETE_FORBIDDEN", "Only manually created projects can be deleted");
     }
     const result = this.database.prepare(`
       DELETE FROM projects
       WHERE id = ?
         AND NOT EXISTS (SELECT 1 FROM tasks WHERE project_id = ?)
-    `).run(id, id);
+    `).run(id2, id2);
     if (result.changes !== 1) {
       const issueCount = Number(this.database.prepare(`
         SELECT COUNT(*) AS issue_count FROM tasks WHERE project_id = ?
-      `).get(id).issue_count);
+      `).get(id2).issue_count);
       throw new ApiError(409, "PROJECT_NOT_EMPTY", "Project still contains issues", { issueCount });
     }
     return project;
   }
-  getProject(id) {
+  getProject(id2) {
     const row = this.database.prepare(`
       SELECT
         projects.id,
@@ -47417,7 +47417,7 @@ var TaskboardDatabase = class {
         projects.labels,
         projects.created_at,
         projects.updated_at
-    `).get(id);
+    `).get(id2);
     return row ? projectFromRow(row) : null;
   }
   addProjectLabel(projectId, label) {
@@ -47587,10 +47587,10 @@ var TaskboardDatabase = class {
     );
     return this.getProjectReadmeAttachment(input2.id);
   }
-  getProjectReadmeAttachment(id) {
+  getProjectReadmeAttachment(id2) {
     const row = this.database.prepare(`
       SELECT * FROM project_readme_attachments WHERE id = ?
-    `).get(id);
+    `).get(id2);
     return row ? projectReadmeAttachmentFromRow(row) : null;
   }
   listAiChatThreads() {
@@ -47627,8 +47627,8 @@ var TaskboardDatabase = class {
       return thread;
     });
   }
-  getAiChatThread(id) {
-    const row = this.database.prepare("SELECT * FROM ai_chat_threads WHERE id = ?").get(id);
+  getAiChatThread(id2) {
+    const row = this.database.prepare("SELECT * FROM ai_chat_threads WHERE id = ?").get(id2);
     return row ? this.#aiChatThreadWithCurrentRun(row) : null;
   }
   hasAiChatThreadProjectConflict(issueRef, projectId) {
@@ -47641,7 +47641,7 @@ var TaskboardDatabase = class {
     `).get(issueRef, issueRef, projectId));
   }
   createAiChatThread(input2) {
-    const id = input2.id ?? randomUUID4();
+    const id2 = input2.id ?? randomUUID4();
     const timestamp = input2.createdAt ?? now2();
     this.database.prepare(`
       INSERT INTO ai_chat_threads (
@@ -47653,7 +47653,7 @@ var TaskboardDatabase = class {
         created_at, updated_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
-      id,
+      id2,
       input2.title,
       input2.status ?? "idle",
       input2.origin.projectId,
@@ -47671,12 +47671,12 @@ var TaskboardDatabase = class {
       timestamp,
       input2.updatedAt ?? timestamp
     );
-    return this.getAiChatThread(id);
+    return this.getAiChatThread(id2);
   }
-  updateAiChatThread(id, changes) {
-    const current = this.getAiChatThread(id);
+  updateAiChatThread(id2, changes) {
+    const current = this.getAiChatThread(id2);
     if (!current) {
-      throw new ApiError(404, "AI_CHAT_THREAD_NOT_FOUND", `AI chat thread '${id}' does not exist`);
+      throw new ApiError(404, "AI_CHAT_THREAD_NOT_FOUND", `AI chat thread '${id2}' does not exist`);
     }
     const columns = {
       title: "title",
@@ -47695,18 +47695,18 @@ var TaskboardDatabase = class {
     }
     if (assignments.length === 0) return current;
     assignments.push("updated_at = ?");
-    values.push(changes.updatedAt ?? now2(), id);
+    values.push(changes.updatedAt ?? now2(), id2);
     this.database.prepare(`
       UPDATE ai_chat_threads SET ${assignments.join(", ")} WHERE id = ?
     `).run(...values);
-    return this.getAiChatThread(id);
+    return this.getAiChatThread(id2);
   }
-  deleteAiChatThread(id) {
-    const current = this.getAiChatThread(id);
+  deleteAiChatThread(id2) {
+    const current = this.getAiChatThread(id2);
     if (!current) {
-      throw new ApiError(404, "AI_CHAT_THREAD_NOT_FOUND", `AI chat thread '${id}' does not exist`);
+      throw new ApiError(404, "AI_CHAT_THREAD_NOT_FOUND", `AI chat thread '${id2}' does not exist`);
     }
-    this.database.prepare("DELETE FROM ai_chat_threads WHERE id = ?").run(id);
+    this.database.prepare("DELETE FROM ai_chat_threads WHERE id = ?").run(id2);
     return current;
   }
   listAiChatRuns(threadId) {
@@ -47716,12 +47716,12 @@ var TaskboardDatabase = class {
       ORDER BY started_at, id
     `).all(threadId).map(aiChatRunFromRow);
   }
-  getAiChatRun(id) {
-    const row = this.database.prepare("SELECT * FROM ai_chat_runs WHERE id = ?").get(id);
+  getAiChatRun(id2) {
+    const row = this.database.prepare("SELECT * FROM ai_chat_runs WHERE id = ?").get(id2);
     return row ? aiChatRunFromRow(row) : null;
   }
   createAiChatRun(input2) {
-    const id = input2.id ?? randomUUID4();
+    const id2 = input2.id ?? randomUUID4();
     const timestamp = input2.startedAt ?? now2();
     this.database.exec("BEGIN IMMEDIATE");
     try {
@@ -47730,7 +47730,7 @@ var TaskboardDatabase = class {
           id, thread_id, status, exit_code, error, started_at, finished_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?)
       `).run(
-        id,
+        id2,
         input2.threadId,
         input2.status ?? "running",
         input2.exitCode ?? null,
@@ -47750,12 +47750,12 @@ var TaskboardDatabase = class {
       this.database.exec("ROLLBACK");
       throw error62;
     }
-    return this.getAiChatRun(id);
+    return this.getAiChatRun(id2);
   }
-  updateAiChatRun(id, changes) {
-    const current = this.getAiChatRun(id);
+  updateAiChatRun(id2, changes) {
+    const current = this.getAiChatRun(id2);
     if (!current) {
-      throw new ApiError(404, "AI_CHAT_RUN_NOT_FOUND", `AI chat run '${id}' does not exist`);
+      throw new ApiError(404, "AI_CHAT_RUN_NOT_FOUND", `AI chat run '${id2}' does not exist`);
     }
     const columns = {
       status: "status",
@@ -47773,7 +47773,7 @@ var TaskboardDatabase = class {
     if (assignments.length === 0) return current;
     this.database.exec("BEGIN IMMEDIATE");
     try {
-      values.push(id);
+      values.push(id2);
       this.database.prepare(`
         UPDATE ai_chat_runs SET ${assignments.join(", ")} WHERE id = ?
       `).run(...values);
@@ -47795,17 +47795,17 @@ var TaskboardDatabase = class {
       this.database.exec("ROLLBACK");
       throw error62;
     }
-    return this.getAiChatRun(id);
+    return this.getAiChatRun(id2);
   }
   insertAiChatEvent(input2) {
-    const id = input2.id ?? randomUUID4();
+    const id2 = input2.id ?? randomUUID4();
     const timestamp = input2.createdAt ?? now2();
     this.database.prepare(`
       INSERT INTO ai_chat_events (
         id, thread_id, run_id, type, role, content, data, created_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
-      id,
+      id2,
       input2.threadId,
       input2.runId ?? null,
       input2.type,
@@ -47814,7 +47814,7 @@ var TaskboardDatabase = class {
       input2.data === void 0 || input2.data === null ? null : JSON.stringify(input2.data),
       timestamp
     );
-    const row = this.database.prepare("SELECT * FROM ai_chat_events WHERE id = ?").get(id);
+    const row = this.database.prepare("SELECT * FROM ai_chat_events WHERE id = ?").get(id2);
     return aiChatEventFromRow(row);
   }
   listAiChatEvents(threadId) {
@@ -47900,14 +47900,14 @@ var TaskboardDatabase = class {
       previewImagesByTask.get(row.id) ?? null
     ));
   }
-  getTaskSource(id) {
+  getTaskSource(id2) {
     const row = this.database.prepare(
       "SELECT external_source FROM tasks WHERE id = ? OR identifier = ?"
-    ).get(id, id);
+    ).get(id2, id2);
     return row ? row.external_source === "jira" ? "jira" : "local" : null;
   }
-  getTask(id) {
-    const row = this.database.prepare("SELECT * FROM tasks WHERE id = ? OR identifier = ?").get(id, id);
+  getTask(id2) {
+    const row = this.database.prepare("SELECT * FROM tasks WHERE id = ? OR identifier = ?").get(id2, id2);
     if (!row) return null;
     const task = this.#taskWithRelations(row);
     const comments = this.#commentsForTaskActivity([task.id]).get(task.id) ?? [];
@@ -47915,11 +47915,11 @@ var TaskboardDatabase = class {
     const previewImage = this.#taskPreviewImages([task.id]).get(task.id) ?? null;
     return attachTaskActivity(task, comments, activities, previewImage);
   }
-  getTaskTree(id, direction, depth) {
+  getTaskTree(id2, direction, depth) {
     const root = this.database.prepare(
       "SELECT * FROM tasks WHERE id = ? OR identifier = ?"
-    ).get(id, id);
-    if (!root) throw new ApiError(404, "TASK_NOT_FOUND", `Task '${id}' does not exist`);
+    ).get(id2, id2);
+    if (!root) throw new ApiError(404, "TASK_NOT_FOUND", `Task '${id2}' does not exist`);
     const nodes = [taskTreeNode(root, null, 0, [root.id])];
     const seen = /* @__PURE__ */ new Set([root.id]);
     let frontier = [nodes[0]];
@@ -48001,7 +48001,7 @@ var TaskboardDatabase = class {
       `).get(prefix.length + 2, `${prefix}-[0-9]*`).number;
       const number4 = Math.max(project.next_task_number, maximum === null ? 1 : maximum + 1);
       const identifier = `${prefix}-${number4}`;
-      const id = randomUUID4();
+      const id2 = randomUUID4();
       const timestamp = now2();
       let sortOrder = input2.sortOrder;
       if (sortOrder === void 0) {
@@ -48032,7 +48032,7 @@ var TaskboardDatabase = class {
           archived_at, version, created_at, updated_at, agent_session
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 1, ?, ?, ?)
       `).run(
-        id,
+        id2,
         identifier,
         input2.projectId,
         input2.title,
@@ -48062,14 +48062,14 @@ var TaskboardDatabase = class {
         input2.agentSession ? JSON.stringify(input2.agentSession) : null
       );
       this.database.exec("COMMIT");
-      return this.getTask(id);
+      return this.getTask(id2);
     } catch (error62) {
       this.database.exec("ROLLBACK");
       throw error62;
     }
   }
-  updateTask(id, version2, changes, threadId, threadBinding, actor, agentSession) {
-    const current = this.#requireTaskRecord(id);
+  updateTask(id2, version2, changes, threadId, threadBinding, actor, agentSession) {
+    const current = this.#requireTaskRecord(id2);
     this.#requireVersion(current, version2);
     const activityChanges = taskFieldChanges(current, changes);
     const targetProject = Object.hasOwn(changes, "projectId") ? this.database.prepare("SELECT id, name, workspace_path, labels FROM projects WHERE id = ?").get(changes.projectId) : null;
@@ -48165,7 +48165,7 @@ var TaskboardDatabase = class {
         UPDATE tasks SET ${assignments.join(", ")} WHERE id = ? AND version = ?
       `).run(...values);
       if (result.changes !== 1) {
-        this.#throwMissingOrConflict(id, version2);
+        this.#throwMissingOrConflict(id2, version2);
       }
       if (Object.hasOwn(changes, "description")) {
         this.#consumeAttachmentBodyFallback(current.id, null);
@@ -48195,8 +48195,8 @@ var TaskboardDatabase = class {
     }
     return this.getTask(current.id);
   }
-  moveTask(id, version2, status, sortOrder, threadId, threadBinding, actor, agentSession) {
-    const current = this.#requireTask(id);
+  moveTask(id2, version2, status, sortOrder, threadId, threadBinding, actor, agentSession) {
+    const current = this.#requireTask(id2);
     this.#requireVersion(current, version2);
     if (current.archivedAt !== null) {
       throw new ApiError(409, "TASK_ARCHIVED", "Archived tasks cannot be moved");
@@ -48230,7 +48230,7 @@ var TaskboardDatabase = class {
         WHERE id = ? AND version = ?
       `).run(status, sortOrder, ...storedBinding ?? [], ...sessionValues, timestamp, current.id, version2);
       if (result.changes !== 1) {
-        this.#throwMissingOrConflict(id, version2);
+        this.#throwMissingOrConflict(id2, version2);
       }
       this.#recordTaskActivity(
         current.id,
@@ -48245,8 +48245,8 @@ var TaskboardDatabase = class {
     }
     return this.getTask(current.id);
   }
-  archiveTask(id, version2, threadId, threadBinding, actor, agentSession) {
-    const current = this.#requireTask(id);
+  archiveTask(id2, version2, threadId, threadBinding, actor, agentSession) {
+    const current = this.#requireTask(id2);
     this.#requireVersion(current, version2);
     const timestamp = now2();
     const storedBinding = storedThreadBindingForExisting(current, threadBinding, threadId);
@@ -48262,7 +48262,7 @@ var TaskboardDatabase = class {
         WHERE id = ? AND version = ?
       `).run(timestamp, ...storedBinding ?? [], ...sessionValues, timestamp, current.id, version2);
       if (result.changes !== 1) {
-        this.#throwMissingOrConflict(id, version2);
+        this.#throwMissingOrConflict(id2, version2);
       }
       this.#recordTaskActivity(
         current.id,
@@ -48277,8 +48277,8 @@ var TaskboardDatabase = class {
     }
     return this.getTask(current.id);
   }
-  restoreTask(id, version2, threadId, threadBinding, actor, agentSession) {
-    const current = this.#requireTask(id);
+  restoreTask(id2, version2, threadId, threadBinding, actor, agentSession) {
+    const current = this.#requireTask(id2);
     this.#requireVersion(current, version2);
     if (current.archivedAt === null) {
       throw new ApiError(409, "TASK_NOT_ARCHIVED", "Only archived tasks can be restored");
@@ -48297,7 +48297,7 @@ var TaskboardDatabase = class {
         WHERE id = ? AND version = ?
       `).run(...storedBinding ?? [], ...sessionValues, timestamp, current.id, version2);
       if (result.changes !== 1) {
-        this.#throwMissingOrConflict(id, version2);
+        this.#throwMissingOrConflict(id2, version2);
       }
       this.#recordTaskActivity(
         current.id,
@@ -48312,10 +48312,10 @@ var TaskboardDatabase = class {
     }
     return this.getTask(current.id);
   }
-  deleteArchivedTask(id, version2) {
+  deleteArchivedTask(id2, version2) {
     this.database.exec("BEGIN IMMEDIATE");
     try {
-      const current = this.#requireTask(id);
+      const current = this.#requireTask(id2);
       this.#requireVersion(current, version2);
       if (current.archivedAt === null) {
         throw new ApiError(409, "TASK_NOT_ARCHIVED", "Only archived tasks can be deleted");
@@ -48326,7 +48326,7 @@ var TaskboardDatabase = class {
       const result = this.database.prepare(
         "DELETE FROM tasks WHERE id = ? AND version = ? AND archived_at IS NOT NULL"
       ).run(current.id, version2);
-      if (result.changes !== 1) this.#throwMissingOrConflict(id, version2);
+      if (result.changes !== 1) this.#throwMissingOrConflict(id2, version2);
       this.database.exec("COMMIT");
       return { task: current, attachmentIds };
     } catch (error62) {
@@ -48334,10 +48334,10 @@ var TaskboardDatabase = class {
       throw error62;
     }
   }
-  addTaskRelation(id, version2, type, relatedId, threadId, threadBinding, actor, origin = "manual", agentSession) {
+  addTaskRelation(id2, version2, type, relatedId, threadId, threadBinding, actor, origin = "manual", agentSession) {
     this.database.exec("BEGIN IMMEDIATE");
     try {
-      const task = this.#requireTask(id);
+      const task = this.#requireTask(id2);
       const relatedTask = this.#requireTask(relatedId);
       this.#requireVersion(task, version2);
       this.#validateRelationTasks(task, relatedTask);
@@ -48395,10 +48395,10 @@ var TaskboardDatabase = class {
       throw error62;
     }
   }
-  removeTaskRelation(id, version2, type, relatedId, threadId, threadBinding, actor, origin, agentSession) {
+  removeTaskRelation(id2, version2, type, relatedId, threadId, threadBinding, actor, origin, agentSession) {
     this.database.exec("BEGIN IMMEDIATE");
     try {
-      const task = this.#requireTask(id);
+      const task = this.#requireTask(id2);
       const relatedTask = this.#requireTask(relatedId);
       this.#requireVersion(task, version2);
       this.#validateRelationTasks(task, relatedTask);
@@ -48519,7 +48519,7 @@ var TaskboardDatabase = class {
     return this.#commentsWithAttachments(rows);
   }
   createComment(taskId, input2) {
-    const id = randomUUID4();
+    const id2 = randomUUID4();
     const timestamp = now2();
     this.database.exec("BEGIN IMMEDIATE");
     try {
@@ -48533,7 +48533,7 @@ var TaskboardDatabase = class {
           version, created_at, updated_at, change_revision, agent_session
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)
       `).run(
-        id,
+        id2,
         task.id,
         input2.body,
         ...storedThreadBinding(input2.threadBinding, input2.threadId) ?? [null, null, null, null, null],
@@ -48551,13 +48551,13 @@ var TaskboardDatabase = class {
       this.database.exec("ROLLBACK");
       throw error62;
     }
-    return this.getComment(id);
+    return this.getComment(id2);
   }
-  getComment(id) {
-    const row = this.database.prepare("SELECT * FROM comments WHERE id = ?").get(id);
+  getComment(id2) {
+    const row = this.database.prepare("SELECT * FROM comments WHERE id = ?").get(id2);
     return row ? this.#commentWithAttachments(row) : null;
   }
-  updateComment(id, version2, body, threadId, threadBinding, agentSession) {
+  updateComment(id2, version2, body, threadId, threadBinding, agentSession) {
     const storedBinding = storedThreadBinding(threadBinding, threadId);
     const sessionAssignment = agentSession === void 0 ? "" : "agent_session = ?,";
     const sessionValues = agentSession === void 0 ? [] : [agentSession ? JSON.stringify(agentSession) : null];
@@ -48565,7 +48565,7 @@ var TaskboardDatabase = class {
         thread_codex_host_id = ?, thread_workspace_path = ?,` : "";
     this.database.exec("BEGIN IMMEDIATE");
     try {
-      const current = this.#requireComment(id);
+      const current = this.#requireComment(id2);
       this.#requireCommentVersion(current, version2);
       const changeRevision = this.#nextCommentAttachmentRevision();
       const result = this.database.prepare(`
@@ -48573,9 +48573,9 @@ var TaskboardDatabase = class {
         SET body = ?, ${threadAssignment}${sessionAssignment} version = version + 1, updated_at = ?,
           change_revision = ?
         WHERE id = ? AND version = ?
-      `).run(body, ...storedBinding ?? [], ...sessionValues, now2(), changeRevision, id, version2);
+      `).run(body, ...storedBinding ?? [], ...sessionValues, now2(), changeRevision, id2, version2);
       if (result.changes !== 1) {
-        this.#throwMissingCommentOrConflict(id, version2);
+        this.#throwMissingCommentOrConflict(id2, version2);
       }
       this.#consumeAttachmentBodyFallback(current.taskId, current.id);
       this.database.exec("COMMIT");
@@ -48583,16 +48583,16 @@ var TaskboardDatabase = class {
       this.database.exec("ROLLBACK");
       throw error62;
     }
-    return this.getComment(id);
+    return this.getComment(id2);
   }
-  deleteComment(id, version2) {
-    const current = this.#requireComment(id);
+  deleteComment(id2, version2) {
+    const current = this.#requireComment(id2);
     this.#requireCommentVersion(current, version2);
     const result = this.database.prepare(`
       DELETE FROM comments WHERE id = ? AND version = ?
-    `).run(id, version2);
+    `).run(id2, version2);
     if (result.changes !== 1) {
-      this.#throwMissingCommentOrConflict(id, version2);
+      this.#throwMissingCommentOrConflict(id2, version2);
     }
     return current;
   }
@@ -48672,16 +48672,16 @@ var TaskboardDatabase = class {
     }
     return this.getAttachment(input2.id);
   }
-  getAttachment(id) {
-    const row = this.database.prepare("SELECT * FROM attachments WHERE id = ?").get(id);
+  getAttachment(id2) {
+    const row = this.database.prepare("SELECT * FROM attachments WHERE id = ?").get(id2);
     return row ? attachmentFromRow(row) : null;
   }
-  deleteAttachment(id) {
-    const attachment = this.getAttachment(id);
+  deleteAttachment(id2) {
+    const attachment = this.getAttachment(id2);
     if (!attachment) {
-      throw new ApiError(404, "ATTACHMENT_NOT_FOUND", `Attachment '${id}' does not exist`);
+      throw new ApiError(404, "ATTACHMENT_NOT_FOUND", `Attachment '${id2}' does not exist`);
     }
-    this.database.prepare("DELETE FROM attachments WHERE id = ?").run(id);
+    this.database.prepare("DELETE FROM attachments WHERE id = ?").run(id2);
     return attachment;
   }
   #commentWithAttachments(row, attachments = this.#attachmentsForComment(row.id)) {
@@ -48902,8 +48902,8 @@ var TaskboardDatabase = class {
       timestamp
     );
   }
-  #touchTask(id, version2, threadId, threadBinding, timestamp, agentSession) {
-    const current = this.#requireTask(id);
+  #touchTask(id2, version2, threadId, threadBinding, timestamp, agentSession) {
+    const current = this.#requireTask(id2);
     const storedBinding = storedThreadBindingForExisting(current, threadBinding, threadId);
     const sessionAssignment = agentSession === void 0 ? "" : "agent_session = ?,";
     const sessionValues = agentSession === void 0 ? [] : [agentSession ? JSON.stringify(agentSession) : null];
@@ -48913,29 +48913,29 @@ var TaskboardDatabase = class {
       UPDATE tasks
       SET ${threadAssignment}${sessionAssignment} version = version + 1, updated_at = ?
       WHERE id = ? AND version = ?
-    `).run(...storedBinding ?? [], ...sessionValues, timestamp, id, version2);
+    `).run(...storedBinding ?? [], ...sessionValues, timestamp, id2, version2);
     if (result.changes !== 1) {
-      this.#throwMissingOrConflict(id, version2);
+      this.#throwMissingOrConflict(id2, version2);
     }
   }
-  #requireTaskRecord(id) {
-    const row = this.database.prepare("SELECT * FROM tasks WHERE id = ? OR identifier = ?").get(id, id);
+  #requireTaskRecord(id2) {
+    const row = this.database.prepare("SELECT * FROM tasks WHERE id = ? OR identifier = ?").get(id2, id2);
     if (!row) {
-      throw new ApiError(404, "TASK_NOT_FOUND", `Task '${id}' does not exist`);
+      throw new ApiError(404, "TASK_NOT_FOUND", `Task '${id2}' does not exist`);
     }
     return taskFromRow(row);
   }
-  #requireTask(id) {
-    const task = this.getTask(id);
+  #requireTask(id2) {
+    const task = this.getTask(id2);
     if (!task) {
-      throw new ApiError(404, "TASK_NOT_FOUND", `Task '${id}' does not exist`);
+      throw new ApiError(404, "TASK_NOT_FOUND", `Task '${id2}' does not exist`);
     }
     return task;
   }
-  #requireComment(id) {
-    const comment = this.getComment(id);
+  #requireComment(id2) {
+    const comment = this.getComment(id2);
     if (!comment) {
-      throw new ApiError(404, "COMMENT_NOT_FOUND", `Comment '${id}' does not exist`);
+      throw new ApiError(404, "COMMENT_NOT_FOUND", `Comment '${id2}' does not exist`);
     }
     return comment;
   }
@@ -48955,17 +48955,17 @@ var TaskboardDatabase = class {
       });
     }
   }
-  #throwMissingOrConflict(id, expectedVersion) {
-    const task = this.#requireTaskRecord(id);
+  #throwMissingOrConflict(id2, expectedVersion) {
+    const task = this.#requireTaskRecord(id2);
     throw new ApiError(409, "VERSION_CONFLICT", "Task was changed by another client", {
       expectedVersion,
       actualVersion: task.version
     });
   }
-  #throwMissingCommentOrConflict(id, expectedVersion) {
-    const comment = this.getComment(id);
+  #throwMissingCommentOrConflict(id2, expectedVersion) {
+    const comment = this.getComment(id2);
     if (!comment) {
-      throw new ApiError(404, "COMMENT_NOT_FOUND", `Comment '${id}' does not exist`);
+      throw new ApiError(404, "COMMENT_NOT_FOUND", `Comment '${id2}' does not exist`);
     }
     throw new ApiError(409, "VERSION_CONFLICT", "Comment was changed by another client", {
       expectedVersion,
@@ -49183,10 +49183,10 @@ function taskPriorityFromJira(priority) {
   return "none";
 }
 function actorFromJira(user, fallback) {
-  const id = limitedString(user?.key ?? user?.name ?? user?.accountId, fallback, 240);
+  const id2 = limitedString(user?.key ?? user?.name ?? user?.accountId, fallback, 240);
   return {
     type: "user",
-    id: `jira:${id}`,
+    id: `jira:${id2}`,
     name: limitedString(user?.displayName ?? user?.name, fallback, 120),
     avatarUrl: user?.avatarUrls?.["48x48"] ?? user?.avatarUrls?.["32x32"] ?? null
   };
@@ -50005,8 +50005,8 @@ function parseProjectCreate(body) {
   assertPlainObject(body);
   assertAllowedKeys(body, /* @__PURE__ */ new Set(["id", "name", "workspacePath"]));
   const name = stringField(body.name, "name", { required: true, maxLength: 120 });
-  const id = validateProjectId(body.id ?? slugify2(name));
-  if (!id) {
+  const id2 = validateProjectId(body.id ?? slugify2(name));
+  if (!id2) {
     throw new ApiError(400, "INVALID_FIELD", "Project name must contain at least one letter or number when 'id' is omitted");
   }
   const workspacePath = stringField(body.workspacePath ?? null, "workspacePath", { nullable: true, maxLength: 4096 });
@@ -50016,7 +50016,7 @@ function parseProjectCreate(body) {
   if (workspacePath?.includes("\0")) {
     throw new ApiError(400, "INVALID_FIELD", "'workspacePath' cannot contain null bytes");
   }
-  return { id, name, workspacePath };
+  return { id: id2, name, workspacePath };
 }
 function requestHeader(request, name) {
   const value = request.headers[name];
@@ -50035,8 +50035,8 @@ function actorFromRequest(request) {
   if (rawId === void 0 || rawName === void 0) {
     throw new ApiError(400, "INVALID_ACTOR", "User identity requires both an ID and name");
   }
-  const id = stringField(rawId, "X-Taskboard-User-Id", { required: true, maxLength: 96 });
-  if (!/^[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?$/.test(id)) {
+  const id2 = stringField(rawId, "X-Taskboard-User-Id", { required: true, maxLength: 96 });
+  if (!/^[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?$/.test(id2)) {
     throw new ApiError(400, "INVALID_ACTOR", "User ID contains unsupported characters");
   }
   let decodedName;
@@ -50060,7 +50060,7 @@ function actorFromRequest(request) {
     }
     avatarUrl = parsed.toString();
   }
-  return { type: "user", id, name, avatarUrl };
+  return { type: "user", id: id2, name, avatarUrl };
 }
 function resolveAssignee(target, actor) {
   if (target === void 0) return actor;
@@ -50776,12 +50776,12 @@ async function readCodexDeviceWorkspaces(codexStatePath, includeHostNames) {
       const root = codexProjectRoot(state, projectId);
       return root ? [[projectId, root]] : [];
     }));
-    const connections = state["codex-managed-remote-connections"];
+    const connections2 = state["codex-managed-remote-connections"];
     if (!includeHostNames) return { workspaces };
-    const nativeProjects = Object.entries(workspaces).map(([id, workspacePath]) => ({
-      id,
+    const nativeProjects = Object.entries(workspaces).map(([id2, workspacePath]) => ({
+      id: id2,
       workspacePath,
-      name: projects[id]?.name || path10.basename(workspacePath),
+      name: projects[id2]?.name || path10.basename(workspacePath),
       hostId: "local",
       projectKind: "local"
     }));
@@ -50794,7 +50794,7 @@ async function readCodexDeviceWorkspaces(codexStatePath, includeHostNames) {
         projectKind: "remote"
       });
     }
-    const hostNames = Object.fromEntries((connections ?? []).flatMap((connection) => {
+    const hostNames = Object.fromEntries((connections2 ?? []).flatMap((connection) => {
       const hostId = typeof connection?.hostId === "string" ? connection.hostId.trim() : "";
       const displayName = typeof connection?.displayName === "string" ? connection.displayName.trim() : "";
       const alias = typeof connection?.alias === "string" ? connection.alias.trim() : "";
@@ -51928,14 +51928,14 @@ data: ${JSON.stringify(event)}
           throw new ApiError(400, "INVALID_ATTACHMENT_KIND", "Project README attachments must be inline");
         }
         const body = await readBody(request, ATTACHMENT_BODY_LIMIT, "Attachment cannot exceed 25 MiB");
-        const id = randomUUID5();
+        const id2 = randomUUID5();
         await mkdir3(resolved.attachmentsDirectory, { recursive: true });
-        const storagePath = path10.join(resolved.attachmentsDirectory, id);
+        const storagePath = path10.join(resolved.attachmentsDirectory, id2);
         await writeFile4(storagePath, body, { flag: "wx" });
         let attachment;
         try {
           attachment = database.createProjectReadmeAttachment(projectId, {
-            id,
+            id: id2,
             ...metadata,
             size: body.length
           });
@@ -52247,13 +52247,13 @@ ${(item.attachments ?? []).map((file2) => `\u9644\u4EF6\uFF1A${file2.filename}`)
       }
       const commentRoute = pathname.match(/^\/api\/comments\/([^/]+)$/);
       if (commentRoute) {
-        let id;
+        let id2;
         try {
-          id = decodeURIComponent(commentRoute[1]);
+          id2 = decodeURIComponent(commentRoute[1]);
         } catch {
           throw new ApiError(400, "INVALID_PATH", "Comment id contains invalid encoding");
         }
-        if (id.length === 0 || id.length > 128) {
+        if (id2.length === 0 || id2.length > 128) {
           throw new ApiError(400, "INVALID_PATH", "Comment id is invalid");
         }
         if ([...url2.searchParams.keys()].length > 0) {
@@ -52262,7 +52262,7 @@ ${(item.attachments ?? []).map((file2) => `\u9644\u4EF6\uFF1A${file2.filename}`)
         if (request.method === "PATCH") {
           const patch = resolveInputThreadBinding(parseCommentPatch(await readJson(request)), true);
           const comment = database.updateComment(
-            id,
+            id2,
             patch.version,
             patch.body,
             patch.threadId,
@@ -52275,7 +52275,7 @@ ${(item.attachments ?? []).map((file2) => `\u9644\u4EF6\uFF1A${file2.filename}`)
         }
         if (request.method === "DELETE") {
           const { version: version2 } = parseVersionMutation(await readJson(request));
-          const comment = database.deleteComment(id, version2);
+          const comment = database.deleteComment(id2, version2);
           for (const attachment of comment.attachments) {
             try {
               await unlink2(path10.join(resolved.attachmentsDirectory, attachment.id));
@@ -52316,13 +52316,13 @@ ${(item.attachments ?? []).map((file2) => `\u9644\u4EF6\uFF1A${file2.filename}`)
           if (!comment) throw new ApiError(404, "COMMENT_NOT_FOUND", `Comment '${commentId}' does not exist`);
           const metadata = parseAttachmentHeaders(request);
           const body = await readBody(request, ATTACHMENT_BODY_LIMIT, "Attachment cannot exceed 25 MiB");
-          const id = randomUUID5();
+          const id2 = randomUUID5();
           await mkdir3(resolved.attachmentsDirectory, { recursive: true });
-          const storagePath = path10.join(resolved.attachmentsDirectory, id);
+          const storagePath = path10.join(resolved.attachmentsDirectory, id2);
           await writeFile4(storagePath, body, { flag: "wx" });
           let attachment;
           try {
-            attachment = database.createCommentAttachment(commentId, { id, ...metadata, size: body.length });
+            attachment = database.createCommentAttachment(commentId, { id: id2, ...metadata, size: body.length });
           } catch (error62) {
             await unlink2(storagePath);
             throw error62;
@@ -52360,13 +52360,13 @@ ${(item.attachments ?? []).map((file2) => `\u9644\u4EF6\uFF1A${file2.filename}`)
           if (!task) throw new ApiError(404, "TASK_NOT_FOUND", `Task '${taskId}' does not exist`);
           const metadata = parseAttachmentHeaders(request);
           const body = await readBody(request, ATTACHMENT_BODY_LIMIT, "Attachment cannot exceed 25 MiB");
-          const id = randomUUID5();
+          const id2 = randomUUID5();
           await mkdir3(resolved.attachmentsDirectory, { recursive: true });
-          const storagePath = path10.join(resolved.attachmentsDirectory, id);
+          const storagePath = path10.join(resolved.attachmentsDirectory, id2);
           await writeFile4(storagePath, body, { flag: "wx" });
           let attachment;
           try {
-            attachment = database.createAttachment(taskId, { id, ...metadata, size: body.length });
+            attachment = database.createAttachment(taskId, { id: id2, ...metadata, size: body.length });
           } catch (error62) {
             await unlink2(storagePath);
             throw error62;
@@ -52378,13 +52378,13 @@ ${(item.attachments ?? []).map((file2) => `\u9644\u4EF6\uFF1A${file2.filename}`)
       }
       const attachmentContentRoute = pathname.match(/^\/api\/attachments\/([^/]+)\/(content|download)$/);
       if (attachmentContentRoute) {
-        let id;
+        let id2;
         try {
-          id = decodeURIComponent(attachmentContentRoute[1]);
+          id2 = decodeURIComponent(attachmentContentRoute[1]);
         } catch {
           throw new ApiError(400, "INVALID_PATH", "Attachment id contains invalid encoding");
         }
-        if (id.length === 0 || id.length > 128) {
+        if (id2.length === 0 || id2.length > 128) {
           throw new ApiError(400, "INVALID_PATH", "Attachment id is invalid");
         }
         if ([...url2.searchParams.keys()].length > 0) {
@@ -52393,8 +52393,8 @@ ${(item.attachments ?? []).map((file2) => `\u9644\u4EF6\uFF1A${file2.filename}`)
         if (request.method !== "GET" && request.method !== "HEAD") {
           return methodNotAllowed(response, ["GET", "HEAD"]);
         }
-        const attachment = database.getAttachment(id) ?? database.getProjectReadmeAttachment(id);
-        if (!attachment) throw new ApiError(404, "ATTACHMENT_NOT_FOUND", `Attachment '${id}' does not exist`);
+        const attachment = database.getAttachment(id2) ?? database.getProjectReadmeAttachment(id2);
+        if (!attachment) throw new ApiError(404, "ATTACHMENT_NOT_FOUND", `Attachment '${id2}' does not exist`);
         const body = await readFile4(path10.join(resolved.attachmentsDirectory, attachment.id));
         const encodedFilename = encodeURIComponent(attachment.filename).replace(/['()*]/g, (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`);
         const canOpenInline = attachmentContentRoute[2] === "content" && (INLINE_ATTACHMENT_TYPES.has(attachment.contentType) || attachment.contentType.startsWith("video/"));
@@ -52410,55 +52410,55 @@ ${(item.attachments ?? []).map((file2) => `\u9644\u4EF6\uFF1A${file2.filename}`)
       }
       const attachmentRoute = pathname.match(/^\/api\/attachments\/([^/]+)$/);
       if (attachmentRoute) {
-        let id;
+        let id2;
         try {
-          id = decodeURIComponent(attachmentRoute[1]);
+          id2 = decodeURIComponent(attachmentRoute[1]);
         } catch {
           throw new ApiError(400, "INVALID_PATH", "Attachment id contains invalid encoding");
         }
-        if (id.length === 0 || id.length > 128) {
+        if (id2.length === 0 || id2.length > 128) {
           throw new ApiError(400, "INVALID_PATH", "Attachment id is invalid");
         }
         if ([...url2.searchParams.keys()].length > 0) {
           throw new ApiError(400, "UNKNOWN_QUERY_PARAMETER", "Attachment routes do not accept query parameters");
         }
         if (request.method !== "DELETE") return methodNotAllowed(response, ["DELETE"]);
-        const attachment = database.getAttachment(id);
-        if (!attachment) throw new ApiError(404, "ATTACHMENT_NOT_FOUND", `Attachment '${id}' does not exist`);
+        const attachment = database.getAttachment(id2);
+        if (!attachment) throw new ApiError(404, "ATTACHMENT_NOT_FOUND", `Attachment '${id2}' does not exist`);
         try {
           await unlink2(path10.join(resolved.attachmentsDirectory, attachment.id));
         } catch (error62) {
           if (error62.code !== "ENOENT") throw error62;
         }
-        database.deleteAttachment(id);
+        database.deleteAttachment(id2);
         const task = database.getTask(attachment.taskId);
         events.emit("attachment.deleted", { attachment, task });
         return sendEmpty(response, 204);
       }
       const taskTreeRoute = pathname.match(/^\/api\/tasks\/([^/]+)\/tree$/);
       if (taskTreeRoute) {
-        let id;
+        let id2;
         try {
-          id = decodeURIComponent(taskTreeRoute[1]);
+          id2 = decodeURIComponent(taskTreeRoute[1]);
         } catch {
           throw new ApiError(400, "INVALID_PATH", "Task id contains invalid encoding");
         }
-        if (id.length === 0 || id.length > 128) {
+        if (id2.length === 0 || id2.length > 128) {
           throw new ApiError(400, "INVALID_PATH", "Task id is invalid");
         }
         if (request.method !== "GET") return methodNotAllowed(response, ["GET"]);
         const { direction, depth } = parseTaskTreeQuery(url2.searchParams);
-        return sendJson(response, 200, { tree: database.getTaskTree(id, direction, depth) });
+        return sendJson(response, 200, { tree: database.getTaskTree(id2, direction, depth) });
       }
       const taskRoute = pathname.match(/^\/api\/tasks\/([^/]+)(?:\/(archive|restore|move))?$/);
       if (taskRoute) {
-        let id;
+        let id2;
         try {
-          id = decodeURIComponent(taskRoute[1]);
+          id2 = decodeURIComponent(taskRoute[1]);
         } catch {
           throw new ApiError(400, "INVALID_PATH", "Task id contains invalid encoding");
         }
-        if (id.length === 0 || id.length > 128) {
+        if (id2.length === 0 || id2.length > 128) {
           throw new ApiError(400, "INVALID_PATH", "Task id is invalid");
         }
         const action = taskRoute[2];
@@ -52466,8 +52466,8 @@ ${(item.attachments ?? []).map((file2) => `\u9644\u4EF6\uFF1A${file2.filename}`)
           if ([...url2.searchParams.keys()].length > 0) {
             throw new ApiError(400, "UNKNOWN_QUERY_PARAMETER", "GET /api/tasks/:id does not accept query parameters");
           }
-          const task = database.getTask(id);
-          if (!task) throw new ApiError(404, "TASK_NOT_FOUND", `Task '${id}' does not exist`);
+          const task = database.getTask(id2);
+          if (!task) throw new ApiError(404, "TASK_NOT_FOUND", `Task '${id2}' does not exist`);
           return sendJson(response, 200, { task });
         }
         if (!action && request.method === "PATCH") {
@@ -52480,8 +52480,8 @@ ${(item.attachments ?? []).map((file2) => `\u9644\u4EF6\uFF1A${file2.filename}`)
             agentSession,
             assigneeTarget
           } = resolveInputThreadBinding(parseTaskPatch(await readJson(request), parseDevelopmentContext));
-          const source = database.getTaskSource(id);
-          if (!source) throw new ApiError(404, "TASK_NOT_FOUND", `Task '${id}' does not exist`);
+          const source = database.getTaskSource(id2);
+          if (!source) throw new ApiError(404, "TASK_NOT_FOUND", `Task '${id2}' does not exist`);
           let jiraChanged = false;
           if (source !== "jira" && changes.projectId === JIRA_PROJECT_ID) {
             throw new ApiError(
@@ -52491,7 +52491,7 @@ ${(item.attachments ?? []).map((file2) => `\u9644\u4EF6\uFF1A${file2.filename}`)
             );
           }
           if (source === "jira") {
-            const current = database.getTask(id);
+            const current = database.getTask(id2);
             if (current.version !== version2) {
               throw new ApiError(409, "VERSION_CONFLICT", "Task changed since it was last read", {
                 expectedVersion: version2,
@@ -52519,7 +52519,7 @@ ${(item.attachments ?? []).map((file2) => `\u9644\u4EF6\uFF1A${file2.filename}`)
           }
           let task;
           try {
-            task = database.updateTask(id, version2, changes, threadId, threadBinding, actor, agentSession);
+            task = database.updateTask(id2, version2, changes, threadId, threadBinding, actor, agentSession);
           } catch (error62) {
             if (jiraChanged) {
               try {
@@ -52538,12 +52538,12 @@ ${(item.attachments ?? []).map((file2) => `\u9644\u4EF6\uFF1A${file2.filename}`)
           return sendJson(response, 200, { task });
         }
         if (!action && request.method === "DELETE") {
-          const current = database.getTask(id);
+          const current = database.getTask(id2);
           if (current?.source === "jira") {
             throw new ApiError(409, "JIRA_DELETE_UNAVAILABLE", "Jira \u4EFB\u52A1\u4E0D\u80FD\u4ECE Taskboard \u6C38\u4E45\u5220\u9664");
           }
           const { version: version2 } = parseVersionMutation(await readJson(request));
-          const deleted = database.deleteArchivedTask(id, version2);
+          const deleted = database.deleteArchivedTask(id2, version2);
           for (const attachmentId of deleted.attachmentIds) {
             try {
               await unlink2(path10.join(resolved.attachmentsDirectory, attachmentId));
@@ -52556,8 +52556,8 @@ ${(item.attachments ?? []).map((file2) => `\u9644\u4EF6\uFF1A${file2.filename}`)
         }
         if (action === "move" && request.method === "POST") {
           const move = resolveInputThreadBinding(parseMove(await readJson(request)));
-          const current = database.getTask(id);
-          if (!current) throw new ApiError(404, "TASK_NOT_FOUND", `Task '${id}' does not exist`);
+          const current = database.getTask(id2);
+          if (!current) throw new ApiError(404, "TASK_NOT_FOUND", `Task '${id2}' does not exist`);
           if (current.source === "jira") {
             if (current.version !== move.version) {
               throw new ApiError(409, "VERSION_CONFLICT", "Task changed since it was last read", {
@@ -52571,7 +52571,7 @@ ${(item.attachments ?? []).map((file2) => `\u9644\u4EF6\uFF1A${file2.filename}`)
             await jira.moveTask(current, move.status);
           }
           const task = database.moveTask(
-            id,
+            id2,
             move.version,
             move.status,
             move.sortOrder,
@@ -52584,7 +52584,7 @@ ${(item.attachments ?? []).map((file2) => `\u9644\u4EF6\uFF1A${file2.filename}`)
           return sendJson(response, 200, { task });
         }
         if (action === "archive" && request.method === "POST") {
-          const current = database.getTask(id);
+          const current = database.getTask(id2);
           if (current?.source === "jira") {
             throw new ApiError(409, "JIRA_ARCHIVE_UNAVAILABLE", "Jira \u4EFB\u52A1\u7531\u540C\u6B65\u8303\u56F4\u81EA\u52A8\u7BA1\u7406\uFF0C\u4E0D\u80FD\u624B\u52A8\u5F52\u6863");
           }
@@ -52592,7 +52592,7 @@ ${(item.attachments ?? []).map((file2) => `\u9644\u4EF6\uFF1A${file2.filename}`)
             parseVersionMutation(await readJson(request))
           );
           const task = database.archiveTask(
-            id,
+            id2,
             version2,
             threadId,
             threadBinding,
@@ -52603,7 +52603,7 @@ ${(item.attachments ?? []).map((file2) => `\u9644\u4EF6\uFF1A${file2.filename}`)
           return sendJson(response, 200, { task });
         }
         if (action === "restore" && request.method === "POST") {
-          const current = database.getTask(id);
+          const current = database.getTask(id2);
           if (current?.source === "jira") {
             throw new ApiError(409, "JIRA_RESTORE_UNAVAILABLE", "Jira \u4EFB\u52A1\u7531\u540C\u6B65\u8303\u56F4\u81EA\u52A8\u7BA1\u7406\uFF0C\u4E0D\u80FD\u624B\u52A8\u6062\u590D");
           }
@@ -52611,7 +52611,7 @@ ${(item.attachments ?? []).map((file2) => `\u9644\u4EF6\uFF1A${file2.filename}`)
             parseVersionMutation(await readJson(request))
           );
           const task = database.restoreTask(
-            id,
+            id2,
             version2,
             threadId,
             threadBinding,
@@ -52825,8 +52825,8 @@ function registerTaskTools(server2, boardUrl, userName) {
     if (!response.ok) return { isError: true, content: [{ type: "text", text: result.error?.message || `HTTP ${response.status}` }], structuredContent: { status: response.status, code: result.error?.code } };
     return { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result };
   }
-  const id = external_exports.string().min(1).max(128);
-  const taskId = id.describe("The task's id field from list_tasks.");
+  const id2 = external_exports.string().min(1).max(128);
+  const taskId = id2.describe("The task's id field from list_tasks.");
   const version2 = external_exports.number().int().positive().describe("Current task version returned by the board.");
   const status = external_exports.enum(TASK_STATUSES);
   const binding = {
@@ -52855,23 +52855,18 @@ function registerTaskTools(server2, boardUrl, userName) {
     dueDate: external_exports.iso.date().nullable().optional()
   };
   const taskPath = (value) => "tasks/" + encodeURIComponent(value);
-  server2.registerTool("list_projects", {
-    description: "List projects in Joan's dashboard.",
+  server2.registerTool("list_tasks", {
+    description: "List active tasks across the board, including IDs and versions for edits.",
     inputSchema: {},
     annotations: { readOnlyHint: true }
-  }, () => request("projects"));
-  server2.registerTool("list_tasks", {
-    description: "List active board tasks, including IDs and versions for edits.",
-    inputSchema: { projectId: id.optional() },
-    annotations: { readOnlyHint: true }
-  }, ({ projectId }) => request("tasks?" + new URLSearchParams(projectId ? { projectId, archived: "false" } : { archived: "false" })));
+  }, () => request("tasks?archived=false"));
   server2.registerTool("create_task", {
-    description: "Create a task in the specified board project.",
-    inputSchema: { ...fields, projectId: id, title: fields.title.unwrap(), status: status.optional() }
-  }, (task) => request("tasks", "POST", task));
+    description: "Create a task on the board.",
+    inputSchema: { ...fields, title: fields.title.unwrap(), status: status.optional() }
+  }, (task) => request("tasks", "POST", { ...task, projectId: DEFAULT_PROJECT_ID }));
   server2.registerTool("edit_task", {
     description: "Update the supplied fields of an existing board task. Read its latest version first.",
-    inputSchema: { taskId, version: version2, projectId: id.optional(), status: status.optional(), ...fields }
+    inputSchema: { taskId, version: version2, status: status.optional(), ...fields }
   }, ({ taskId: taskId2, ...patch }) => request(taskPath(taskId2), "PATCH", patch));
   server2.registerTool("move_task", {
     description: "Move a board card to a status column, optionally specifying its sort order.",
@@ -52886,13 +52881,12 @@ function registerTaskTools(server2, boardUrl, userName) {
 // routing.mjs
 import { DatabaseSync as DatabaseSync2 } from "node:sqlite";
 import { existsSync, mkdirSync as mkdirSync2, readFileSync } from "node:fs";
-import { setTimeout as delay } from "node:timers/promises";
 import { homedir } from "node:os";
 import path11 from "node:path";
 var home = homedir();
 var existingBoard = path11.join(home, "repos/adam-codex-board/.data/taskboard.sqlite");
 var codexHome = process.env.CODEX_HOME || path11.join(home, ".codex");
-var stateDir = path11.join(home, "Library/Application Support/JoansTaskboard");
+var stateDir = process.env.TASKBOARD_STATE_DIR ?? path11.join(home, "Library/Application Support/JoansTaskboard");
 var boardFile = process.env.TASKBOARD_DATABASE ?? (existsSync(existingBoard) ? existingBoard : path11.join(stateDir, "taskboard.sqlite"));
 function readSettings(file2) {
   try {
@@ -52902,36 +52896,71 @@ function readSettings(file2) {
     throw error62;
   }
 }
-function listTasks() {
+function connections() {
   const state = readSettings(path11.join(codexHome, ".codex-global-state.json"));
-  const projects = new Map((state["remote-projects"] ?? []).map((project) => [project.id, project]));
-  const settings2 = readSettings(path11.join(path11.dirname(boardFile), "client-storage.json"));
-  const identities = JSON.parse(settings2["taskboard.projectCodexIdentities.v1"] ?? "{}");
-  const paths = JSON.parse(settings2["taskboard.deviceWorkspacePaths.v1"] ?? "{}");
+  return state["codex-managed-remote-connections"] ?? [];
+}
+function loadTask(taskId, commentId) {
   const board2 = new DatabaseSync2(boardFile, { readOnly: true });
-  let tasks;
   try {
-    tasks = board2.prepare(`SELECT t.id, t.identifier || ' \xB7 ' || t.title AS title, p.id AS project,
-      p.name, p.workspace_path AS cwd, t.worktree_path AS worktree, t.thread_id AS thread,
-      t.thread_codex_host_id AS boundHost, t.thread_workspace_path AS boundPath
-      FROM tasks t JOIN projects p ON p.id=t.project_id WHERE t.archived_at IS NULL ORDER BY t.identifier`).all();
+    const task = board2.prepare(`SELECT identifier || ' \xB7 ' || title AS title, thread_id AS threadId,
+      COALESCE(thread_codex_host_id, 'local') AS hostId, thread_workspace_path AS cwd
+      FROM tasks WHERE id=?`).get(taskId);
+    if (!task) throw new Error("This task could not be found.");
+    if (commentId) {
+      const comment = board2.prepare("SELECT body FROM comments WHERE id=? AND task_id=?").get(commentId, taskId);
+      if (!comment) throw new Error("The selected comment does not belong to this task.");
+      task.comment = comment.body;
+    }
+    task.commentChats = board2.prepare(`SELECT thread_id AS threadId,
+      COALESCE(thread_codex_host_id, 'local') AS hostId, COALESCE(thread_workspace_path, '') AS cwd
+      FROM comments WHERE task_id=? AND thread_id IS NOT NULL ORDER BY created_at DESC`).all(taskId);
+    return task;
   } finally {
     board2.close();
   }
-  return tasks.map((task) => {
-    const saved = identities[task.project];
-    const remote = projects.get(saved?.codexProjectId ?? task.project);
-    const hostId = saved?.codexProjectKind === "remote" ? saved.codexHostId : remote?.hostId ?? "local";
-    return { ...task, cwd: task.worktree || saved?.workspacePath || remote?.remotePath || paths[task.project] || task.cwd, hostId };
-  });
+}
+function chatDatabase() {
+  mkdirSync2(stateDir, { recursive: true, mode: 448 });
+  const db = new DatabaseSync2(path11.join(stateDir, "chats.sqlite"));
+  db.exec(`PRAGMA busy_timeout=5000;
+    CREATE TABLE IF NOT EXISTS task_chats (
+      task TEXT NOT NULL, host TEXT NOT NULL, cwd TEXT NOT NULL, thread TEXT NOT NULL,
+      project TEXT NOT NULL, PRIMARY KEY(task,host,thread))`);
+  return db;
+}
+function taskChatOptions(taskId) {
+  const task = loadTask(taskId);
+  const hosts = [{ id: "local", name: "This Mac" }, ...connections().map((host) => ({
+    id: host.hostId,
+    name: host.displayName || host.alias || host.hostname
+  }))];
+  const db = chatDatabase();
+  try {
+    const chats = db.prepare(`SELECT thread AS threadId, host AS hostId, cwd, project AS projectId
+      FROM task_chats WHERE task=? ORDER BY rowid DESC`).all(taskId);
+    if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bindings'").get()) {
+      chats.push(...db.prepare("SELECT thread AS threadId, host AS hostId, cwd FROM bindings WHERE task=? ORDER BY rowid DESC").all(taskId));
+    }
+    if (task.threadId) chats.push({ threadId: task.threadId, hostId: task.hostId, cwd: task.cwd || "" });
+    chats.push(...task.commentChats);
+    const seen = /* @__PURE__ */ new Set();
+    return { hosts, chats: chats.filter((chat) => {
+      const key = JSON.stringify([chat.hostId, chat.threadId]);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }) };
+  } finally {
+    db.close();
+  }
 }
 function appServer(hostId) {
   if (hostId === "local") {
     const bundled = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex";
     return new CodexAppServer({ executable: existsSync(bundled) ? bundled : "codex" });
   }
-  const state = readSettings(path11.join(codexHome, ".codex-global-state.json"));
-  const host = (state["codex-managed-remote-connections"] ?? []).find((entry) => entry.hostId === hostId);
+  const host = connections().find((entry) => entry.hostId === hostId);
   const ssh = host?.alias || host?.hostname;
   if (!/^[a-z0-9][a-z0-9._-]*$/i.test(ssh ?? "")) throw new Error("No configured SSH destination for this project.");
   return new CodexAppServer({ executable: "/usr/bin/ssh", commandPrefix: [
@@ -52947,70 +52976,80 @@ function appServer(hostId) {
     'if test -x "$HOME/.codex/packages/standalone/current/bin/codex"; then c="$HOME/.codex/packages/standalone/current/bin/codex"; else c=codex; fi; exec "$c"'
   ] });
 }
-async function findProject(api, task) {
+async function readProjects(api, hostId) {
   let cursor;
-  const matches = [];
+  const projects = [];
   do {
     const page = await api.request("project/list", { cursor, limit: 100 });
-    matches.push(...page.data.filter((project) => project.roots.some((root) => root.path === task.cwd)));
-    cursor = page.nextCursor;
-  } while (cursor);
-  const primary = matches.filter((p2) => p2.roots[0]?.path === task.cwd);
-  const candidates = primary.length ? primary : matches;
-  const named = candidates.filter((p2) => p2.name === task.name);
-  if (named.length === 1) return named[0].id;
-  if (candidates.length === 1) return candidates[0].id;
-  if (candidates.length) throw new Error("Several Codex projects match this workspace.");
-  const result = await api.request("project/create", {
-    name: task.name,
-    roots: [{ path: task.cwd }],
-    idempotencyKey: "joan-taskboard:" + (task.project ?? task.cwd)
-  });
-  return result.project.id;
-}
-async function taskChat(id) {
-  const task = listTasks().find((t) => t.id === id);
-  if (!task?.cwd || !path11.isAbsolute(task.cwd)) throw new Error("This task needs a mapped project folder.");
-  mkdirSync2(stateDir, { recursive: true, mode: 448 });
-  const db = new DatabaseSync2(path11.join(stateDir, "chats.sqlite"));
-  const api = appServer(task.hostId);
-  try {
-    db.exec(`CREATE TABLE IF NOT EXISTS bindings (task TEXT, host TEXT, cwd TEXT, thread TEXT NOT NULL,
-      PRIMARY KEY(task,host,cwd))`);
-    const deadline = Date.now() + 45e3;
-    for (; ; ) {
-      try {
-        db.exec("BEGIN IMMEDIATE");
-        break;
-      } catch (error62) {
-        if (error62.errcode !== 5 || Date.now() >= deadline) throw error62;
-        await delay(150);
+    for (const project of page.data) {
+      for (const root of project.roots) {
+        if (path11.isAbsolute(root.path)) projects.push({ id: project.id, name: project.name, cwd: root.path });
       }
     }
-    const key = [task.id, task.hostId, task.cwd];
-    let threadId = db.prepare("SELECT thread FROM bindings WHERE task=? AND host=? AND cwd=?").get(...key)?.thread;
-    if (!threadId && task.thread && (task.boundHost ?? "local") === task.hostId && (!task.boundPath || task.boundPath === task.cwd)) threadId = task.thread;
+    cursor = page.nextCursor;
+  } while (cursor);
+  const state = readSettings(path11.join(codexHome, ".codex-global-state.json"));
+  for (const entry of state["remote-projects"] ?? []) {
+    if (entry.hostId !== hostId || !entry.remotePath || !path11.isAbsolute(entry.remotePath)) continue;
+    const name = entry.label || path11.basename(entry.remotePath);
+    if (!projects.some((project) => project.cwd === entry.remotePath && project.name === name)) {
+      projects.push({ id: entry.id, name, cwd: entry.remotePath, desktopOnly: true });
+    }
+  }
+  return projects;
+}
+async function chatProjects(hostId) {
+  const api = appServer(hostId);
+  try {
+    return { projects: await readProjects(api, hostId) };
+  } finally {
+    await api.close();
+  }
+}
+async function taskChat({ taskId, hostId, threadId, projectId, cwd, commentId }) {
+  if (!hostId || !threadId && !(projectId && cwd)) throw new Error("Select a host and project to start a chat.");
+  if (threadId && (projectId || cwd)) throw new Error("Choose a saved chat or select a new workspace.");
+  const task = loadTask(taskId, commentId);
+  const api = appServer(hostId);
+  try {
     if (threadId) {
+      const saved = taskChatOptions(taskId).chats.find((chat) => chat.threadId === threadId && chat.hostId === hostId);
+      if (!saved) throw new Error("This chat is not linked to this task on the selected host.");
       const { thread } = await api.request("thread/read", { threadId });
-      if (thread.cwd !== task.cwd) throw new Error("The saved chat belongs to a different workspace.");
+      if (saved.cwd && thread.cwd !== saved.cwd) throw new Error("The saved chat belongs to a different workspace.");
     } else {
-      const projectId = await findProject(api, task);
-      const { thread } = await api.startThread({ cwd: task.cwd, projectId, ephemeral: false });
+      const projects = await readProjects(api, hostId);
+      const selected = projects.find((project) => project.id === projectId && project.cwd === cwd);
+      if (!selected) {
+        throw new Error("The selected workspace is no longer available on this host.");
+      }
+      if (selected.desktopOnly) {
+        const result = await api.request("project/create", {
+          name: selected.name,
+          roots: [{ path: cwd }],
+          idempotencyKey: "joan-taskboard:" + selected.id
+        });
+        projectId = result.project.id;
+      }
+      const { thread } = await api.startThread({ cwd, projectId, ephemeral: false });
       threadId = thread.id;
       await api.request("thread/inject_items", { threadId, items: [{
         type: "message",
         role: "user",
-        content: [{ type: "input_text", text: task.title }]
+        content: [{ type: "input_text", text: task.comment ? task.title + "\n\n" + task.comment : task.title }]
       }] });
+      const db = chatDatabase();
+      try {
+        db.prepare("INSERT INTO task_chats (task, host, cwd, thread, project) VALUES (?, ?, ?, ?, ?)").run(taskId, hostId, cwd, threadId, projectId);
+      } finally {
+        db.close();
+      }
       await api.request("thread/name/set", { threadId, name: task.title });
     }
-    db.prepare("INSERT OR IGNORE INTO bindings VALUES (?,?,?,?)").run(...key, threadId);
-    db.exec("COMMIT");
     const url2 = new URL("codex://threads/" + encodeURIComponent(threadId));
-    url2.searchParams.set("hostId", task.hostId);
+    url2.searchParams.set("hostId", hostId);
     return { url: String(url2), threadId };
   } finally {
-    db.close();
     await api.close();
   }
 }
@@ -53024,14 +53063,14 @@ try {
 }
 var greetingName = settings.greetingName || userInfo().username;
 var dashboardTitle = settings.dashboardTitle || "Taskboard";
-var server = new McpServer({ name: "joans-taskboard", version: "0.5.1" });
+var server = new McpServer({ name: "joans-taskboard", version: "0.6.0" });
 var uri = "ui://joans-taskboard/board.html";
 var packageFile = (relative) => fileURLToPath3(new URL(relative, import.meta.url));
 var token = randomUUID6();
 var board;
 var starting;
-async function openTaskChat(taskId) {
-  const chat = await taskChat(taskId);
+async function openTaskChat(selection) {
+  const chat = await taskChat(selection);
   await promisify3(execFile3)("/usr/bin/open", ["-b", "com.openai.codex", chat.url]);
   return chat;
 }
@@ -53044,8 +53083,7 @@ async function startBoard() {
     staticDirectory: packageFile("../web"),
     skillPath: packageFile("../skills/manage-taskboard/SKILL.md"),
     instanceToken: token,
-    instanceSecret: randomUUID6(),
-    openNativeTaskChat: openTaskChat
+    instanceSecret: randomUUID6()
   });
   const address = await board.listen({ host: "127.0.0.1", port: 0 });
   return `http://127.0.0.1:${address.port}`;
@@ -53058,15 +53096,28 @@ function boardOrigin() {
   return starting;
 }
 registerTaskTools(server, async () => new URL(`/${token}/`, await boardOrigin()), greetingName);
-server.registerTool("open_board_task_chat", {
-  description: "Open the task's saved local or SSH chat.",
-  inputSchema: { taskId: external_exports.string().min(1) },
-  _meta: { ui: { visibility: ["app"] } }
+var appOnly = { ui: { visibility: ["app"] } };
+var id = external_exports.string().min(1);
+server.registerTool("task_chat_options", {
+  inputSchema: { taskId: id },
+  _meta: appOnly
 }, async ({ taskId }) => {
-  const chat = await openTaskChat(taskId);
+  await boardOrigin();
+  return { content: [], structuredContent: taskChatOptions(taskId) };
+});
+server.registerTool("chat_projects", {
+  inputSchema: { hostId: id },
+  _meta: appOnly
+}, async ({ hostId }) => ({ content: [], structuredContent: await chatProjects(hostId) }));
+server.registerTool("open_board_task_chat", {
+  description: "Open a saved chat or start one in the selected host and workspace.",
+  inputSchema: { taskId: id, hostId: id, threadId: id.optional(), projectId: id.optional(), cwd: id.optional(), commentId: id.optional() },
+  _meta: appOnly
+}, async (selection) => {
+  await boardOrigin();
+  const chat = await openTaskChat(selection);
   return { content: [{ type: "text", text: "Opened task chat" }], structuredContent: { threadId: chat.threadId } };
 });
-var appOnly = { ui: { visibility: ["app"] } };
 server.registerTool("board_data_version", { inputSchema: {}, _meta: appOnly }, async () => {
   await boardOrigin();
   const row = board.database.database.prepare("SELECT * FROM pragma_data_version, (SELECT total_changes() AS own)").get();

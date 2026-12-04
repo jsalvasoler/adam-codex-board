@@ -3,11 +3,11 @@
 This fork packages the board as a desktop plugin. Add the versioned Git marketplace and install the plugin with the Codex CLI:
 
 ```sh
-codex plugin marketplace add jsalvasoler/adam-codex-board --ref taskboard-plugin-v0.5.1
+codex plugin marketplace add jsalvasoler/adam-codex-board --ref taskboard-plugin-v0.6.0
 codex plugin add joans-taskboard@joan-taskboard-lab
 ```
 
-Open a fresh Codex chat and ask **Open Joan’s dashboard**. Pick a project in the board header. Create a task and choose **Open task conversation** from its card menu or task details. Opening it again returns to the saved chat. SSH projects require an existing Codex SSH connection with a reachable host and Codex CLI on that host.
+Open a fresh Codex chat and ask **Open Joan’s dashboard**. All tasks appear on one board. Create a task and open its chat menu. For each new chat, select a host and Codex workspace. Choose a saved chat to reopen it on its original host. SSH projects require an existing Codex SSH connection with a reachable host and Codex CLI on that host.
 
 The plugin uses the Node runtime shipped with the macOS desktop app, or a Node 24 runtime on PATH. Board data and chat bindings live outside the installed plugin in `~/Library/Application Support/JoansTaskboard/`. An existing Adam board at `~/repos/adam-codex-board/.data/taskboard.sqlite` is reused. An explicit `TASKBOARD_DATABASE` path takes precedence.
 

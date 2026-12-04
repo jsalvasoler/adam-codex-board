@@ -89,11 +89,13 @@ function nativeTool(path: string, method: string, body?: BodyInit | null) {
   if (!window.taskboardPanel) return;
   const url = new URL(path, "https://taskboard.invalid");
   const args = typeof body === "string" ? JSON.parse(body) : {};
-  if (path === "/api/projects" && method === "GET") return { name:"list_projects", args };
-  if (url.pathname === "/api/tasks" && method === "GET" && url.searchParams.get("archived") === "false") {
-    return { name:"list_tasks", args:Object.fromEntries([...url.searchParams].filter(([key]) => key === "projectId")) };
+  if (url.pathname === "/api/tasks" && method === "GET" && !url.searchParams.has("projectId") && url.searchParams.get("archived") === "false") {
+    return { name:"list_tasks", args:{} };
   }
-  if (path === "/api/tasks" && method === "POST") return { name:"create_task", args };
+  if (path === "/api/tasks" && method === "POST") {
+    delete args.projectId;
+    return { name:"create_task", args };
+  }
   const task = /^\/api\/tasks\/([^/]+)(?:\/(move|comments))?$/.exec(path);
   if (task) {
     const argsWithId = { ...args, taskId:decodeURIComponent(task[1]) };

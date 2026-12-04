@@ -42,6 +42,7 @@ interface TaskContextMenuProps {
   onDuplicate: (task: Task) => void;
   onCopy: (text: string, announcement: string) => void;
   openInThreadDisabled?: boolean;
+  onNewChat?: (task: Task) => void;
   onOpenInThread: (task: Task) => void;
   onArchive: (task: Task) => void;
 }
@@ -114,6 +115,7 @@ export function TaskContextMenu({
   onDuplicate,
   onCopy,
   openInThreadDisabled = false,
+  onNewChat,
   onOpenInThread,
   onArchive,
 }: TaskContextMenuProps) {
@@ -421,6 +423,7 @@ export function TaskContextMenu({
           onPointerEnter={closeSubmenu}
           onClick={() => closeThen(() => onOpenInThread(task))}
         />
+        {onNewChat && <MenuItem label="New chat…" onClick={() => closeThen(() => onNewChat(task))} />}
       </div>
 
       {task.source !== "jira" && (

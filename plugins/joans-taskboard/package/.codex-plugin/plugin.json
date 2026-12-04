@@ -1,11 +1,11 @@
 {
   "name": "joans-taskboard",
-  "version": "0.5.1",
-  "description": "Taskboard with persistent local and SSH project chats.",
+  "version": "0.6.0",
+  "description": "One taskboard with saved Codex chats across local and SSH workspaces.",
   "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "Joan's dashboard",
-    "shortDescription": "Open tasks in their project chats"
+    "shortDescription": "Manage tasks and choose where each chat runs"
   },
   "skills": "./skills/"
 }

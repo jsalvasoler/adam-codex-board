@@ -1,7 +1,7 @@
 import { App } from "@modelcontextprotocol/ext-apps";
 import { ApiError } from "../../web/src/api";
 
-const app = new App({name:"joans-taskboard",version:"0.5.1"},{},{autoResize:false});
+const app = new App({name:"joans-taskboard",version:"0.6.0"},{},{autoResize:false});
 app.ontoolresult = () => {};
 const root = document.getElementById("root");
 try {
