@@ -3180,6 +3180,7 @@ export function createTaskboardServer(options = {}) {
             actorFromRequest(request),
             move.agentSession,
             move.beforeTaskId,
+            move.columnOrder,
           );
           events.emit("task.moved", { task });
           return sendJson(response, 200, { task });

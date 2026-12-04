@@ -139,7 +139,6 @@ interface OtherTasksPanelProps {
   hasActiveFilters: boolean;
   isDropTarget: boolean;
   draggedTaskId: string | null;
-  draggedTaskHeight: number;
   movingTaskId: string | null;
   settlingTaskId: string | null;
   contextMenuTaskId: string | null;
@@ -159,7 +158,7 @@ interface OtherTasksPanelProps {
   onEdit: (task: Task) => void;
   onUpdate: (task: Task, changes: Partial<TaskDraft>) => Promise<Task>;
   onContextMenu: (task: Task, position: { x: number; y: number }) => void;
-  onDragStart: (task: Task, height: number) => void;
+  onDragStart: (task: Task) => void;
   onDragEnd: () => void;
   onDragEnter: (status: TaskStatus) => void;
   onDrop: (status: TaskStatus, taskId: string, beforeTaskId: string | null) => void;
@@ -176,7 +175,6 @@ export function OtherTasksPanel({
   hasActiveFilters,
   isDropTarget,
   draggedTaskId,
-  draggedTaskHeight,
   movingTaskId,
   settlingTaskId,
   contextMenuTaskId,
@@ -208,8 +206,8 @@ export function OtherTasksPanel({
     ? text("已归档", "Archived")
     : taskStatusLabel(language, activeTab);
   const tasks = archived ? archivedTasks : tasksByStatus[activeTab];
-  const { findDropBefore, clearDropPreview, updateDropPreview, leaveDropPreview, getTaskDragShift } =
-    useTaskCardDragPreview({ tasks, draggedTaskId, draggedTaskHeight, isDropTarget });
+  const { findDropBefore, clearDropPreview, updateDropPreview, leaveDropPreview, dropMarker } =
+    useTaskCardDragPreview({ tasks, draggedTaskId, isDropTarget });
 
   function handleDrop(event: DragEvent<HTMLElement>) {
     event.preventDefault();
@@ -299,7 +297,7 @@ export function OtherTasksPanel({
             onDelete={onDelete}
           />
         )) : tasks.map((task) => {
-          const dragShift = getTaskDragShift(task.id);
+          const marker = dropMarker(task.id);
           return (
             <TaskCard
               key={task.id}
@@ -307,7 +305,7 @@ export function OtherTasksPanel({
               variant="sidebar"
               presentation={presentations[task.id]}
               isDragging={draggedTaskId === task.id}
-              dragShift={dragShift}
+              dropMarker={marker}
               isMoving={movingTaskId === task.id}
               isSettling={settlingTaskId === task.id}
               isContextMenuOpen={contextMenuTaskId === task.id}

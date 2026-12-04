@@ -3,11 +3,11 @@
 This fork packages the board as a desktop plugin. Add the versioned Git marketplace and install the plugin with the Codex CLI:
 
 ```sh
-codex plugin marketplace add jsalvasoler/adam-codex-board --ref taskboard-plugin-v0.8.0
+codex plugin marketplace add jsalvasoler/adam-codex-board --ref taskboard-plugin-v0.8.1
 codex plugin add joans-taskboard@joan-taskboard-lab
 ```
 
-Open a fresh Codex chat and ask **Open Joan’s dashboard**. All tasks appear on one board. Create a task and open its chat menu. For each new chat, select a host and Codex workspace. New chats default to a fresh Git worktree at the selected checkout’s current commit. Select **Existing project folder** to work directly in the checkout. Open **Linked chats** on an issue to see its saved conversations and their forks. Choose a chat to reopen it on its original host and in its original directory. Drag a card within a column to set its order, or right-click it and choose **Move to top of column**. SSH projects require an existing Codex SSH connection with a reachable host and Codex CLI on that host.
+Open a fresh Codex chat and ask **Open Joan’s dashboard**. All tasks appear on one board. Create a task and open its chat menu. For each new chat, select a host and Codex workspace. New chats default to a fresh Git worktree at the selected checkout’s current commit. Select **Existing project folder** to work directly in the checkout. Open **Linked chats** on an issue to see its saved conversations and their forks. Choose a chat to reopen it on its original host and in its original directory. Drag a card to the insertion line within a column to save its order. A manual move from Priority or Name order saves the displayed sequence in that column. You can also right-click a card and choose **Move up**, **Move down**, or **Move to top of column**. SSH projects require an existing Codex SSH connection with a reachable host and Codex CLI on that host.
 
 The plugin uses the Node runtime shipped with the macOS desktop app, or a Node 24 runtime on PATH. Board data and chat bindings live outside the installed plugin in `~/Library/Application Support/JoansTaskboard/`. An existing Adam board at `~/repos/adam-codex-board/.data/taskboard.sqlite` is reused. An explicit `TASKBOARD_DATABASE` path takes precedence.
 

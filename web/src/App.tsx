@@ -553,7 +553,7 @@ function isLocalTaskboardOrigin(origin: string): boolean {
 
 function sortTasks(tasks: Task[]): Task[] {
   return [...tasks].sort(
-    (left, right) => left.sortOrder - right.sortOrder || left.createdAt.localeCompare(right.createdAt),
+    (left, right) => left.sortOrder - right.sortOrder || left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id),
   );
 }
 
@@ -856,7 +856,6 @@ export function App() {
   const [readmeRevision, setReadmeRevision] = useState(0);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
-  const [draggedTaskHeight, setDraggedTaskHeight] = useState(0);
   const [dropTarget, setDropTarget] = useState<TaskStatus | null>(null);
   const [movingTaskId, setMovingTaskId] = useState<string | null>(null);
   const [settlingTaskId, setSettlingTaskId] = useState<string | null>(null);
@@ -2684,7 +2683,6 @@ export function App() {
     if (movingTaskId) {
       setDropTarget(null);
       setDraggedTaskId(null);
-      setDraggedTaskHeight(0);
       return;
     }
 
@@ -2694,6 +2692,9 @@ export function App() {
       && candidate.status === status
       && candidate.id !== task.id
     ));
+    const switchingOrder = nativeBoard && useDropPosition && taskSort !== "default";
+    const originalOrder = destination.map(card => card.id);
+    if (switchingOrder) destination.sort(taskComparator);
     const statusChanged = task.status !== status;
     const insertionIndex = statusChanged && !useDropPosition
       ? 0
@@ -2707,13 +2708,12 @@ export function App() {
       columnScope(candidate) && candidate.status === status
     ));
     if (
-      task.status === status
+      !switchingOrder && task.status === status
       && currentOrder.length === desiredOrder.length
       && currentOrder.every((candidate, index) => candidate.id === desiredOrder[index].id)
     ) {
       setDropTarget(null);
       setDraggedTaskId(null);
-      setDraggedTaskHeight(0);
       return;
     }
     const previousTask = destination[targetIndex - 1] ?? null;
@@ -2728,15 +2728,18 @@ export function App() {
     const previous = task;
     setActionError(null);
     setMovingTaskId(task.id);
-    setTasks((current) => sortTasks(current.map((candidate) =>
-      candidate.id === task.id ? { ...candidate, status, sortOrder } : candidate,
-    )));
+    if (!switchingOrder) {
+      setTasks((current) => sortTasks(current.map((candidate) =>
+        candidate.id === task.id ? { ...candidate, status, sortOrder } : candidate,
+      )));
+    }
 
     try {
       const moved = nativeBoard
-        ? await moveBoardCard(task, status, nextTask?.id ?? null)
+        ? await moveBoardCard(task, status, nextTask?.id ?? null, switchingOrder ? destination.map(card => card.id) : undefined)
         : await moveTaskRequest(task, status, sortOrder);
       if (nativeBoard) await refreshTasks(ALL_PROJECTS_ID, {quiet: true});
+      if (switchingOrder) setTaskSort("default");
       setTasks((current) => sortTasks(current.map((candidate) =>
         candidate.id === moved.id ? moved : candidate,
       )));
@@ -2746,7 +2749,7 @@ export function App() {
         const oldColumn = tasks.filter(candidate => candidate.status === previous.status);
         const next = oldColumn[oldColumn.findIndex(candidate => candidate.id === previous.id) + 1];
         const restored = nativeBoard
-          ? await moveBoardCard(current, previous.status, next?.id ?? null)
+          ? await moveBoardCard(current, previous.status, next?.id ?? null, switchingOrder && !statusChanged ? originalOrder : undefined)
           : await moveTaskRequest(current, previous.status, previous.sortOrder);
         if (nativeBoard) await refreshTasks(ALL_PROJECTS_ID, {quiet: true});
         setTasks((tasks) => sortTasks(tasks.map((item) => item.id === restored.id ? restored : item)));
@@ -2766,33 +2769,29 @@ export function App() {
       setMovingTaskId(null);
       setDropTarget(null);
       setDraggedTaskId(null);
-      setDraggedTaskHeight(0);
     }
   }
 
-  function startTaskDrag(task: Task, height: number) {
+  function startTaskDrag(task: Task) {
     setDraggedTaskId(task.id);
-    setDraggedTaskHeight(height);
     setDropTarget(task.status);
   }
 
   function endTaskDrag() {
     setDraggedTaskId(null);
-    setDraggedTaskHeight(0);
     setDropTarget(null);
   }
 
   function finishTaskDrop(destination: TaskStatus, taskId: string, beforeTaskId: string | null = null) {
     const task = tasks.find((candidate) => candidate.id === taskId);
     setDraggedTaskId(null);
-    setDraggedTaskHeight(0);
     setDropTarget(null);
-    if (!task || (taskSort !== "default" && task.status === destination)) return;
+    if (!task || (!nativeBoard && taskSort !== "default" && task.status === destination)) return;
     setSettlingTaskId(task.id);
     window.setTimeout(() => {
       setSettlingTaskId((current) => current === task.id ? null : current);
     }, 220);
-    if (taskSort === "default") void moveTask(task, destination, beforeTaskId, true);
+    if ((nativeBoard && task.status === destination) || taskSort === "default") void moveTask(task, destination, beforeTaskId, true);
     else void moveTask(task, destination);
   }
 
@@ -4136,7 +4135,6 @@ export function App() {
                           : text("暂无议题", "No issues")}
                         isDropTarget={dropTarget === item}
                         draggedTaskId={draggedTaskId}
-                        draggedTaskHeight={draggedTaskHeight}
                         movingTaskId={movingTaskId}
                         settlingTaskId={settlingTaskId}
                         contextMenuTaskId={contextMenu?.taskId ?? null}
@@ -4173,7 +4171,6 @@ export function App() {
                     hasActiveFilters={hasActiveTaskFilters}
                     isDropTarget={otherTasksTab !== "archived" && dropTarget === otherTasksTab}
                     draggedTaskId={draggedTaskId}
-                    draggedTaskHeight={draggedTaskHeight}
                     movingTaskId={movingTaskId}
                     settlingTaskId={settlingTaskId}
                     contextMenuTaskId={contextMenu?.taskId ?? null}
@@ -4460,10 +4457,14 @@ export function App() {
           labels={availableLabels}
           onClose={closeContextMenu}
           onEdit={openTaskDetail}
-          onMoveToTop={nativeBoard ? task => {
-            setTaskSort("default");
-            const first = tasks.find(candidate => candidate.status === task.status);
-            if (first && first.id !== task.id) void moveTask(task, task.status, first.id, true);
+          onReorder={nativeBoard ? (task, direction) => {
+            const column = tasksByStatus[task.status];
+            const index = column.findIndex(card => card.id === task.id);
+            if (index < 0) return;
+            const target = direction === "up" ? index - 1 : direction === "down" ? index + 1 : 0;
+            if (target < 0 || target >= column.length || target === index) return;
+            const remaining = column.filter(card => card.id !== task.id);
+            void moveTask(task, task.status, remaining[target]?.id ?? null, true);
           } : undefined}
           onStatusChange={(task, status) => void moveTask(task, status)}
           onPriorityChange={(task, nextPriority) => void updateTaskProperties(

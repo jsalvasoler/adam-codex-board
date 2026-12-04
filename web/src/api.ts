@@ -641,10 +641,10 @@ export async function updateTask(task: Task, draft: TaskDraft, threadId?: string
   return data.task;
 }
 
-export async function moveBoardCard(task: Task, status: TaskStatus, beforeTaskId: string | null): Promise<Task> {
+export async function moveBoardCard(task: Task, status: TaskStatus, beforeTaskId: string | null, columnOrder?: string[]): Promise<Task> {
   const { task: moved } = await request<{ task: Task }>(`/api/tasks/${encodeURIComponent(task.id)}/move`, {
     method: "POST",
-    body: JSON.stringify({ version: task.version, status, beforeTaskId }),
+    body: JSON.stringify({ version: task.version, status, beforeTaskId, columnOrder }),
   });
   return moved;
 }

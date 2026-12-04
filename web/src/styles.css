@@ -1729,11 +1729,26 @@ kbd {
 }
 
 .task-card.is-dragging {
-  opacity: 0;
+  opacity: 0.4;
 }
 
-.task-card.is-drag-shifted {
-  will-change: transform;
+.task-card[data-drop-marker]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.task-card[data-drop-marker="before"]::after {
+  top: 0;
+}
+
+.task-card[data-drop-marker="after"]::after {
+  bottom: 0;
 }
 
 .task-card.is-moving {

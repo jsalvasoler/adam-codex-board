@@ -32,7 +32,7 @@ interface TaskCardProps {
   variant?: "main" | "sidebar";
   presentation: TaskCardPresentation;
   isDragging: boolean;
-  dragShift: number;
+  dropMarker?: "before" | "after";
   isMoving: boolean;
   isSettling: boolean;
   isContextMenuOpen: boolean;
@@ -47,7 +47,7 @@ interface TaskCardProps {
   onUpdate: (task: Task, changes: Partial<TaskDraft>) => Promise<Task>;
   onComplete?: (task: Task) => Promise<void>;
   onContextMenu: (task: Task, position: { x: number; y: number }) => void;
-  onDragStart: (task: Task, height: number) => void;
+  onDragStart: (task: Task) => void;
   onDragEnd: () => void;
   onOpenConversation: (conversation: TaskConversationItem) => void;
 }
@@ -405,7 +405,7 @@ export function TaskCard({
   variant = "main",
   presentation,
   isDragging,
-  dragShift,
+  dropMarker,
   isMoving,
   isSettling,
   isContextMenuOpen,
@@ -462,15 +462,14 @@ export function TaskCard({
 
   return (
     <article
-      className={`task-card task-card-${variant} status-${task.status}${processingCard ? " is-processing-card" : ""}${processingCard && presentation.processing.running ? " is-running-card" : ""}${image ? " has-media" : ""}${presentation.unread ? " is-unread" : ""}${isDragging ? " is-dragging" : ""}${dragShift ? " is-drag-shifted" : ""}${isMoving ? " is-moving" : ""}${isSettling ? " is-settling" : ""}${isContextMenuOpen ? " is-context-open" : ""}${propertyMenu ? " is-property-menu-open" : ""}`}
+      className={`task-card task-card-${variant} status-${task.status}${processingCard ? " is-processing-card" : ""}${processingCard && presentation.processing.running ? " is-running-card" : ""}${image ? " has-media" : ""}${presentation.unread ? " is-unread" : ""}${isDragging ? " is-dragging" : ""}${isMoving ? " is-moving" : ""}${isSettling ? " is-settling" : ""}${isContextMenuOpen ? " is-context-open" : ""}${propertyMenu ? " is-property-menu-open" : ""}`}
       style={{
         viewTransitionName: task.status === "in_review" ? `review-task-${task.id}` : "none",
-        ...(dragShift ? { transform: `translate3d(0, ${dragShift}px, 0)` } : {}),
       }}
       draggable={!isMoving}
       aria-labelledby={`task-${task.id}-title`}
       data-task-id={task.id}
-      data-drag-shift={dragShift || undefined}
+      data-drop-marker={dropMarker}
       onContextMenu={(event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -480,7 +479,7 @@ export function TaskCard({
         event.dataTransfer.effectAllowed = "move";
         event.dataTransfer.setData("text/plain", task.id);
         event.dataTransfer.setData("application/x-taskboard-task", task.id);
-        onDragStart(task, event.currentTarget.offsetHeight);
+        onDragStart(task);
       }}
       onDragEnd={onDragEnd}
     >

@@ -27,7 +27,6 @@ interface BoardColumnProps {
   emptyMessage: string;
   isDropTarget: boolean;
   draggedTaskId: string | null;
-  draggedTaskHeight: number;
   movingTaskId: string | null;
   settlingTaskId: string | null;
   contextMenuTaskId: string | null;
@@ -44,7 +43,7 @@ interface BoardColumnProps {
   onUpdate: (task: Task, changes: Partial<TaskDraft>) => Promise<Task>;
   onComplete: (task: Task) => Promise<void>;
   onContextMenu: (task: Task, position: { x: number; y: number }) => void;
-  onDragStart: (task: Task, height: number) => void;
+  onDragStart: (task: Task) => void;
   onDragEnd: () => void;
   onDragEnter: (status: TaskStatus) => void;
   onDrop: (status: TaskStatus, taskId: string, beforeTaskId: string | null) => void;
@@ -59,7 +58,6 @@ export function BoardColumn({
   emptyMessage,
   isDropTarget,
   draggedTaskId,
-  draggedTaskHeight,
   movingTaskId,
   settlingTaskId,
   contextMenuTaskId,
@@ -85,8 +83,8 @@ export function BoardColumn({
   const { language, text } = useTaskboardI18n();
   const details = STATUS_DETAILS[status];
   const label = taskStatusLabel(language, status);
-  const { findDropBefore, clearDropPreview, updateDropPreview, leaveDropPreview, getTaskDragShift } =
-    useTaskCardDragPreview({ tasks, draggedTaskId, draggedTaskHeight, isDropTarget });
+  const { findDropBefore, clearDropPreview, updateDropPreview, leaveDropPreview, dropMarker } =
+    useTaskCardDragPreview({ tasks, draggedTaskId, isDropTarget });
 
   function handleDrop(event: DragEvent<HTMLElement>) {
     event.preventDefault();
@@ -135,14 +133,14 @@ export function BoardColumn({
 
       <div className="column-list" ref={scrollRef}>
         {tasks.map((task) => {
-          const dragShift = getTaskDragShift(task.id);
+          const marker = dropMarker(task.id);
           return (
             <TaskCard
               key={task.id}
               task={task}
               presentation={presentations[task.id]}
               isDragging={draggedTaskId === task.id}
-              dragShift={dragShift}
+              dropMarker={marker}
               isMoving={movingTaskId === task.id}
               isSettling={settlingTaskId === task.id}
               isContextMenuOpen={contextMenuTaskId === task.id}

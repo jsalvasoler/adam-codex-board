@@ -89,10 +89,15 @@ export function parseThreadBinding(value) {
 
 export function parseMove(body) {
   assertPlainObject(body);
-  assertAllowedKeys(body, new Set(["version", "status", "sortOrder", "beforeTaskId", "threadId", "threadBinding", "agentSession"]));
+  assertAllowedKeys(body, new Set(["version", "status", "sortOrder", "beforeTaskId", "columnOrder", "threadId", "threadBinding", "agentSession"]));
+  if (body.columnOrder !== undefined && (!Array.isArray(body.columnOrder)
+      || body.beforeTaskId === undefined || body.columnOrder.some(id => typeof id !== "string"))) {
+    throw new ApiError(400, "INVALID_FIELD", "columnOrder requires card IDs and a drop position.");
+  }
   return {
     version: parseVersion(body.version),
     status: parseStatus(body.status),
+    ...(body.columnOrder === undefined ? {} : {columnOrder: body.columnOrder}),
     beforeTaskId: stringField(body.beforeTaskId, "beforeTaskId", { nullable: true, maxLength: 256 }),
     sortOrder: body.sortOrder === undefined ? undefined : parseSortOrder(body.sortOrder),
     threadId: parseThreadId(body.threadId),

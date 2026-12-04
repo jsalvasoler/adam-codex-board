@@ -2020,20 +2020,30 @@ export class TaskboardDatabase {
     return this.getTask(current.id);
   }
 
-  #boardSortOrder(id, status, beforeTaskId) {
-    const column = this.database.prepare(`
+  #boardSortOrder(id, status, beforeTaskId, columnOrder) {
+    let column = this.database.prepare(`
       SELECT id, sort_order FROM tasks
       WHERE id != ? AND status = ? AND archived_at IS NULL
       ORDER BY sort_order, created_at, id
     `).all(id, status);
+    if (columnOrder) {
+      const rows = new Map(column.map(card => [card.id, card]));
+      if (rows.size !== columnOrder.length || new Set(columnOrder).size !== rows.size
+          || columnOrder.some(id => !rows.has(id))) {
+        throw new ApiError(409, "VERSION_CONFLICT", "The column changed. Please try the move again.");
+      }
+      column = columnOrder.map(id => rows.get(id));
+    }
     const index = beforeTaskId === null ? column.length : column.findIndex(task => task.id === beforeTaskId);
     if (index < 0) throw new ApiError(409, "VERSION_CONFLICT", "The destination card moved. Please try again.");
     const left = column[index - 1]?.sort_order;
     const right = column[index]?.sort_order;
-    if (left === undefined) return (right ?? 2048) - 1024;
-    if (right === undefined) return left + 1024;
-    const middle = left + (right - left) / 2;
-    if (left < middle && middle < right) return middle;
+    if (!columnOrder) {
+      if (left === undefined) return (right ?? 2048) - 1024;
+      if (right === undefined) return left + 1024;
+      const middle = left + (right - left) / 2;
+      if (left < middle && middle < right) return middle;
+    }
 
     // Cards from formerly separate projects can have identical ranks.
     const update = this.database.prepare("UPDATE tasks SET sort_order = ?, version = version + 1 WHERE id = ?");
@@ -2044,7 +2054,7 @@ export class TaskboardDatabase {
     return index * 1024 + 512;
   }
 
-  moveTask(id, version, status, sortOrder, threadId, threadBinding, actor, agentSession, beforeTaskId) {
+  moveTask(id, version, status, sortOrder, threadId, threadBinding, actor, agentSession, beforeTaskId, columnOrder) {
     const current = this.#requireTask(id);
     this.#requireVersion(current, version);
     if (current.archivedAt !== null) {
@@ -2076,7 +2086,7 @@ export class TaskboardDatabase {
       : "";
     this.database.exec("BEGIN IMMEDIATE");
     try {
-      if (beforeTaskId !== undefined) sortOrder = this.#boardSortOrder(id, status, beforeTaskId);
+      if (beforeTaskId !== undefined) sortOrder = this.#boardSortOrder(id, status, beforeTaskId, columnOrder);
       const result = this.database.prepare(`
         UPDATE tasks
         SET status = ?, sort_order = ?, ${threadAssignment}${sessionAssignment} version = version + 1, updated_at = ?

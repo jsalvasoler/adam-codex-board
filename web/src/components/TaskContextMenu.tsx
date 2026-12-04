@@ -36,7 +36,7 @@ interface TaskContextMenuProps {
   labels: string[];
   onClose: () => void;
   onEdit: (task: Task) => void;
-  onMoveToTop?: (task: Task) => void;
+  onReorder?: (task: Task, direction: "top" | "up" | "down") => void;
   onStatusChange: (task: Task, status: TaskStatus) => void;
   onPriorityChange: (task: Task, priority: TaskPriority) => void;
   onLabelsChange: (task: Task, labels: string[]) => void;
@@ -110,7 +110,7 @@ export function TaskContextMenu({
   labels,
   onClose,
   onEdit,
-  onMoveToTop,
+  onReorder,
   onStatusChange,
   onPriorityChange,
   onLabelsChange,
@@ -376,8 +376,14 @@ export function TaskContextMenu({
           onPointerEnter={closeSubmenu}
           onClick={() => closeThen(() => onEdit(task))}
         />
-        {onMoveToTop && <MenuItem label="Move to top of column" onPointerEnter={closeSubmenu}
-          onClick={() => closeThen(() => onMoveToTop(task))} />}
+        {onReorder && <>
+          <MenuItem label="Move up" onPointerEnter={closeSubmenu}
+            onClick={() => closeThen(() => onReorder(task, "up"))} />
+          <MenuItem label="Move down" onPointerEnter={closeSubmenu}
+            onClick={() => closeThen(() => onReorder(task, "down"))} />
+          <MenuItem label="Move to top of column" onPointerEnter={closeSubmenu}
+            onClick={() => closeThen(() => onReorder(task, "top"))} />
+        </>}
         {task.source !== "jira" && (
           <MenuItem
             label={text("创建副本", "Create copy")}

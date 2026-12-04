@@ -3,26 +3,16 @@ import { useEffect, useState, type DragEvent } from "react";
 interface TaskCardDragPreviewOptions {
   tasks: readonly { id: string }[];
   draggedTaskId: string | null;
-  draggedTaskHeight: number;
   isDropTarget: boolean;
 }
 
 export function useTaskCardDragPreview({
   tasks,
   draggedTaskId,
-  draggedTaskHeight,
   isDropTarget,
 }: TaskCardDragPreviewOptions) {
   const [dropBeforeTaskId, setDropBeforeTaskId] = useState<string | null | undefined>();
-  const taskIndexes = new Map(tasks.map((task, index) => [task.id, index]));
-  const remainingTasks = tasks.filter((task) => task.id !== draggedTaskId);
-  const remainingIndexes = new Map(remainingTasks.map((task, index) => [task.id, index]));
-  const draggedTaskIndex = draggedTaskId ? taskIndexes.get(draggedTaskId) ?? -1 : -1;
-  const beforeIndex = dropBeforeTaskId
-    ? remainingIndexes.get(dropBeforeTaskId) ?? remainingTasks.length
-    : remainingTasks.length;
-  const previewIndex = isDropTarget && dropBeforeTaskId !== undefined ? beforeIndex : -1;
-  const dragDistance = draggedTaskHeight + 8;
+  const lastCard = tasks.filter(task => task.id !== draggedTaskId).at(-1);
 
   useEffect(() => {
     if (!isDropTarget || !draggedTaskId) setDropBeforeTaskId(undefined);
@@ -51,16 +41,11 @@ export function useTaskCardDragPreview({
     }
   }
 
-  function getTaskDragShift(taskId: string): number {
-    if (!draggedTaskId || taskId === draggedTaskId) return 0;
-    let shift = 0;
-    const taskIndex = taskIndexes.get(taskId) ?? -1;
-    const remainingIndex = remainingIndexes.get(taskId) ?? -1;
-
-    if (draggedTaskIndex >= 0 && taskIndex > draggedTaskIndex) shift -= dragDistance;
-    if (previewIndex >= 0 && remainingIndex >= previewIndex) shift += dragDistance;
-    return shift;
+  function dropMarker(taskId: string): "before" | "after" | undefined {
+    if (!draggedTaskId || !isDropTarget) return;
+    if (dropBeforeTaskId === taskId) return "before";
+    if (dropBeforeTaskId === null && lastCard?.id === taskId) return "after";
   }
 
-  return { findDropBefore, clearDropPreview, updateDropPreview, leaveDropPreview, getTaskDragShift };
+  return { findDropBefore, clearDropPreview, updateDropPreview, leaveDropPreview, dropMarker };
 }

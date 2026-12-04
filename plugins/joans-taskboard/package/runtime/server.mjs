@@ -41411,10 +41411,14 @@ function parseThreadBinding(value) {
 }
 function parseMove(body) {
   assertPlainObject(body);
-  assertAllowedKeys(body, /* @__PURE__ */ new Set(["version", "status", "sortOrder", "beforeTaskId", "threadId", "threadBinding", "agentSession"]));
+  assertAllowedKeys(body, /* @__PURE__ */ new Set(["version", "status", "sortOrder", "beforeTaskId", "columnOrder", "threadId", "threadBinding", "agentSession"]));
+  if (body.columnOrder !== void 0 && (!Array.isArray(body.columnOrder) || body.beforeTaskId === void 0 || body.columnOrder.some((id2) => typeof id2 !== "string"))) {
+    throw new ApiError(400, "INVALID_FIELD", "columnOrder requires card IDs and a drop position.");
+  }
   return {
     version: parseVersion(body.version),
     status: parseStatus(body.status),
+    ...body.columnOrder === void 0 ? {} : { columnOrder: body.columnOrder },
     beforeTaskId: stringField(body.beforeTaskId, "beforeTaskId", { nullable: true, maxLength: 256 }),
     sortOrder: body.sortOrder === void 0 ? void 0 : parseSortOrder(body.sortOrder),
     threadId: parseThreadId(body.threadId),
@@ -48196,20 +48200,29 @@ var TaskboardDatabase = class {
     }
     return this.getTask(current.id);
   }
-  #boardSortOrder(id2, status, beforeTaskId) {
-    const column = this.database.prepare(`
+  #boardSortOrder(id2, status, beforeTaskId, columnOrder) {
+    let column = this.database.prepare(`
       SELECT id, sort_order FROM tasks
       WHERE id != ? AND status = ? AND archived_at IS NULL
       ORDER BY sort_order, created_at, id
     `).all(id2, status);
+    if (columnOrder) {
+      const rows = new Map(column.map((card) => [card.id, card]));
+      if (rows.size !== columnOrder.length || new Set(columnOrder).size !== rows.size || columnOrder.some((id3) => !rows.has(id3))) {
+        throw new ApiError(409, "VERSION_CONFLICT", "The column changed. Please try the move again.");
+      }
+      column = columnOrder.map((id3) => rows.get(id3));
+    }
     const index = beforeTaskId === null ? column.length : column.findIndex((task) => task.id === beforeTaskId);
     if (index < 0) throw new ApiError(409, "VERSION_CONFLICT", "The destination card moved. Please try again.");
     const left = column[index - 1]?.sort_order;
     const right = column[index]?.sort_order;
-    if (left === void 0) return (right ?? 2048) - 1024;
-    if (right === void 0) return left + 1024;
-    const middle = left + (right - left) / 2;
-    if (left < middle && middle < right) return middle;
+    if (!columnOrder) {
+      if (left === void 0) return (right ?? 2048) - 1024;
+      if (right === void 0) return left + 1024;
+      const middle = left + (right - left) / 2;
+      if (left < middle && middle < right) return middle;
+    }
     const update = this.database.prepare("UPDATE tasks SET sort_order = ?, version = version + 1 WHERE id = ?");
     column.forEach((card, i) => {
       const rank = (i + 1) * 1024;
@@ -48217,7 +48230,7 @@ var TaskboardDatabase = class {
     });
     return index * 1024 + 512;
   }
-  moveTask(id2, version2, status, sortOrder, threadId, threadBinding, actor, agentSession, beforeTaskId) {
+  moveTask(id2, version2, status, sortOrder, threadId, threadBinding, actor, agentSession, beforeTaskId, columnOrder) {
     const current = this.#requireTask(id2);
     this.#requireVersion(current, version2);
     if (current.archivedAt !== null) {
@@ -48246,7 +48259,7 @@ var TaskboardDatabase = class {
         thread_codex_host_id = ?, thread_workspace_path = ?,` : "";
     this.database.exec("BEGIN IMMEDIATE");
     try {
-      if (beforeTaskId !== void 0) sortOrder = this.#boardSortOrder(id2, status, beforeTaskId);
+      if (beforeTaskId !== void 0) sortOrder = this.#boardSortOrder(id2, status, beforeTaskId, columnOrder);
       const result = this.database.prepare(`
         UPDATE tasks
         SET status = ?, sort_order = ?, ${threadAssignment}${sessionAssignment} version = version + 1, updated_at = ?
@@ -52602,7 +52615,8 @@ ${(item.attachments ?? []).map((file2) => `\u9644\u4EF6\uFF1A${file2.filename}`)
             move.threadBinding,
             actorFromRequest(request),
             move.agentSession,
-            move.beforeTaskId
+            move.beforeTaskId,
+            move.columnOrder
           );
           events.emit("task.moved", { task });
           return sendJson(response, 200, { task });
@@ -52894,7 +52908,7 @@ function registerTaskTools(server2, boardUrl, userName) {
   }, ({ taskId: taskId2, ...patch }) => request(taskPath(taskId2), "PATCH", patch));
   server2.registerTool("move_task", {
     description: "Move a board card to a status column, optionally specifying its sort order.",
-    inputSchema: { ...binding, taskId, version: version2, status, sortOrder: external_exports.number().optional(), beforeTaskId: id2.nullable().optional() }
+    inputSchema: { ...binding, taskId, version: version2, status, sortOrder: external_exports.number().optional(), beforeTaskId: id2.nullable().optional(), columnOrder: external_exports.array(id2).optional() }
   }, ({ taskId: taskId2, ...move }) => request(taskPath(taskId2) + "/move", "POST", move));
   server2.registerTool("add_comment", {
     description: "Add a comment to an existing board task.",
@@ -53232,7 +53246,7 @@ try {
 }
 var greetingName = settings.greetingName || userInfo().username;
 var dashboardTitle = settings.dashboardTitle || "Taskboard";
-var server = new McpServer({ name: "joans-taskboard", version: "0.8.0" });
+var server = new McpServer({ name: "joans-taskboard", version: "0.8.1" });
 var uri = "ui://joans-taskboard/board.html";
 var packageFile = (relative) => fileURLToPath3(new URL(relative, import.meta.url));
 var token = randomUUID7();
