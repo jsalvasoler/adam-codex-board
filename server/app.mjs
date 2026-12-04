@@ -1225,15 +1225,24 @@ async function readCodexDeviceWorkspaces(codexStatePath, includeHostNames) {
       return root ? [[projectId, root]] : [];
     }));
     const connections = state["codex-managed-remote-connections"];
-    if (!includeHostNames || !Array.isArray(connections)) return { workspaces };
-    const hostNames = Object.fromEntries(connections.flatMap((connection) => {
+    if (!includeHostNames) return { workspaces };
+    const nativeProjects = Object.entries(workspaces).map(([id, workspacePath]) => ({
+      id, workspacePath, name: projects[id]?.name || path.basename(workspacePath), hostId: "local", projectKind: "local",
+    }));
+    for (const remote of state["remote-projects"] ?? []) {
+      if (remote?.id && remote.hostId && remote.remotePath) nativeProjects.push({
+        id: remote.id, name: remote.label || path.basename(remote.remotePath), workspacePath: remote.remotePath,
+        hostId: remote.hostId, projectKind: "remote",
+      });
+    }
+    const hostNames = Object.fromEntries((connections ?? []).flatMap((connection) => {
       const hostId = typeof connection?.hostId === "string" ? connection.hostId.trim() : "";
       const displayName = typeof connection?.displayName === "string" ? connection.displayName.trim() : "";
       const alias = typeof connection?.alias === "string" ? connection.alias.trim() : "";
       const name = displayName || alias;
       return hostId && name ? [[hostId, name]] : [];
     }));
-    return { workspaces, hostNames };
+    return { workspaces, hostNames, nativeProjects };
   } catch {
     return { workspaces: {} };
   }

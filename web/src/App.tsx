@@ -1964,7 +1964,7 @@ export function App() {
       current?.operation === "initial" ? { ...current, requestId } : current
     ));
     try {
-      const [nextProjects, metadata, { workspaces, hostNames }] = await Promise.all([
+      const [nextProjects, metadata, { workspaces, hostNames, nativeProjects }] = await Promise.all([
         listProjects(signal),
         getTaskboardMetadata(signal),
         listDeviceWorkspaces(signal),
@@ -1986,6 +1986,11 @@ export function App() {
           ? current
           : metadata
       ));
+      if (host === "native-plugin" && nativeProjects) {
+        const user = { ...DEFAULT_USER_ACTOR, name: query.get("greetingName") || "Local user" };
+        setHostContext(current => ({ ...current, user, projects: nativeProjects }));
+        setCurrentUserActor(user);
+      }
       setCodexHostNames(hostNames ?? {});
       setManageTaskboardSkillPath(metadata.manageTaskboardSkillPath ?? "");
       setLocalAiChatAvailable(metadata.capabilities?.localAiChat === true);
@@ -3532,7 +3537,7 @@ export function App() {
   }
 
   const headerProjectName = isAllProjects
-    ? text("所有项目", "All projects")
+    ? query.get("dashboardTitle") || text("所有项目", "All projects")
     : selectedProject?.id === GLOBAL_PROJECT_ID
       ? text("临时任务", "Temporary tasks")
       : selectedProject?.name ?? text("任务面板", "Taskboard");

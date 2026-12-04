@@ -8,7 +8,7 @@ import { CodexAppServer } from "../../server/codex-app-server.mjs";
 const home = homedir();
 const existingBoard = path.join(home, "repos/adam-codex-board/.data/taskboard.sqlite");
 const codexHome = process.env.CODEX_HOME || path.join(home, ".codex");
-const stateDir = path.join(home, "Library/Application Support/JoansTaskboard");
+export const stateDir = path.join(home, "Library/Application Support/JoansTaskboard");
 export const boardFile = process.env.TASKBOARD_DATABASE ??
   (existsSync(existingBoard) ? existingBoard : path.join(stateDir, "taskboard.sqlite"));
 
@@ -20,7 +20,6 @@ function readSettings(file) {
 function listTasks() {
   const state = readSettings(path.join(codexHome, ".codex-global-state.json"));
   const projects = new Map((state["remote-projects"] ?? []).map(project => [project.id, project]));
-  const hosts = new Map((state["codex-managed-remote-connections"] ?? []).map(host => [host.hostId, host]));
   const settings = readSettings(path.join(path.dirname(boardFile), "client-storage.json"));
   const identities = JSON.parse(settings["taskboard.projectCodexIdentities.v1"] ?? "{}");
   const paths = JSON.parse(settings["taskboard.deviceWorkspacePaths.v1"] ?? "{}");
@@ -36,20 +35,21 @@ function listTasks() {
     const saved = identities[task.project];
     const remote = projects.get(saved?.codexProjectId ?? task.project);
     const hostId = saved?.codexProjectKind === "remote" ? saved.codexHostId : remote?.hostId ?? "local";
-    const host = hosts.get(hostId);
-    return {...task, cwd:task.worktree || saved?.workspacePath || remote?.remotePath || paths[task.project] || task.cwd, hostId,
-      ssh:host?.alias || host?.hostname, sshPort:host?.sshPort, identity:host?.identity};
+    return {...task, cwd:task.worktree || saved?.workspacePath || remote?.remotePath || paths[task.project] || task.cwd, hostId};
   });
 }
 
-function appServer(task) {
-  if (task.hostId === "local") {
+export function appServer(hostId) {
+  if (hostId === "local") {
     const bundled = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex";
     return new CodexAppServer({executable:existsSync(bundled) ? bundled : "codex"});
   }
-  if (!/^[a-z0-9][a-z0-9._-]*$/i.test(task.ssh ?? "")) throw new Error("No configured SSH destination for this project.");
+  const state = readSettings(path.join(codexHome, ".codex-global-state.json"));
+  const host = (state["codex-managed-remote-connections"] ?? []).find(entry => entry.hostId === hostId);
+  const ssh = host?.alias || host?.hostname;
+  if (!/^[a-z0-9][a-z0-9._-]*$/i.test(ssh ?? "")) throw new Error("No configured SSH destination for this project.");
   return new CodexAppServer({executable:"/usr/bin/ssh", commandPrefix:["-T","-o","BatchMode=yes","-o","ConnectTimeout=8",
-    ...(task.sshPort ? ["-p",String(task.sshPort)] : []), ...(task.identity ? ["-i",task.identity] : []), "--",task.ssh,
+    ...(host.sshPort ? ["-p",String(host.sshPort)] : []), ...(host.identity ? ["-i",host.identity] : []), "--",ssh,
     'if test -x "$HOME/.codex/packages/standalone/current/bin/codex"; then c="$HOME/.codex/packages/standalone/current/bin/codex"; else c=codex; fi; exec "$c"']});
 }
 
@@ -77,7 +77,7 @@ export async function taskChat(id) {
   if (!task?.cwd || !path.isAbsolute(task.cwd)) throw new Error("This task needs a mapped project folder.");
   mkdirSync(stateDir, {recursive:true, mode:0o700});
   const db = new DatabaseSync(path.join(stateDir, "chats.sqlite"));
-  const api = appServer(task);
+  const api = appServer(task.hostId);
   try {
     db.exec(`CREATE TABLE IF NOT EXISTS bindings (task TEXT, host TEXT, cwd TEXT, thread TEXT NOT NULL,
       PRIMARY KEY(task,host,cwd))`);

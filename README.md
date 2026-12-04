@@ -1,3 +1,24 @@
+## Install the native Codex taskboard on macOS
+
+This fork packages the board as a desktop plugin. Add the versioned Git marketplace and install the plugin with the Codex CLI:
+
+```sh
+codex plugin marketplace add jsalvasoler/adam-codex-board --ref taskboard-plugin-v0.5.0
+codex plugin add joans-taskboard@joan-taskboard-lab
+```
+
+Open a fresh Codex chat and ask **Open Joan’s dashboard**. Pick a project in the board header. Create a task and choose **Open task conversation** from its card menu or task details. Opening it again returns to the saved chat. SSH projects require an existing Codex SSH connection with a reachable host and Codex CLI on that host.
+
+The plugin uses the Node runtime shipped with the macOS desktop app, or a Node 24 runtime on PATH. Board data and chat bindings live outside the installed plugin in `~/Library/Application Support/JoansTaskboard/`. An existing Adam board at `~/repos/adam-codex-board/.data/taskboard.sqlite` is reused. An explicit `TASKBOARD_DATABASE` path takes precedence.
+
+Set the board title and greeting in `~/Library/Application Support/JoansTaskboard/settings.json`, then reopen the plugin in a fresh chat:
+
+```json
+{"dashboardTitle": "My dashboard", "greetingName": "Alex"}
+```
+
+The original project's launcher and development workflows follow below.
+
 [English](README.md) | [简体中文](README.zh-CN.md)
 
 # Adam Dashboard

@@ -742,7 +742,7 @@ export function DashboardView({
       ? text("下午好", "Good afternoon")
       : text("晚上好", "Good evening");
   const summaryDate = new Intl.DateTimeFormat(locale, { month: "long", day: "numeric" }).format(today);
-  const summary = `${greeting}, Joan. Today is ${summaryDate}. ${summaryBody}`;
+  const summary = `${greeting}, ${currentUser.name}. Today is ${summaryDate}. ${summaryBody}`;
   const summaryReady = isAllProjects || projectSummary !== null || summaryLoadFailed;
 
   return (

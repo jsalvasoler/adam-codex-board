@@ -83,10 +83,50 @@ export function resolveTaskboardWebSocketUrl(path: string): string {
   return url.href;
 }
 
+// Only the installed plugin embeds this URL. Other board hosts keep their existing transport.
+function nativeTool(path: string, method: string, body?: BodyInit | null) {
+  if (window.parent === window || new URL(document.baseURI).searchParams.get("host") !== "native-plugin") return;
+  const url = new URL(path, document.baseURI);
+  const args = typeof body === "string" ? JSON.parse(body) : {};
+  if (path === "/api/projects" && method === "GET") return { name:"list_projects", args };
+  if (url.pathname === "/api/tasks" && method === "GET" && url.searchParams.get("archived") === "false") {
+    return { name:"list_tasks", args:Object.fromEntries([...url.searchParams].filter(([key]) => key === "projectId")) };
+  }
+  if (path === "/api/tasks" && method === "POST") return { name:"create_task", args };
+  const task = /^\/api\/tasks\/([^/]+)(?:\/(move|comments))?$/.exec(path);
+  if (task) {
+    const argsWithId = { ...args, taskId:decodeURIComponent(task[1]) };
+    if (!task[2] && method === "PATCH") return { name:"edit_task", args:argsWithId };
+    if (task[2] === "move" && method === "POST") return { name:"move_task", args:argsWithId };
+    if (task[2] === "comments" && method === "POST") return { name:"add_comment", args:argsWithId };
+  }
+  const chat = /^\/api\/local\/tasks\/([^/]+)\/open-chat$/.exec(path);
+  if (chat && method === "POST") return {name:"open_board_task_chat", args:{taskId:decodeURIComponent(chat[1])}};
+}
+
+function callNativeTool<T>(tool: {name:string; args:unknown}): Promise<T> {
+  const channel = new MessageChannel();
+  return new Promise((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      channel.port1.close();
+      reject(new Error("The plugin did not return a result. Check the board before retrying."));
+    }, 120000);
+    channel.port1.onmessage = ({data}) => {
+      clearTimeout(timer);
+      channel.port1.close();
+      if (data.error) reject(new ApiError(data.status ?? 500, {error:{message:data.error,code:data.code}}));
+      else resolve(data.value);
+    };
+    window.parent.postMessage({type:"joans-taskboard-tool", ...tool}, "*", [channel.port2]);
+  });
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
   if (init?.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   const method = (init?.method ?? "GET").toUpperCase();
+  const tool = nativeTool(path, method, init?.body);
+  if (tool) return callNativeTool<T>(tool);
   if (method !== "GET" && method !== "HEAD") {
     headers.set("X-Taskboard-User-Id", currentUserActor.id);
     headers.set("X-Taskboard-User-Name", encodeURIComponent(currentUserActor.name));
@@ -444,6 +484,7 @@ export function subscribeAiChatThread(
 }
 
 interface DeviceWorkspaces {
+  nativeProjects?: HostContext["projects"];
   workspaces: Record<string, string>;
   hostNames?: Record<string, string>;
 }

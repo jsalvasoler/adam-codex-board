@@ -82,11 +82,11 @@ __export(util_exports, {
   explicitlyAborted: () => explicitlyAborted,
   extend: () => extend,
   finalizeIssue: () => finalizeIssue,
-  floatSafeRemainder: () => floatSafeRemainder2,
+  floatSafeRemainder: () => floatSafeRemainder,
   getElementAtPath: () => getElementAtPath,
   getEnumValues: () => getEnumValues,
   getLengthableOrigin: () => getLengthableOrigin,
-  getParsedType: () => getParsedType2,
+  getParsedType: () => getParsedType,
   getSizableOrigin: () => getSizableOrigin,
   hexToUint8Array: () => hexToUint8Array,
   hide: () => hide,
@@ -167,7 +167,7 @@ function cleanRegex(source) {
   const end = source.endsWith("$") ? source.length - 1 : source.length;
   return source.slice(start, end);
 }
-function floatSafeRemainder2(val, step) {
+function floatSafeRemainder(val, step) {
   const ratio = val / step;
   const roundedRatio = Math.round(ratio);
   const tolerance = 4 * Number.EPSILON * Math.max(Math.abs(ratio), 1);
@@ -791,7 +791,7 @@ function constantCatch(value) {
   fn[CONSTANT_CATCH] = true;
   return fn;
 }
-var Cached, EVALUATING, captureStackTrace, allowsEval, getParsedType2, propertyKeyTypes, primitiveTypes, NUMBER_FORMAT_RANGES, BIGINT_FORMAT_RANGES, highSurrogate, Class, installing, broke, breaker, CONSTANT_CATCH;
+var Cached, EVALUATING, captureStackTrace, allowsEval, getParsedType, propertyKeyTypes, primitiveTypes, NUMBER_FORMAT_RANGES, BIGINT_FORMAT_RANGES, highSurrogate, Class, installing, broke, breaker, CONSTANT_CATCH;
 var init_util = __esm({
   "node_modules/zod/v4/core/util.js"() {
     init_core();
@@ -827,7 +827,7 @@ var init_util = __esm({
         return false;
       }
     });
-    getParsedType2 = (data) => {
+    getParsedType = (data) => {
       const t = typeof data;
       switch (t) {
         case "undefined":
@@ -1655,7 +1655,7 @@ var init_checks = __esm({
         const isMultiple = typeof payload.value === "bigint" ? (
           // `value % 0n` throws, and nothing is a multiple of zero — the number branch already fails this way via NaN
           def.value !== BigInt(0) && payload.value % def.value === BigInt(0)
-        ) : floatSafeRemainder2(payload.value, def.value) === 0;
+        ) : floatSafeRemainder(payload.value, def.value) === 0;
         if (isMultiple)
           return;
         payload.issues.push({
@@ -2259,7 +2259,7 @@ function isValidIBAN(input2) {
     return false;
   return isIso7064Mod97(input2);
 }
-function isValidJWT2(token2, algorithm = null) {
+function isValidJWT(token2, algorithm = null) {
   try {
     const tokensParts = token2.split(".");
     if (tokensParts.length !== 3)
@@ -2486,7 +2486,7 @@ function discriminatorMap(def) {
   }
   return map2;
 }
-function mergeValues2(a, b) {
+function mergeValues(a, b) {
   if (a === b) {
     return { valid: true, data: a };
   }
@@ -2502,7 +2502,7 @@ function mergeValues2(a, b) {
     for (const key of sharedKeys) {
       if (key === "__proto__")
         continue;
-      const sharedValue = mergeValues2(a[key], b[key]);
+      const sharedValue = mergeValues(a[key], b[key]);
       if (!sharedValue.valid) {
         return {
           valid: false,
@@ -2521,7 +2521,7 @@ function mergeValues2(a, b) {
     for (let index = 0; index < a.length; index++) {
       const itemA = a[index];
       const itemB = b[index];
-      const sharedValue = mergeValues2(itemA, itemB);
+      const sharedValue = mergeValues(itemA, itemB);
       if (!sharedValue.valid) {
         return {
           valid: false,
@@ -2576,7 +2576,7 @@ function handleIntersectionResults(result, left, right) {
         result.issues.push(keyIssues.get(k2));
     }
   }
-  const merged = mergeValues2(left.value, right.value);
+  const merged = mergeValues(left.value, right.value);
   if (!merged.valid) {
     if (aborted(result))
       return result;
@@ -3202,7 +3202,7 @@ var init_schemas = __esm({
     $ZodJWT = /* @__PURE__ */ $constructor("$ZodJWT", (inst, def) => {
       $ZodStringFormat.init(inst, def);
       inst._zod.check = (payload) => {
-        if (isValidJWT2(payload.value, def.alg))
+        if (isValidJWT(payload.value, def.alg))
           return;
         payload.issues.push({
           code: "invalid_format",
@@ -6270,7 +6270,7 @@ var init_el = __esm({
 });
 
 // node_modules/zod/v4/locales/en.js
-function en_default2() {
+function en_default() {
   return {
     localeError: error12()
   };
@@ -12748,7 +12748,7 @@ __export(locales_exports, {
   da: () => da_default,
   de: () => de_default,
   el: () => el_default,
-  en: () => en_default2,
+  en: () => en_default,
   eo: () => eo_default,
   es: () => es_default,
   fa: () => fa_default,
@@ -12958,7 +12958,7 @@ function withParser(schema, parser) {
       return originalRun(payload, ctx);
     }
     const out = parser(payload.value);
-    if (out !== INVALID2) {
+    if (out !== INVALID) {
       payload.value = out;
       return payload;
     }
@@ -12981,7 +12981,7 @@ function installCompiledUserMethods(target, source, parser) {
     const originalSafeParse = sourceAny.safeParse;
     targetAny.safeParse = (data, params) => {
       const out = parser(data);
-      if (out !== INVALID2) {
+      if (out !== INVALID) {
         return { success: true, data: out };
       }
       return originalSafeParse(data, params);
@@ -12991,7 +12991,7 @@ function installCompiledUserMethods(target, source, parser) {
     const originalParse = sourceAny.parse;
     targetAny.parse = (data, params) => {
       const out = parser(data);
-      if (out !== INVALID2) {
+      if (out !== INVALID) {
         return out;
       }
       return originalParse(data, params);
@@ -13017,7 +13017,7 @@ function compileFn(schema, options) {
   const outputAccessor = generateCheck(doc, ctx, schema, "input", !options?.assertOnly);
   doc.write(outputAccessor === null ? `return true;` : `return ${outputAccessor};`);
   const constantNames = ["INVALID", ...ctx.constants.keys()];
-  const constantValues = [INVALID2, ...ctx.constants.values()];
+  const constantValues = [INVALID, ...ctx.constants.values()];
   const code = doc.content.join("\n");
   const fullCode = options?.debug ? constantNames.length > 0 ? `// Constants: ${constantNames.join(", ")}
 ${code}` : code : "";
@@ -13057,9 +13057,9 @@ function newVar(ctx) {
 function runtimeRun(schema, value) {
   const result = schema._zod.run({ value, issues: [] }, {});
   if (result && typeof result.then === "function")
-    return INVALID2;
+    return INVALID;
   const r2 = result;
-  return r2.issues.length === 0 ? r2.value : INVALID2;
+  return r2.issues.length === 0 ? r2.value : INVALID;
 }
 function compileChild(doc, ctx, schema, accessor, needsValue = true) {
   const contentLen = doc.content.length;
@@ -13215,7 +13215,7 @@ function generateMultipleOfCheck(doc, ctx, def, accessor) {
       throw new ZodCompileUnsupportedError("multiple_of check with a zero divisor");
     doc.write(`if (${accessor} % ${def.value}n !== 0n) return INVALID;`);
   } else {
-    const remainder = addConstant(ctx, floatSafeRemainder2);
+    const remainder = addConstant(ctx, floatSafeRemainder);
     doc.write(`if (${remainder}(${accessor}, ${numericOperand(def.value, "multiple_of")}) !== 0) return INVALID;`);
   }
 }
@@ -13325,7 +13325,7 @@ function generateCustomRefineCheck(doc, ctx, check2, accessor) {
       const result = checkFn(fakePayload);
       if (result instanceof Promise)
         throwAsync();
-      return fakePayload.issues.length === 0 ? fakePayload.value : INVALID2;
+      return fakePayload.issues.length === 0 ? fakePayload.value : INVALID;
     };
     const helperConst = addUserConstant(ctx, helperFn);
     const outVar = newVar(ctx);
@@ -13348,7 +13348,7 @@ function generateStringFormatCheck(doc, ctx, def, accessor, needsValue = true) {
     return accessor;
   }
   if (fmt === "jwt") {
-    const validator = addConstant(ctx, isValidJWT2);
+    const validator = addConstant(ctx, isValidJWT);
     const alg = addConstant(ctx, def.alg ?? null);
     doc.write(`if (!${validator}(${accessor}, ${alg})) return INVALID;`);
     return accessor;
@@ -14209,7 +14209,7 @@ function generateIntersectionCheck(doc, ctx, schema, accessor) {
   ctx.definite = false;
   const leftOutput = compileChild(doc, ctx, def.left, accessor);
   const rightOutput = compileChild(doc, ctx, def.right, accessor);
-  const mergeConst = addConstant(ctx, mergeValues2);
+  const mergeConst = addConstant(ctx, mergeValues);
   const mergedVar = newVar(ctx);
   doc.write(`const ${mergedVar} = ${mergeConst}(${leftOutput}, ${rightOutput});`);
   doc.write(`if (!${mergedVar}.valid) return INVALID;`);
@@ -14397,8 +14397,8 @@ function generatePipeCheck(doc, ctx, schema, accessor) {
       const fakePayload = { value, issues: [], addIssue: pushIssue };
       const result = transformFn(value, fakePayload);
       if (result instanceof Promise)
-        return INVALID2;
-      return fakePayload.issues.length === 0 ? result : INVALID2;
+        return INVALID;
+      return fakePayload.issues.length === 0 ? result : INVALID;
     };
     const helperConst = addUserConstant(ctx, helperFn);
     const transformedVar = newVar(ctx);
@@ -14432,7 +14432,7 @@ function generateCustomCheck(doc, ctx, schema, accessor) {
 function runtimeCatch(innerSchema, catchValue, value) {
   const result = innerSchema._zod.run({ value, issues: [] }, {});
   if (result && typeof result.then === "function")
-    return INVALID2;
+    return INVALID;
   const r2 = result;
   if (r2.issues.length === 0)
     return r2.value;
@@ -14472,8 +14472,8 @@ function generateTransformCheck(doc, ctx, schema, accessor) {
       const fakePayload = { value, issues: [], addIssue: pushIssue };
       const result = transformFn(value, fakePayload);
       if (result instanceof Promise)
-        return INVALID2;
-      return fakePayload.issues.length === 0 ? result : INVALID2;
+        return INVALID;
+      return fakePayload.issues.length === 0 ? result : INVALID;
     };
     const helperConst = addUserConstant(ctx, helperFn);
     const outputVar = newVar(ctx);
@@ -14483,7 +14483,7 @@ function generateTransformCheck(doc, ctx, schema, accessor) {
   }
   return accessor;
 }
-var INVALID2, FALLBACK_FLAG, ZodCompileAsyncError, ZodCompileUnsupportedError, WHEN_DEFAULTED_CHECKS, PATTERN_IS_COMPLETE;
+var INVALID, FALLBACK_FLAG, ZodCompileAsyncError, ZodCompileUnsupportedError, WHEN_DEFAULTED_CHECKS, PATTERN_IS_COMPLETE;
 var init_compile = __esm({
   "node_modules/zod/v4/core/compile.js"() {
     init_core();
@@ -14492,7 +14492,7 @@ var init_compile = __esm({
     init_regexes();
     init_schemas();
     init_util();
-    INVALID2 = /* @__PURE__ */ Symbol.for("zod.compile.invalid");
+    INVALID = /* @__PURE__ */ Symbol.for("zod.compile.invalid");
     FALLBACK_FLAG = /* @__PURE__ */ Symbol.for("zod.compile.fallback");
     ZodCompileAsyncError = class extends Error {
       constructor(message = "z.compile does not support async refinements, transforms, or checks") {
@@ -17111,7 +17111,7 @@ __export(core_exports2, {
   $input: () => $input,
   $output: () => $output,
   Doc: () => Doc,
-  INVALID: () => INVALID2,
+  INVALID: () => INVALID,
   JSONSchema: () => json_schema_exports,
   JSONSchemaGenerator: () => JSONSchemaGenerator,
   NEVER: () => NEVER,
@@ -17280,10 +17280,10 @@ __export(core_exports2, {
   isValidCreditCard: () => isValidCreditCard,
   isValidIBAN: () => isValidIBAN,
   isValidIPv6: () => isValidIPv6,
-  isValidJWT: () => isValidJWT2,
+  isValidJWT: () => isValidJWT,
   locales: () => locales_exports,
   memoizer: () => memoizer,
-  mergeValues: () => mergeValues2,
+  mergeValues: () => mergeValues,
   meta: () => meta,
   parse: () => parse,
   parseAsync: () => parseAsync,
@@ -17335,168 +17335,6 @@ var init_core2 = __esm({
     init_json_schema_processors();
     init_json_schema_generator();
     init_json_schema();
-  }
-});
-
-// node_modules/zod/v4/core/visit.js
-function visit(schema, fnOrHandlers) {
-  const fn = typeof fnOrHandlers === "function" ? fnOrHandlers : (node2, rewritten) => {
-    const h2 = fnOrHandlers[node2._zod.def.type];
-    return h2 ? h2(node2, rewritten) : node2;
-  };
-  const cache = /* @__PURE__ */ new Map();
-  function run(s) {
-    const cached2 = cache.get(s);
-    if (cached2 === RESOLVING) {
-      return new $ZodLazy({
-        type: "lazy",
-        getter: () => cache.get(s)
-      });
-    }
-    if (cached2 !== void 0)
-      return cached2;
-    cache.set(s, RESOLVING);
-    const inner = mapInner(s);
-    const mapped = fn(inner, inner !== s);
-    cache.set(s, mapped);
-    return mapped;
-  }
-  function mapInner(s) {
-    const def = s._zod.def;
-    const kind = def.type;
-    switch (kind) {
-      case "object": {
-        const oldShape = def.shape;
-        const keys = Object.keys(oldShape);
-        let changed = false;
-        const newShape = {};
-        for (const k2 of keys) {
-          const mapped = run(oldShape[k2]);
-          if (mapped !== oldShape[k2])
-            changed = true;
-          newShape[k2] = mapped;
-        }
-        let newCatchall = def.catchall;
-        if (def.catchall) {
-          newCatchall = run(def.catchall);
-          if (newCatchall !== def.catchall)
-            changed = true;
-        }
-        return changed ? clone(s, { ...def, shape: newShape, catchall: newCatchall }) : s;
-      }
-      case "array": {
-        const mapped = run(def.element);
-        return mapped === def.element ? s : clone(s, { ...def, element: mapped });
-      }
-      case "tuple": {
-        const oldItems = def.items;
-        let changed = false;
-        const newItems = [];
-        for (const item of oldItems) {
-          const mapped = run(item);
-          if (mapped !== item)
-            changed = true;
-          newItems.push(mapped);
-        }
-        let newRest = def.rest;
-        if (def.rest) {
-          newRest = run(def.rest);
-          if (newRest !== def.rest)
-            changed = true;
-        }
-        return changed ? clone(s, { ...def, items: newItems, rest: newRest }) : s;
-      }
-      case "record":
-      case "map": {
-        const newKey = run(def.keyType);
-        const newVal = run(def.valueType);
-        return newKey === def.keyType && newVal === def.valueType ? s : clone(s, { ...def, keyType: newKey, valueType: newVal });
-      }
-      case "set": {
-        const newVal = run(def.valueType);
-        return newVal === def.valueType ? s : clone(s, { ...def, valueType: newVal });
-      }
-      case "union": {
-        const oldOptions = def.options;
-        let changed = false;
-        const newOptions = [];
-        for (const opt of oldOptions) {
-          const mapped = run(opt);
-          if (mapped !== opt)
-            changed = true;
-          newOptions.push(mapped);
-        }
-        return changed ? clone(s, { ...def, options: newOptions }) : s;
-      }
-      case "intersection": {
-        const newLeft = run(def.left);
-        const newRight = run(def.right);
-        return newLeft === def.left && newRight === def.right ? s : clone(s, { ...def, left: newLeft, right: newRight });
-      }
-      case "optional":
-      case "nullable":
-      case "default":
-      case "prefault":
-      case "catch":
-      case "readonly":
-      case "nonoptional":
-      case "promise":
-      case "success": {
-        const newInner = run(def.innerType);
-        return newInner === def.innerType ? s : clone(s, { ...def, innerType: newInner });
-      }
-      case "pipe": {
-        const newIn = run(def.in);
-        const newOut = run(def.out);
-        return newIn === def.in && newOut === def.out ? s : clone(s, { ...def, in: newIn, out: newOut });
-      }
-      case "function": {
-        const newInput = run(def.input);
-        const newOutput = run(def.output);
-        return newInput === def.input && newOutput === def.output ? s : clone(s, { ...def, input: newInput, output: newOutput });
-      }
-      case "lazy": {
-        const original = def.getter;
-        const { _cachedInner, ...rest } = def;
-        return clone(s, { ...rest, getter: () => run(original()) });
-      }
-      // A leaf by choice: `parts` are regex fragments, not data positions.
-      case "template_literal":
-      // Leaves.
-      case "string":
-      case "number":
-      case "int":
-      case "boolean":
-      case "bigint":
-      case "symbol":
-      case "undefined":
-      case "null":
-      case "void":
-      case "never":
-      case "any":
-      case "unknown":
-      case "date":
-      case "nan":
-      case "enum":
-      case "literal":
-      case "file":
-      case "transform":
-      case "custom":
-        return s;
-      default: {
-        kind;
-        return s;
-      }
-    }
-  }
-  return run(schema);
-}
-var RESOLVING;
-var init_visit = __esm({
-  "node_modules/zod/v4/core/visit.js"() {
-    init_schemas();
-    init_util();
-    RESOLVING = /* @__PURE__ */ Symbol("z.visit/resolving");
   }
 });
 
@@ -17555,7 +17393,7 @@ function _lazyMethod(proto, key, make) {
     }
   });
 }
-var _installedErrorProtos, initializer2, ZodError2, ZodRealError;
+var _installedErrorProtos, initializer2, ZodError, ZodRealError;
 var init_errors2 = __esm({
   "node_modules/zod/v4/classic/errors.js"() {
     init_core2();
@@ -17587,7 +17425,7 @@ var init_errors2 = __esm({
         }
       });
     };
-    ZodError2 = /* @__PURE__ */ $constructor("ZodError", initializer2);
+    ZodError = /* @__PURE__ */ $constructor("ZodError", initializer2);
     ZodRealError = /* @__PURE__ */ $constructor("ZodError", initializer2, void 0, {
       Parent: Error
     });
@@ -17595,7 +17433,7 @@ var init_errors2 = __esm({
 });
 
 // node_modules/zod/v4/classic/parse.js
-var parse2, parseAsync2, safeParse3, safeParseAsync3, encode2, decode2, encodeAsync2, decodeAsync2, safeEncode2, safeDecode2, safeEncodeAsync2, safeDecodeAsync2;
+var parse2, parseAsync2, safeParse2, safeParseAsync2, encode2, decode2, encodeAsync2, decodeAsync2, safeEncode2, safeDecode2, safeEncodeAsync2, safeDecodeAsync2;
 var init_parse2 = __esm({
   "node_modules/zod/v4/classic/parse.js"() {
     init_core2();
@@ -17603,8 +17441,8 @@ var init_parse2 = __esm({
     init_core2();
     parse2 = /* @__PURE__ */ _parse(ZodRealError);
     parseAsync2 = /* @__PURE__ */ _parseAsync(ZodRealError);
-    safeParse3 = /* @__PURE__ */ _safeParse(ZodRealError);
-    safeParseAsync3 = /* @__PURE__ */ _safeParseAsync(ZodRealError);
+    safeParse2 = /* @__PURE__ */ _safeParse(ZodRealError);
+    safeParseAsync2 = /* @__PURE__ */ _safeParseAsync(ZodRealError);
     encode2 = /* @__PURE__ */ _encode(ZodRealError);
     decode2 = /* @__PURE__ */ _decode(ZodRealError);
     encodeAsync2 = /* @__PURE__ */ _encodeAsync(ZodRealError);
@@ -17619,32 +17457,32 @@ var init_parse2 = __esm({
 // node_modules/zod/v4/classic/schemas.js
 var schemas_exports2 = {};
 __export(schemas_exports2, {
-  ZodAny: () => ZodAny2,
-  ZodArray: () => ZodArray2,
+  ZodAny: () => ZodAny,
+  ZodArray: () => ZodArray,
   ZodBase64: () => ZodBase64,
   ZodBase64URL: () => ZodBase64URL,
-  ZodBigInt: () => ZodBigInt2,
+  ZodBigInt: () => ZodBigInt,
   ZodBigIntFormat: () => ZodBigIntFormat,
-  ZodBoolean: () => ZodBoolean2,
+  ZodBoolean: () => ZodBoolean,
   ZodCIDRv4: () => ZodCIDRv4,
   ZodCIDRv6: () => ZodCIDRv6,
   ZodCUID: () => ZodCUID,
   ZodCUID2: () => ZodCUID2,
-  ZodCatch: () => ZodCatch2,
+  ZodCatch: () => ZodCatch,
   ZodCodec: () => ZodCodec,
   ZodCreditCard: () => ZodCreditCard,
   ZodCustom: () => ZodCustom,
   ZodCustomStringFormat: () => ZodCustomStringFormat,
-  ZodDate: () => ZodDate2,
-  ZodDefault: () => ZodDefault2,
-  ZodDiscriminatedUnion: () => ZodDiscriminatedUnion2,
+  ZodDate: () => ZodDate,
+  ZodDefault: () => ZodDefault,
+  ZodDiscriminatedUnion: () => ZodDiscriminatedUnion,
   ZodE164: () => ZodE164,
   ZodEmail: () => ZodEmail,
   ZodEmoji: () => ZodEmoji,
-  ZodEnum: () => ZodEnum2,
+  ZodEnum: () => ZodEnum,
   ZodExactOptional: () => ZodExactOptional,
   ZodFile: () => ZodFile,
-  ZodFunction: () => ZodFunction2,
+  ZodFunction: () => ZodFunction,
   ZodGUID: () => ZodGUID,
   ZodIBAN: () => ZodIBAN,
   ZodIPv4: () => ZodIPv4,
@@ -17654,45 +17492,45 @@ __export(schemas_exports2, {
   ZodISODuration: () => ZodISODuration,
   ZodISOTime: () => ZodISOTime,
   ZodInstanceOf: () => ZodInstanceOf,
-  ZodIntersection: () => ZodIntersection2,
+  ZodIntersection: () => ZodIntersection,
   ZodJWT: () => ZodJWT,
   ZodKSUID: () => ZodKSUID,
-  ZodLazy: () => ZodLazy2,
-  ZodLiteral: () => ZodLiteral2,
+  ZodLazy: () => ZodLazy,
+  ZodLiteral: () => ZodLiteral,
   ZodMAC: () => ZodMAC,
-  ZodMap: () => ZodMap2,
-  ZodNaN: () => ZodNaN2,
+  ZodMap: () => ZodMap,
+  ZodNaN: () => ZodNaN,
   ZodNanoID: () => ZodNanoID,
-  ZodNever: () => ZodNever2,
+  ZodNever: () => ZodNever,
   ZodNonOptional: () => ZodNonOptional,
-  ZodNull: () => ZodNull2,
-  ZodNullable: () => ZodNullable2,
-  ZodNumber: () => ZodNumber2,
+  ZodNull: () => ZodNull,
+  ZodNullable: () => ZodNullable,
+  ZodNumber: () => ZodNumber,
   ZodNumberFormat: () => ZodNumberFormat,
-  ZodObject: () => ZodObject2,
-  ZodOptional: () => ZodOptional2,
+  ZodObject: () => ZodObject,
+  ZodOptional: () => ZodOptional,
   ZodPipe: () => ZodPipe,
   ZodPrefault: () => ZodPrefault,
   ZodPreprocess: () => ZodPreprocess,
-  ZodPromise: () => ZodPromise2,
-  ZodReadonly: () => ZodReadonly2,
-  ZodRecord: () => ZodRecord2,
-  ZodSet: () => ZodSet2,
-  ZodString: () => ZodString2,
+  ZodPromise: () => ZodPromise,
+  ZodReadonly: () => ZodReadonly,
+  ZodRecord: () => ZodRecord,
+  ZodSet: () => ZodSet,
+  ZodString: () => ZodString,
   ZodStringFormat: () => ZodStringFormat,
   ZodSuccess: () => ZodSuccess,
-  ZodSymbol: () => ZodSymbol2,
+  ZodSymbol: () => ZodSymbol,
   ZodTemplateLiteral: () => ZodTemplateLiteral,
   ZodTransform: () => ZodTransform,
-  ZodTuple: () => ZodTuple2,
-  ZodType: () => ZodType2,
+  ZodTuple: () => ZodTuple,
+  ZodType: () => ZodType,
   ZodULID: () => ZodULID,
   ZodURL: () => ZodURL,
   ZodUUID: () => ZodUUID,
-  ZodUndefined: () => ZodUndefined2,
-  ZodUnion: () => ZodUnion2,
-  ZodUnknown: () => ZodUnknown2,
-  ZodVoid: () => ZodVoid2,
+  ZodUndefined: () => ZodUndefined,
+  ZodUnion: () => ZodUnion,
+  ZodUnknown: () => ZodUnknown,
+  ZodVoid: () => ZodVoid,
   ZodXID: () => ZodXID,
   ZodXor: () => ZodXor,
   _ZodString: () => _ZodString,
@@ -17760,7 +17598,7 @@ __export(schemas_exports2, {
   nullable: () => nullable,
   nullish: () => nullish2,
   number: () => number2,
-  object: () => object2,
+  object: () => object,
   optional: () => optional,
   partialRecord: () => partialRecord,
   pipe: () => pipe,
@@ -17798,14 +17636,14 @@ __export(schemas_exports2, {
 });
 function _ensureDefaultLocale() {
   if (!globalConfig.localeError)
-    config(en_default2());
+    config(en_default());
 }
 function _ensureDefaultMemoizer() {
   if (!globalConfig.memoizer)
     config({ memoizer: memoizer() });
 }
 function string2(params) {
-  return _string(ZodString2, params);
+  return _string(ZodString, params);
 }
 function email2(params) {
   return _email(ZodEmail, params);
@@ -17910,7 +17748,7 @@ function hash(alg, params) {
   return _stringFormat(ZodCustomStringFormat, format, regex, params);
 }
 function number2(params) {
-  return _number(ZodNumber2, params);
+  return _number(ZodNumber, params);
 }
 function int(params) {
   return _int(ZodNumberFormat, params);
@@ -17928,10 +17766,10 @@ function uint32(params) {
   return _uint32(ZodNumberFormat, params);
 }
 function boolean2(params) {
-  return _boolean(ZodBoolean2, params);
+  return _boolean(ZodBoolean, params);
 }
 function bigint2(params) {
-  return _bigint(ZodBigInt2, params);
+  return _bigint(ZodBigInt, params);
 }
 function int64(params) {
   return _int64(ZodBigIntFormat, params);
@@ -17940,46 +17778,46 @@ function uint64(params) {
   return _uint64(ZodBigIntFormat, params);
 }
 function symbol(params) {
-  return _symbol(ZodSymbol2, params);
+  return _symbol(ZodSymbol, params);
 }
 function _undefined3(params) {
-  return _undefined2(ZodUndefined2, params);
+  return _undefined2(ZodUndefined, params);
 }
 function _null3(params) {
-  return _null2(ZodNull2, params);
+  return _null2(ZodNull, params);
 }
 function any() {
-  return _any(ZodAny2);
+  return _any(ZodAny);
 }
 function unknown() {
-  return _unknown(ZodUnknown2);
+  return _unknown(ZodUnknown);
 }
 function never(params) {
-  return _never(ZodNever2, params);
+  return _never(ZodNever, params);
 }
 function _void2(params) {
-  return _void(ZodVoid2, params);
+  return _void(ZodVoid, params);
 }
 function date2(params) {
-  return _date(ZodDate2, params);
+  return _date(ZodDate, params);
 }
 function array(element, params) {
-  return _array(ZodArray2, element, params);
+  return _array(ZodArray, element, params);
 }
 function keyof(schema) {
   const shape = schema._zod.def.shape;
   return _enum2(Object.keys(shape));
 }
-function object2(shape, params) {
+function object(shape, params) {
   const def = {
     type: "object",
     shape: shape ?? {},
     ...util_exports.normalizeParams(params)
   };
-  return new ZodObject2(def);
+  return new ZodObject(def);
 }
 function strictObject(shape, params) {
-  return new ZodObject2({
+  return new ZodObject({
     type: "object",
     shape,
     catchall: never(),
@@ -17987,7 +17825,7 @@ function strictObject(shape, params) {
   });
 }
 function looseObject(shape, params) {
-  return new ZodObject2({
+  return new ZodObject({
     type: "object",
     shape,
     catchall: unknown(),
@@ -17995,7 +17833,7 @@ function looseObject(shape, params) {
   });
 }
 function union(options, params) {
-  return new ZodUnion2({
+  return new ZodUnion({
     type: "union",
     options,
     ...util_exports.normalizeParams(params)
@@ -18010,7 +17848,7 @@ function xor(options, params) {
   });
 }
 function discriminatedUnion(discriminator, options, params) {
-  return new ZodDiscriminatedUnion2({
+  return new ZodDiscriminatedUnion({
     type: "union",
     options,
     discriminator,
@@ -18018,7 +17856,7 @@ function discriminatedUnion(discriminator, options, params) {
   });
 }
 function intersection(left, right) {
-  return new ZodIntersection2({
+  return new ZodIntersection({
     type: "intersection",
     left,
     right
@@ -18028,7 +17866,7 @@ function tuple(items, _paramsOrRest, _params) {
   const hasRest = _paramsOrRest instanceof $ZodType;
   const params = hasRest ? _params : _paramsOrRest;
   const rest = hasRest ? _paramsOrRest : null;
-  return new ZodTuple2({
+  return new ZodTuple({
     type: "tuple",
     items,
     rest,
@@ -18037,14 +17875,14 @@ function tuple(items, _paramsOrRest, _params) {
 }
 function record(keyType, valueType, params) {
   if (!valueType || !valueType._zod) {
-    return new ZodRecord2({
+    return new ZodRecord({
       type: "record",
       keyType: string2(),
       valueType: keyType,
       ...util_exports.normalizeParams(valueType)
     });
   }
-  return new ZodRecord2({
+  return new ZodRecord({
     type: "record",
     keyType,
     valueType,
@@ -18052,7 +17890,7 @@ function record(keyType, valueType, params) {
   });
 }
 function partialRecord(keyType, valueType, params) {
-  return new ZodRecord2({
+  return new ZodRecord({
     type: "record",
     keyType,
     valueType,
@@ -18061,7 +17899,7 @@ function partialRecord(keyType, valueType, params) {
   });
 }
 function looseRecord(keyType, valueType, params) {
-  return new ZodRecord2({
+  return new ZodRecord({
     type: "record",
     keyType,
     valueType,
@@ -18070,7 +17908,7 @@ function looseRecord(keyType, valueType, params) {
   });
 }
 function map(keyType, valueType, params) {
-  return new ZodMap2({
+  return new ZodMap({
     type: "map",
     keyType,
     valueType,
@@ -18078,7 +17916,7 @@ function map(keyType, valueType, params) {
   });
 }
 function set(valueType, params) {
-  return new ZodSet2({
+  return new ZodSet({
     type: "set",
     valueType,
     ...util_exports.normalizeParams(params)
@@ -18086,21 +17924,21 @@ function set(valueType, params) {
 }
 function _enum2(values, params) {
   const entries = Array.isArray(values) ? Object.fromEntries(values.map((v2) => [v2, v2])) : values;
-  return new ZodEnum2({
+  return new ZodEnum({
     type: "enum",
     entries,
     ...util_exports.normalizeParams(params)
   });
 }
 function nativeEnum(entries, params) {
-  return new ZodEnum2({
+  return new ZodEnum({
     type: "enum",
     entries,
     ...util_exports.normalizeParams(params)
   });
 }
 function literal(value, params) {
-  return new ZodLiteral2({
+  return new ZodLiteral({
     type: "literal",
     values: Array.isArray(value) ? value : [value],
     ...util_exports.normalizeParams(params)
@@ -18116,7 +17954,7 @@ function transform(fn) {
   });
 }
 function optional(innerType) {
-  return new ZodOptional2({
+  return new ZodOptional({
     type: "optional",
     innerType
   });
@@ -18128,7 +17966,7 @@ function exactOptional(innerType) {
   });
 }
 function nullable(innerType) {
-  return new ZodNullable2({
+  return new ZodNullable({
     type: "nullable",
     innerType
   });
@@ -18137,7 +17975,7 @@ function nullish2(innerType) {
   return optional(nullable(innerType));
 }
 function _default2(innerType, defaultValue) {
-  return new ZodDefault2({
+  return new ZodDefault({
     type: "default",
     innerType,
     get defaultValue() {
@@ -18168,14 +18006,14 @@ function success(innerType) {
   });
 }
 function _catch2(innerType, catchValue) {
-  return new ZodCatch2({
+  return new ZodCatch({
     type: "catch",
     innerType,
     catchValue: typeof catchValue === "function" ? catchValue : util_exports.constantCatch(catchValue)
   });
 }
 function nan(params) {
-  return _nan(ZodNaN2, params);
+  return _nan(ZodNaN, params);
 }
 function pipe(in_, out) {
   return new ZodPipe({
@@ -18205,7 +18043,7 @@ function invertCodec(codec2) {
   });
 }
 function readonly(innerType) {
-  return new ZodReadonly2({
+  return new ZodReadonly({
     type: "readonly",
     innerType
   });
@@ -18218,19 +18056,19 @@ function templateLiteral(parts, params) {
   });
 }
 function lazy(getter) {
-  return new ZodLazy2({
+  return new ZodLazy({
     type: "lazy",
     getter
   });
 }
 function promise(innerType) {
-  return new ZodPromise2({
+  return new ZodPromise({
     type: "promise",
     innerType
   });
 }
 function _function(params) {
-  return new ZodFunction2({
+  return new ZodFunction({
     type: "function",
     input: Array.isArray(params?.input) ? tuple(params?.input) : params?.input ?? array(unknown()),
     output: params?.output ?? unknown()
@@ -18288,7 +18126,7 @@ function preprocess(fn, schema) {
     out: schema
   });
 }
-var ZodType2, _ZodString, ZodString2, ZodStringFormat, ZodISODateTime, ZodISODate, ZodISOTime, ZodISODuration, ZodEmail, ZodGUID, ZodUUID, ZodURL, ZodEmoji, ZodNanoID, ZodCUID, ZodCUID2, ZodULID, ZodXID, ZodKSUID, ZodIPv4, ZodMAC, ZodIPv6, ZodCIDRv4, ZodCIDRv6, ZodBase64, ZodBase64URL, ZodE164, ZodCreditCard, ZodIBAN, ZodJWT, ZodCustomStringFormat, ZodNumber2, ZodNumberFormat, ZodBoolean2, ZodBigInt2, ZodBigIntFormat, ZodSymbol2, ZodUndefined2, ZodNull2, ZodAny2, ZodUnknown2, ZodNever2, ZodVoid2, ZodDate2, ZodArray2, ZodObject2, ZodUnion2, ZodXor, ZodDiscriminatedUnion2, ZodIntersection2, ZodTuple2, ZodRecord2, ZodMap2, ZodSet2, ZodEnum2, ZodLiteral2, ZodFile, ZodTransform, ZodOptional2, ZodExactOptional, ZodNullable2, ZodDefault2, ZodPrefault, ZodNonOptional, ZodSuccess, ZodCatch2, ZodNaN2, ZodPipe, ZodCodec, ZodPreprocess, ZodReadonly2, ZodTemplateLiteral, ZodLazy2, ZodPromise2, ZodFunction2, ZodCustom, describe2, meta2, ZodInstanceOf, stringbool;
+var ZodType, _ZodString, ZodString, ZodStringFormat, ZodISODateTime, ZodISODate, ZodISOTime, ZodISODuration, ZodEmail, ZodGUID, ZodUUID, ZodURL, ZodEmoji, ZodNanoID, ZodCUID, ZodCUID2, ZodULID, ZodXID, ZodKSUID, ZodIPv4, ZodMAC, ZodIPv6, ZodCIDRv4, ZodCIDRv6, ZodBase64, ZodBase64URL, ZodE164, ZodCreditCard, ZodIBAN, ZodJWT, ZodCustomStringFormat, ZodNumber, ZodNumberFormat, ZodBoolean, ZodBigInt, ZodBigIntFormat, ZodSymbol, ZodUndefined, ZodNull, ZodAny, ZodUnknown, ZodNever, ZodVoid, ZodDate, ZodArray, ZodObject, ZodUnion, ZodXor, ZodDiscriminatedUnion, ZodIntersection, ZodTuple, ZodRecord, ZodMap, ZodSet, ZodEnum, ZodLiteral, ZodFile, ZodTransform, ZodOptional, ZodExactOptional, ZodNullable, ZodDefault, ZodPrefault, ZodNonOptional, ZodSuccess, ZodCatch, ZodNaN, ZodPipe, ZodCodec, ZodPreprocess, ZodReadonly, ZodTemplateLiteral, ZodLazy, ZodPromise, ZodFunction, ZodCustom, describe2, meta2, ZodInstanceOf, stringbool;
 var init_schemas2 = __esm({
   "node_modules/zod/v4/classic/schemas.js"() {
     init_core2();
@@ -18299,7 +18137,7 @@ var init_schemas2 = __esm({
     init_en();
     init_checks2();
     init_parse2();
-    ZodType2 = /* @__PURE__ */ $constructor("ZodType", (inst, def) => {
+    ZodType = /* @__PURE__ */ $constructor("ZodType", (inst, def) => {
       _ensureDefaultLocale();
       $ZodType.init(inst, def);
       inst.def = def;
@@ -18420,10 +18258,10 @@ var init_schemas2 = __esm({
         return await parseAsync2(this, data, params, { callee: _parseAsync2 });
       },
       safeParse(data, params) {
-        return safeParse3(this, data, params);
+        return safeParse2(this, data, params);
       },
       async safeParseAsync(data, params) {
-        return safeParseAsync3(this, data, params);
+        return safeParseAsync2(this, data, params);
       },
       // `spa` is an alias: same function object as `safeParseAsync`, as before.
       get spa() {
@@ -18478,7 +18316,7 @@ var init_schemas2 = __esm({
       "_ZodString",
       (inst, def) => {
         $ZodString.init(inst, def);
-        ZodType2.init(inst, def);
+        ZodType.init(inst, def);
         inst._zod.processJSONSchema = (ctx, json2, params) => stringProcessor(inst, ctx, json2, params);
       },
       /* @__PURE__ */ util_exports.derived({
@@ -18533,7 +18371,7 @@ var init_schemas2 = __esm({
         }
       })
     );
-    ZodString2 = /* @__PURE__ */ $constructor("ZodString", (inst, def) => {
+    ZodString = /* @__PURE__ */ $constructor("ZodString", (inst, def) => {
       $ZodString.init(inst, def);
       _ZodString.init(inst, def);
     }, {
@@ -18728,11 +18566,11 @@ var init_schemas2 = __esm({
       $ZodCustomStringFormat.init(inst, def);
       ZodStringFormat.init(inst, def);
     });
-    ZodNumber2 = /* @__PURE__ */ $constructor(
+    ZodNumber = /* @__PURE__ */ $constructor(
       "ZodNumber",
       (inst, def) => {
         $ZodNumber.init(inst, def);
-        ZodType2.init(inst, def);
+        ZodType.init(inst, def);
         inst._zod.processJSONSchema = (ctx, json2, params) => numberProcessor(inst, ctx, json2, params);
         inst.isFinite = true;
       },
@@ -18800,18 +18638,18 @@ var init_schemas2 = __esm({
     );
     ZodNumberFormat = /* @__PURE__ */ $constructor("ZodNumberFormat", (inst, def) => {
       $ZodNumberFormat.init(inst, def);
-      ZodNumber2.init(inst, def);
+      ZodNumber.init(inst, def);
     });
-    ZodBoolean2 = /* @__PURE__ */ $constructor("ZodBoolean", (inst, def) => {
+    ZodBoolean = /* @__PURE__ */ $constructor("ZodBoolean", (inst, def) => {
       $ZodBoolean.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => booleanProcessor(inst, ctx, json2, params);
     });
-    ZodBigInt2 = /* @__PURE__ */ $constructor(
+    ZodBigInt = /* @__PURE__ */ $constructor(
       "ZodBigInt",
       (inst, def) => {
         $ZodBigInt.init(inst, def);
-        ZodType2.init(inst, def);
+        ZodType.init(inst, def);
         inst._zod.processJSONSchema = (ctx, json2, params) => bigintProcessor(inst, ctx, json2, params);
       },
       /* @__PURE__ */ util_exports.derived({
@@ -18856,48 +18694,48 @@ var init_schemas2 = __esm({
     );
     ZodBigIntFormat = /* @__PURE__ */ $constructor("ZodBigIntFormat", (inst, def) => {
       $ZodBigIntFormat.init(inst, def);
-      ZodBigInt2.init(inst, def);
+      ZodBigInt.init(inst, def);
     });
-    ZodSymbol2 = /* @__PURE__ */ $constructor("ZodSymbol", (inst, def) => {
+    ZodSymbol = /* @__PURE__ */ $constructor("ZodSymbol", (inst, def) => {
       $ZodSymbol.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => symbolProcessor(inst, ctx, json2, params);
     });
-    ZodUndefined2 = /* @__PURE__ */ $constructor("ZodUndefined", (inst, def) => {
+    ZodUndefined = /* @__PURE__ */ $constructor("ZodUndefined", (inst, def) => {
       $ZodUndefined.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => undefinedProcessor(inst, ctx, json2, params);
     });
-    ZodNull2 = /* @__PURE__ */ $constructor("ZodNull", (inst, def) => {
+    ZodNull = /* @__PURE__ */ $constructor("ZodNull", (inst, def) => {
       $ZodNull.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => nullProcessor(inst, ctx, json2, params);
     });
-    ZodAny2 = /* @__PURE__ */ $constructor("ZodAny", (inst, def) => {
+    ZodAny = /* @__PURE__ */ $constructor("ZodAny", (inst, def) => {
       $ZodAny.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => anyProcessor(inst, ctx, json2, params);
     });
-    ZodUnknown2 = /* @__PURE__ */ $constructor("ZodUnknown", (inst, def) => {
+    ZodUnknown = /* @__PURE__ */ $constructor("ZodUnknown", (inst, def) => {
       $ZodUnknown.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => unknownProcessor(inst, ctx, json2, params);
     });
-    ZodNever2 = /* @__PURE__ */ $constructor("ZodNever", (inst, def) => {
+    ZodNever = /* @__PURE__ */ $constructor("ZodNever", (inst, def) => {
       $ZodNever.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => neverProcessor(inst, ctx, json2, params);
     });
-    ZodVoid2 = /* @__PURE__ */ $constructor("ZodVoid", (inst, def) => {
+    ZodVoid = /* @__PURE__ */ $constructor("ZodVoid", (inst, def) => {
       $ZodVoid.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => voidProcessor(inst, ctx, json2, params);
     });
-    ZodDate2 = /* @__PURE__ */ $constructor(
+    ZodDate = /* @__PURE__ */ $constructor(
       "ZodDate",
       (inst, def) => {
         $ZodDate.init(inst, def);
-        ZodType2.init(inst, def);
+        ZodType.init(inst, def);
         inst._zod.processJSONSchema = (ctx, json2, params) => dateProcessor(inst, ctx, json2, params);
         inst.min = (value, params) => inst.check(_gte(value, params));
         inst.max = (value, params) => inst.check(_lte(value, params));
@@ -18913,10 +18751,10 @@ var init_schemas2 = __esm({
         }
       }, {})
     );
-    ZodArray2 = /* @__PURE__ */ $constructor("ZodArray", (inst, def) => {
+    ZodArray = /* @__PURE__ */ $constructor("ZodArray", (inst, def) => {
       _ensureDefaultMemoizer();
       $ZodArray.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => arrayProcessor(inst, ctx, json2, params);
       inst.element = def.element;
     }, {
@@ -18936,10 +18774,10 @@ var init_schemas2 = __esm({
         return this.element;
       }
     });
-    ZodObject2 = /* @__PURE__ */ $constructor("ZodObject", (inst, def) => {
+    ZodObject = /* @__PURE__ */ $constructor("ZodObject", (inst, def) => {
       _ensureDefaultMemoizer();
       $ZodObjectJIT.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => objectProcessor(inst, ctx, json2, params);
       util_exports.installLazyProp(inst, "shape", (self) => self._zod.def.shape, false);
     }, {
@@ -18977,7 +18815,7 @@ var init_schemas2 = __esm({
         return util_exports.omit(this, mask);
       },
       partial(...args) {
-        return util_exports.partial(ZodOptional2, this, args[0]);
+        return util_exports.partial(ZodOptional, this, args[0]);
       },
       exactPartial(...args) {
         return util_exports.partial(ZodExactOptional, this, args[0], "exactPartial");
@@ -18986,31 +18824,31 @@ var init_schemas2 = __esm({
         return util_exports.required(ZodNonOptional, this, args[0]);
       }
     });
-    ZodUnion2 = /* @__PURE__ */ $constructor("ZodUnion", (inst, def) => {
+    ZodUnion = /* @__PURE__ */ $constructor("ZodUnion", (inst, def) => {
       $ZodUnion.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => unionProcessor(inst, ctx, json2, params);
       inst.options = def.options;
     });
     ZodXor = /* @__PURE__ */ $constructor("ZodXor", (inst, def) => {
-      ZodUnion2.init(inst, def);
+      ZodUnion.init(inst, def);
       $ZodXor.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => unionProcessor(inst, ctx, json2, params);
       inst.options = def.options;
     });
-    ZodDiscriminatedUnion2 = /* @__PURE__ */ $constructor("ZodDiscriminatedUnion", (inst, def) => {
-      ZodUnion2.init(inst, def);
+    ZodDiscriminatedUnion = /* @__PURE__ */ $constructor("ZodDiscriminatedUnion", (inst, def) => {
+      ZodUnion.init(inst, def);
       $ZodDiscriminatedUnion.init(inst, def);
     });
-    ZodIntersection2 = /* @__PURE__ */ $constructor("ZodIntersection", (inst, def) => {
+    ZodIntersection = /* @__PURE__ */ $constructor("ZodIntersection", (inst, def) => {
       $ZodIntersection.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => intersectionProcessor(inst, ctx, json2, params);
     });
-    ZodTuple2 = /* @__PURE__ */ $constructor("ZodTuple", (inst, def) => {
+    ZodTuple = /* @__PURE__ */ $constructor("ZodTuple", (inst, def) => {
       _ensureDefaultMemoizer();
       $ZodTuple.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => tupleProcessor(inst, ctx, json2, params);
     }, {
       rest(rest) {
@@ -19025,22 +18863,22 @@ var init_schemas2 = __esm({
           throw new Error(".partial() cannot be used on tuple schemas containing refinements");
         return this.clone({
           ...def,
-          items: def.items.map((item) => new ZodOptional2({ type: "optional", innerType: item }))
+          items: def.items.map((item) => new ZodOptional({ type: "optional", innerType: item }))
         });
       }
     });
-    ZodRecord2 = /* @__PURE__ */ $constructor("ZodRecord", (inst, def) => {
+    ZodRecord = /* @__PURE__ */ $constructor("ZodRecord", (inst, def) => {
       _ensureDefaultMemoizer();
       $ZodRecord.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => recordProcessor(inst, ctx, json2, params);
       inst.keyType = def.keyType;
       inst.valueType = def.valueType;
     });
-    ZodMap2 = /* @__PURE__ */ $constructor("ZodMap", (inst, def) => {
+    ZodMap = /* @__PURE__ */ $constructor("ZodMap", (inst, def) => {
       _ensureDefaultMemoizer();
       $ZodMap.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => mapProcessor(inst, ctx, json2, params);
       inst.keyType = def.keyType;
       inst.valueType = def.valueType;
@@ -19049,19 +18887,19 @@ var init_schemas2 = __esm({
       inst.max = (...args) => inst.check(_maxSize(...args));
       inst.size = (...args) => inst.check(_size(...args));
     });
-    ZodSet2 = /* @__PURE__ */ $constructor("ZodSet", (inst, def) => {
+    ZodSet = /* @__PURE__ */ $constructor("ZodSet", (inst, def) => {
       _ensureDefaultMemoizer();
       $ZodSet.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => setProcessor(inst, ctx, json2, params);
       inst.min = (...args) => inst.check(_minSize(...args));
       inst.nonempty = (params) => inst.check(_minSize(1, params));
       inst.max = (...args) => inst.check(_maxSize(...args));
       inst.size = (...args) => inst.check(_size(...args));
     });
-    ZodEnum2 = /* @__PURE__ */ $constructor("ZodEnum", (inst, def) => {
+    ZodEnum = /* @__PURE__ */ $constructor("ZodEnum", (inst, def) => {
       $ZodEnum.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => enumProcessor(inst, ctx, json2, params);
       inst.enum = def.entries;
       inst.options = [...inst._zod.values];
@@ -19074,7 +18912,7 @@ var init_schemas2 = __esm({
           } else
             throw new Error(`Key ${value} not found in enum`);
         }
-        return new ZodEnum2({
+        return new ZodEnum({
           ...def,
           checks: [],
           ...util_exports.normalizeParams(params),
@@ -19089,7 +18927,7 @@ var init_schemas2 = __esm({
           } else
             throw new Error(`Key ${value} not found in enum`);
         }
-        return new ZodEnum2({
+        return new ZodEnum({
           ...def,
           checks: [],
           ...util_exports.normalizeParams(params),
@@ -19097,9 +18935,9 @@ var init_schemas2 = __esm({
         });
       };
     });
-    ZodLiteral2 = /* @__PURE__ */ $constructor("ZodLiteral", (inst, def) => {
+    ZodLiteral = /* @__PURE__ */ $constructor("ZodLiteral", (inst, def) => {
       $ZodLiteral.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => literalProcessor(inst, ctx, json2, params);
       inst.values = new Set(def.values);
       Object.defineProperty(inst, "value", {
@@ -19113,7 +18951,7 @@ var init_schemas2 = __esm({
     });
     ZodFile = /* @__PURE__ */ $constructor("ZodFile", (inst, def) => {
       $ZodFile.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => fileProcessor(inst, ctx, json2, params);
       inst.min = (size, params) => inst.check(_minSize(size, params));
       inst.max = (size, params) => inst.check(_maxSize(size, params));
@@ -19122,7 +18960,7 @@ var init_schemas2 = __esm({
     ZodTransform = /* @__PURE__ */ $constructor("ZodTransform", (inst, def) => {
       _ensureDefaultMemoizer();
       $ZodTransform.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => transformProcessor(inst, ctx, json2, params);
       inst._zod.parse = (payload, _ctx) => {
         if (_ctx.direction === "backward") {
@@ -19153,64 +18991,64 @@ var init_schemas2 = __esm({
         return payload;
       };
     });
-    ZodOptional2 = /* @__PURE__ */ $constructor("ZodOptional", (inst, def) => {
+    ZodOptional = /* @__PURE__ */ $constructor("ZodOptional", (inst, def) => {
       $ZodOptional.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => optionalProcessor(inst, ctx, json2, params);
       inst.unwrap = () => inst._zod.def.innerType;
     });
     ZodExactOptional = /* @__PURE__ */ $constructor("ZodExactOptional", (inst, def) => {
       $ZodExactOptional.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => optionalProcessor(inst, ctx, json2, params);
       inst.unwrap = () => inst._zod.def.innerType;
     });
-    ZodNullable2 = /* @__PURE__ */ $constructor("ZodNullable", (inst, def) => {
+    ZodNullable = /* @__PURE__ */ $constructor("ZodNullable", (inst, def) => {
       $ZodNullable.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => nullableProcessor(inst, ctx, json2, params);
       inst.unwrap = () => inst._zod.def.innerType;
     });
-    ZodDefault2 = /* @__PURE__ */ $constructor("ZodDefault", (inst, def) => {
+    ZodDefault = /* @__PURE__ */ $constructor("ZodDefault", (inst, def) => {
       $ZodDefault.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => defaultProcessor(inst, ctx, json2, params);
       inst.unwrap = () => inst._zod.def.innerType;
       inst.removeDefault = inst.unwrap;
     });
     ZodPrefault = /* @__PURE__ */ $constructor("ZodPrefault", (inst, def) => {
       $ZodPrefault.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => prefaultProcessor(inst, ctx, json2, params);
       inst.unwrap = () => inst._zod.def.innerType;
     });
     ZodNonOptional = /* @__PURE__ */ $constructor("ZodNonOptional", (inst, def) => {
       $ZodNonOptional.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => nonoptionalProcessor(inst, ctx, json2, params);
       inst.unwrap = () => inst._zod.def.innerType;
     });
     ZodSuccess = /* @__PURE__ */ $constructor("ZodSuccess", (inst, def) => {
       $ZodSuccess.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => successProcessor(inst, ctx, json2, params);
       inst.unwrap = () => inst._zod.def.innerType;
     });
-    ZodCatch2 = /* @__PURE__ */ $constructor("ZodCatch", (inst, def) => {
+    ZodCatch = /* @__PURE__ */ $constructor("ZodCatch", (inst, def) => {
       $ZodCatch.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => catchProcessor(inst, ctx, json2, params);
       inst.unwrap = () => inst._zod.def.innerType;
       inst.removeCatch = inst.unwrap;
     });
-    ZodNaN2 = /* @__PURE__ */ $constructor("ZodNaN", (inst, def) => {
+    ZodNaN = /* @__PURE__ */ $constructor("ZodNaN", (inst, def) => {
       $ZodNaN.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => nanProcessor(inst, ctx, json2, params);
     });
     ZodPipe = /* @__PURE__ */ $constructor("ZodPipe", (inst, def) => {
       $ZodPipe.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => pipeProcessor(inst, ctx, json2, params);
       inst.in = def.in;
       inst.out = def.out;
@@ -19223,37 +19061,37 @@ var init_schemas2 = __esm({
       ZodPipe.init(inst, def);
       $ZodPreprocess.init(inst, def);
     });
-    ZodReadonly2 = /* @__PURE__ */ $constructor("ZodReadonly", (inst, def) => {
+    ZodReadonly = /* @__PURE__ */ $constructor("ZodReadonly", (inst, def) => {
       $ZodReadonly.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => readonlyProcessor(inst, ctx, json2, params);
       inst.unwrap = () => inst._zod.def.innerType;
     });
     ZodTemplateLiteral = /* @__PURE__ */ $constructor("ZodTemplateLiteral", (inst, def) => {
       $ZodTemplateLiteral.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => templateLiteralProcessor(inst, ctx, json2, params);
     });
-    ZodLazy2 = /* @__PURE__ */ $constructor("ZodLazy", (inst, def) => {
+    ZodLazy = /* @__PURE__ */ $constructor("ZodLazy", (inst, def) => {
       $ZodLazy.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => lazyProcessor(inst, ctx, json2, params);
       inst.unwrap = () => inst._zod.def.getter();
     });
-    ZodPromise2 = /* @__PURE__ */ $constructor("ZodPromise", (inst, def) => {
+    ZodPromise = /* @__PURE__ */ $constructor("ZodPromise", (inst, def) => {
       $ZodPromise.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => promiseProcessor(inst, ctx, json2, params);
       inst.unwrap = () => inst._zod.def.innerType;
     });
-    ZodFunction2 = /* @__PURE__ */ $constructor("ZodFunction", (inst, def) => {
+    ZodFunction = /* @__PURE__ */ $constructor("ZodFunction", (inst, def) => {
       $ZodFunction.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => functionProcessor(inst, ctx, json2, params);
     });
     ZodCustom = /* @__PURE__ */ $constructor("ZodCustom", (inst, def) => {
       $ZodCustom.init(inst, def);
-      ZodType2.init(inst, def);
+      ZodType.init(inst, def);
       inst._zod.processJSONSchema = (ctx, json2, params) => customProcessor(inst, ctx, json2, params);
     });
     describe2 = describe;
@@ -19267,8 +19105,8 @@ var init_schemas2 = __esm({
     });
     stringbool = (...args) => _stringbool({
       Codec: ZodCodec,
-      Boolean: ZodBoolean2,
-      String: ZodString2
+      Boolean: ZodBoolean,
+      String: ZodString
     }, ...args);
   }
 });
@@ -19279,14 +19117,14 @@ function setErrorMap(map2) {
     customError: map2
   });
 }
-function getErrorMap2() {
+function getErrorMap() {
   return config().customError;
 }
-var ZodIssueCode2, ZodFirstPartyTypeKind2;
+var ZodIssueCode, ZodFirstPartyTypeKind;
 var init_compat = __esm({
   "node_modules/zod/v4/classic/compat.js"() {
     init_core2();
-    ZodIssueCode2 = {
+    ZodIssueCode = {
       invalid_type: "invalid_type",
       too_big: "too_big",
       too_small: "too_small",
@@ -19300,13 +19138,13 @@ var init_compat = __esm({
       custom: "custom"
     };
     /* @__PURE__ */ (function(ZodFirstPartyTypeKind3) {
-    })(ZodFirstPartyTypeKind2 || (ZodFirstPartyTypeKind2 = {}));
+    })(ZodFirstPartyTypeKind || (ZodFirstPartyTypeKind = {}));
   }
 });
 
 // node_modules/zod/v4/classic/iso.js
-var iso_exports2 = {};
-__export(iso_exports2, {
+var iso_exports = {};
+__export(iso_exports, {
   ZodISODate: () => ZodISODate,
   ZodISODateTime: () => ZodISODateTime,
   ZodISODuration: () => ZodISODuration,
@@ -19976,7 +19814,7 @@ var init_from_json_schema = __esm({
     z = {
       ...schemas_exports2,
       ...checks_exports2,
-      iso: iso_exports2
+      iso: iso_exports
     };
     RECOGNIZED_KEYS = /* @__PURE__ */ new Set([
       // Schema identification
@@ -20079,6 +19917,168 @@ var init_from_json_schema = __esm({
   }
 });
 
+// node_modules/zod/v4/core/visit.js
+function visit(schema, fnOrHandlers) {
+  const fn = typeof fnOrHandlers === "function" ? fnOrHandlers : (node2, rewritten) => {
+    const h2 = fnOrHandlers[node2._zod.def.type];
+    return h2 ? h2(node2, rewritten) : node2;
+  };
+  const cache = /* @__PURE__ */ new Map();
+  function run(s) {
+    const cached2 = cache.get(s);
+    if (cached2 === RESOLVING) {
+      return new $ZodLazy({
+        type: "lazy",
+        getter: () => cache.get(s)
+      });
+    }
+    if (cached2 !== void 0)
+      return cached2;
+    cache.set(s, RESOLVING);
+    const inner = mapInner(s);
+    const mapped = fn(inner, inner !== s);
+    cache.set(s, mapped);
+    return mapped;
+  }
+  function mapInner(s) {
+    const def = s._zod.def;
+    const kind = def.type;
+    switch (kind) {
+      case "object": {
+        const oldShape = def.shape;
+        const keys = Object.keys(oldShape);
+        let changed = false;
+        const newShape = {};
+        for (const k2 of keys) {
+          const mapped = run(oldShape[k2]);
+          if (mapped !== oldShape[k2])
+            changed = true;
+          newShape[k2] = mapped;
+        }
+        let newCatchall = def.catchall;
+        if (def.catchall) {
+          newCatchall = run(def.catchall);
+          if (newCatchall !== def.catchall)
+            changed = true;
+        }
+        return changed ? clone(s, { ...def, shape: newShape, catchall: newCatchall }) : s;
+      }
+      case "array": {
+        const mapped = run(def.element);
+        return mapped === def.element ? s : clone(s, { ...def, element: mapped });
+      }
+      case "tuple": {
+        const oldItems = def.items;
+        let changed = false;
+        const newItems = [];
+        for (const item of oldItems) {
+          const mapped = run(item);
+          if (mapped !== item)
+            changed = true;
+          newItems.push(mapped);
+        }
+        let newRest = def.rest;
+        if (def.rest) {
+          newRest = run(def.rest);
+          if (newRest !== def.rest)
+            changed = true;
+        }
+        return changed ? clone(s, { ...def, items: newItems, rest: newRest }) : s;
+      }
+      case "record":
+      case "map": {
+        const newKey = run(def.keyType);
+        const newVal = run(def.valueType);
+        return newKey === def.keyType && newVal === def.valueType ? s : clone(s, { ...def, keyType: newKey, valueType: newVal });
+      }
+      case "set": {
+        const newVal = run(def.valueType);
+        return newVal === def.valueType ? s : clone(s, { ...def, valueType: newVal });
+      }
+      case "union": {
+        const oldOptions = def.options;
+        let changed = false;
+        const newOptions = [];
+        for (const opt of oldOptions) {
+          const mapped = run(opt);
+          if (mapped !== opt)
+            changed = true;
+          newOptions.push(mapped);
+        }
+        return changed ? clone(s, { ...def, options: newOptions }) : s;
+      }
+      case "intersection": {
+        const newLeft = run(def.left);
+        const newRight = run(def.right);
+        return newLeft === def.left && newRight === def.right ? s : clone(s, { ...def, left: newLeft, right: newRight });
+      }
+      case "optional":
+      case "nullable":
+      case "default":
+      case "prefault":
+      case "catch":
+      case "readonly":
+      case "nonoptional":
+      case "promise":
+      case "success": {
+        const newInner = run(def.innerType);
+        return newInner === def.innerType ? s : clone(s, { ...def, innerType: newInner });
+      }
+      case "pipe": {
+        const newIn = run(def.in);
+        const newOut = run(def.out);
+        return newIn === def.in && newOut === def.out ? s : clone(s, { ...def, in: newIn, out: newOut });
+      }
+      case "function": {
+        const newInput = run(def.input);
+        const newOutput = run(def.output);
+        return newInput === def.input && newOutput === def.output ? s : clone(s, { ...def, input: newInput, output: newOutput });
+      }
+      case "lazy": {
+        const original = def.getter;
+        const { _cachedInner, ...rest } = def;
+        return clone(s, { ...rest, getter: () => run(original()) });
+      }
+      // A leaf by choice: `parts` are regex fragments, not data positions.
+      case "template_literal":
+      // Leaves.
+      case "string":
+      case "number":
+      case "int":
+      case "boolean":
+      case "bigint":
+      case "symbol":
+      case "undefined":
+      case "null":
+      case "void":
+      case "never":
+      case "any":
+      case "unknown":
+      case "date":
+      case "nan":
+      case "enum":
+      case "literal":
+      case "file":
+      case "transform":
+      case "custom":
+        return s;
+      default: {
+        kind;
+        return s;
+      }
+    }
+  }
+  return run(schema);
+}
+var RESOLVING;
+var init_visit = __esm({
+  "node_modules/zod/v4/core/visit.js"() {
+    init_schemas();
+    init_util();
+    RESOLVING = /* @__PURE__ */ Symbol("z.visit/resolving");
+  }
+});
+
 // node_modules/zod/v4/classic/deep-partial.js
 function deepPartial(schema) {
   return visit(schema, {
@@ -20135,8 +20135,8 @@ var init_in_out = __esm({
 });
 
 // node_modules/zod/v4/classic/coerce.js
-var coerce_exports2 = {};
-__export(coerce_exports2, {
+var coerce_exports = {};
+__export(coerce_exports, {
   bigint: () => bigint3,
   boolean: () => boolean3,
   date: () => date4,
@@ -20144,19 +20144,19 @@ __export(coerce_exports2, {
   string: () => string3
 });
 function string3(params) {
-  return _coercedString(ZodString2, params);
+  return _coercedString(ZodString, params);
 }
 function number3(params) {
-  return _coercedNumber(ZodNumber2, params);
+  return _coercedNumber(ZodNumber, params);
 }
 function boolean3(params) {
-  return _coercedBoolean(ZodBoolean2, params);
+  return _coercedBoolean(ZodBoolean, params);
 }
 function bigint3(params) {
-  return _coercedBigint(ZodBigInt2, params);
+  return _coercedBigint(ZodBigInt, params);
 }
 function date4(params) {
-  return _coercedDate(ZodDate2, params);
+  return _coercedDate(ZodDate, params);
 }
 var init_coerce = __esm({
   "node_modules/zod/v4/classic/coerce.js"() {
@@ -20171,39 +20171,39 @@ __export(external_exports, {
   $brand: () => $brand,
   $input: () => $input,
   $output: () => $output,
-  INVALID: () => INVALID2,
+  INVALID: () => INVALID,
   NEVER: () => NEVER,
   TimePrecision: () => TimePrecision,
-  ZodAny: () => ZodAny2,
-  ZodArray: () => ZodArray2,
+  ZodAny: () => ZodAny,
+  ZodArray: () => ZodArray,
   ZodBase64: () => ZodBase64,
   ZodBase64URL: () => ZodBase64URL,
-  ZodBigInt: () => ZodBigInt2,
+  ZodBigInt: () => ZodBigInt,
   ZodBigIntFormat: () => ZodBigIntFormat,
-  ZodBoolean: () => ZodBoolean2,
+  ZodBoolean: () => ZodBoolean,
   ZodCIDRv4: () => ZodCIDRv4,
   ZodCIDRv6: () => ZodCIDRv6,
   ZodCUID: () => ZodCUID,
   ZodCUID2: () => ZodCUID2,
-  ZodCatch: () => ZodCatch2,
+  ZodCatch: () => ZodCatch,
   ZodCodec: () => ZodCodec,
   ZodCompileAsyncError: () => ZodCompileAsyncError,
   ZodCompileUnsupportedError: () => ZodCompileUnsupportedError,
   ZodCreditCard: () => ZodCreditCard,
   ZodCustom: () => ZodCustom,
   ZodCustomStringFormat: () => ZodCustomStringFormat,
-  ZodDate: () => ZodDate2,
-  ZodDefault: () => ZodDefault2,
-  ZodDiscriminatedUnion: () => ZodDiscriminatedUnion2,
+  ZodDate: () => ZodDate,
+  ZodDefault: () => ZodDefault,
+  ZodDiscriminatedUnion: () => ZodDiscriminatedUnion,
   ZodE164: () => ZodE164,
   ZodEmail: () => ZodEmail,
   ZodEmoji: () => ZodEmoji,
-  ZodEnum: () => ZodEnum2,
-  ZodError: () => ZodError2,
+  ZodEnum: () => ZodEnum,
+  ZodError: () => ZodError,
   ZodExactOptional: () => ZodExactOptional,
   ZodFile: () => ZodFile,
-  ZodFirstPartyTypeKind: () => ZodFirstPartyTypeKind2,
-  ZodFunction: () => ZodFunction2,
+  ZodFirstPartyTypeKind: () => ZodFirstPartyTypeKind,
+  ZodFunction: () => ZodFunction,
   ZodGUID: () => ZodGUID,
   ZodIBAN: () => ZodIBAN,
   ZodIPv4: () => ZodIPv4,
@@ -20213,47 +20213,47 @@ __export(external_exports, {
   ZodISODuration: () => ZodISODuration,
   ZodISOTime: () => ZodISOTime,
   ZodInstanceOf: () => ZodInstanceOf,
-  ZodIntersection: () => ZodIntersection2,
-  ZodIssueCode: () => ZodIssueCode2,
+  ZodIntersection: () => ZodIntersection,
+  ZodIssueCode: () => ZodIssueCode,
   ZodJWT: () => ZodJWT,
   ZodKSUID: () => ZodKSUID,
-  ZodLazy: () => ZodLazy2,
-  ZodLiteral: () => ZodLiteral2,
+  ZodLazy: () => ZodLazy,
+  ZodLiteral: () => ZodLiteral,
   ZodMAC: () => ZodMAC,
-  ZodMap: () => ZodMap2,
-  ZodNaN: () => ZodNaN2,
+  ZodMap: () => ZodMap,
+  ZodNaN: () => ZodNaN,
   ZodNanoID: () => ZodNanoID,
-  ZodNever: () => ZodNever2,
+  ZodNever: () => ZodNever,
   ZodNonOptional: () => ZodNonOptional,
-  ZodNull: () => ZodNull2,
-  ZodNullable: () => ZodNullable2,
-  ZodNumber: () => ZodNumber2,
+  ZodNull: () => ZodNull,
+  ZodNullable: () => ZodNullable,
+  ZodNumber: () => ZodNumber,
   ZodNumberFormat: () => ZodNumberFormat,
-  ZodObject: () => ZodObject2,
-  ZodOptional: () => ZodOptional2,
+  ZodObject: () => ZodObject,
+  ZodOptional: () => ZodOptional,
   ZodPipe: () => ZodPipe,
   ZodPrefault: () => ZodPrefault,
   ZodPreprocess: () => ZodPreprocess,
-  ZodPromise: () => ZodPromise2,
-  ZodReadonly: () => ZodReadonly2,
+  ZodPromise: () => ZodPromise,
+  ZodReadonly: () => ZodReadonly,
   ZodRealError: () => ZodRealError,
-  ZodRecord: () => ZodRecord2,
-  ZodSet: () => ZodSet2,
-  ZodString: () => ZodString2,
+  ZodRecord: () => ZodRecord,
+  ZodSet: () => ZodSet,
+  ZodString: () => ZodString,
   ZodStringFormat: () => ZodStringFormat,
   ZodSuccess: () => ZodSuccess,
-  ZodSymbol: () => ZodSymbol2,
+  ZodSymbol: () => ZodSymbol,
   ZodTemplateLiteral: () => ZodTemplateLiteral,
   ZodTransform: () => ZodTransform,
-  ZodTuple: () => ZodTuple2,
-  ZodType: () => ZodType2,
+  ZodTuple: () => ZodTuple,
+  ZodType: () => ZodType,
   ZodULID: () => ZodULID,
   ZodURL: () => ZodURL,
   ZodUUID: () => ZodUUID,
-  ZodUndefined: () => ZodUndefined2,
-  ZodUnion: () => ZodUnion2,
-  ZodUnknown: () => ZodUnknown2,
-  ZodVoid: () => ZodVoid2,
+  ZodUndefined: () => ZodUndefined,
+  ZodUnion: () => ZodUnion,
+  ZodUnknown: () => ZodUnknown,
+  ZodVoid: () => ZodVoid,
   ZodXID: () => ZodXID,
   ZodXor: () => ZodXor,
   _ZodString: () => _ZodString,
@@ -20271,7 +20271,7 @@ __export(external_exports, {
   cidrv6: () => cidrv62,
   clone: () => clone,
   codec: () => codec,
-  coerce: () => coerce_exports2,
+  coerce: () => coerce_exports,
   compile: () => compile,
   config: () => config,
   core: () => core_exports2,
@@ -20302,7 +20302,7 @@ __export(external_exports, {
   fromJSONSchema: () => fromJSONSchema,
   function: () => _function,
   getDiscriminatedOption: () => getDiscriminatedOption,
-  getErrorMap: () => getErrorMap2,
+  getErrorMap: () => getErrorMap,
   globalRegistry: () => globalRegistry,
   gt: () => _gt,
   gte: () => _gte,
@@ -20322,7 +20322,7 @@ __export(external_exports, {
   invertCodec: () => invertCodec,
   ipv4: () => ipv42,
   ipv6: () => ipv62,
-  iso: () => iso_exports2,
+  iso: () => iso_exports,
   json: () => json,
   jwt: () => jwt,
   keyof: () => keyof,
@@ -20359,7 +20359,7 @@ __export(external_exports, {
   nullable: () => nullable,
   nullish: () => nullish2,
   number: () => number2,
-  object: () => object2,
+  object: () => object,
   optional: () => optional,
   output: () => output,
   overwrite: () => _overwrite,
@@ -20384,8 +20384,8 @@ __export(external_exports, {
   safeDecodeAsync: () => safeDecodeAsync2,
   safeEncode: () => safeEncode2,
   safeEncodeAsync: () => safeEncodeAsync2,
-  safeParse: () => safeParse3,
-  safeParseAsync: () => safeParseAsync3,
+  safeParse: () => safeParse2,
+  safeParseAsync: () => safeParseAsync2,
   set: () => set,
   setErrorMap: () => setErrorMap,
   size: () => _size,
@@ -31358,7 +31358,14 @@ var require_websocket_server = __commonJS({
 import { randomUUID as randomUUID6 } from "node:crypto";
 import { execFile as execFile3 } from "node:child_process";
 import { readFile as readFile5 } from "node:fs/promises";
-import { dirname } from "node:path";
+import { userInfo } from "node:os";
+
+// node_modules/zod/index.js
+init_external();
+init_external();
+
+// server.mjs
+import { dirname, join } from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
 import { promisify as promisify3 } from "node:util";
 
@@ -31454,7 +31461,7 @@ var ZodParsedType = util.arrayToEnum([
   "map",
   "set"
 ]);
-var getParsedType = (data) => {
+var getParsedType2 = (data) => {
   const t = typeof data;
   switch (t) {
     case "undefined":
@@ -31497,7 +31504,7 @@ var getParsedType = (data) => {
 };
 
 // node_modules/zod/v3/ZodError.js
-var ZodIssueCode = util.arrayToEnum([
+var ZodIssueCode2 = util.arrayToEnum([
   "invalid_type",
   "invalid_literal",
   "custom",
@@ -31515,7 +31522,7 @@ var ZodIssueCode = util.arrayToEnum([
   "not_multiple_of",
   "not_finite"
 ]);
-var ZodError = class _ZodError extends Error {
+var ZodError2 = class _ZodError extends Error {
   get errors() {
     return this.issues;
   }
@@ -31620,8 +31627,8 @@ var ZodError = class _ZodError extends Error {
     return this.flatten();
   }
 };
-ZodError.create = (issues) => {
-  const error62 = new ZodError(issues);
+ZodError2.create = (issues) => {
+  const error62 = new ZodError2(issues);
   return error62;
 };
 
@@ -31629,38 +31636,38 @@ ZodError.create = (issues) => {
 var errorMap = (issue2, _ctx) => {
   let message;
   switch (issue2.code) {
-    case ZodIssueCode.invalid_type:
+    case ZodIssueCode2.invalid_type:
       if (issue2.received === ZodParsedType.undefined) {
         message = "Required";
       } else {
         message = `Expected ${issue2.expected}, received ${issue2.received}`;
       }
       break;
-    case ZodIssueCode.invalid_literal:
+    case ZodIssueCode2.invalid_literal:
       message = `Invalid literal value, expected ${JSON.stringify(issue2.expected, util.jsonStringifyReplacer)}`;
       break;
-    case ZodIssueCode.unrecognized_keys:
+    case ZodIssueCode2.unrecognized_keys:
       message = `Unrecognized key(s) in object: ${util.joinValues(issue2.keys, ", ")}`;
       break;
-    case ZodIssueCode.invalid_union:
+    case ZodIssueCode2.invalid_union:
       message = `Invalid input`;
       break;
-    case ZodIssueCode.invalid_union_discriminator:
+    case ZodIssueCode2.invalid_union_discriminator:
       message = `Invalid discriminator value. Expected ${util.joinValues(issue2.options)}`;
       break;
-    case ZodIssueCode.invalid_enum_value:
+    case ZodIssueCode2.invalid_enum_value:
       message = `Invalid enum value. Expected ${util.joinValues(issue2.options)}, received '${issue2.received}'`;
       break;
-    case ZodIssueCode.invalid_arguments:
+    case ZodIssueCode2.invalid_arguments:
       message = `Invalid function arguments`;
       break;
-    case ZodIssueCode.invalid_return_type:
+    case ZodIssueCode2.invalid_return_type:
       message = `Invalid function return type`;
       break;
-    case ZodIssueCode.invalid_date:
+    case ZodIssueCode2.invalid_date:
       message = `Invalid date`;
       break;
-    case ZodIssueCode.invalid_string:
+    case ZodIssueCode2.invalid_string:
       if (typeof issue2.validation === "object") {
         if ("includes" in issue2.validation) {
           message = `Invalid input: must include "${issue2.validation.includes}"`;
@@ -31680,7 +31687,7 @@ var errorMap = (issue2, _ctx) => {
         message = "Invalid";
       }
       break;
-    case ZodIssueCode.too_small:
+    case ZodIssueCode2.too_small:
       if (issue2.type === "array")
         message = `Array must contain ${issue2.exact ? "exactly" : issue2.inclusive ? `at least` : `more than`} ${issue2.minimum} element(s)`;
       else if (issue2.type === "string")
@@ -31694,7 +31701,7 @@ var errorMap = (issue2, _ctx) => {
       else
         message = "Invalid input";
       break;
-    case ZodIssueCode.too_big:
+    case ZodIssueCode2.too_big:
       if (issue2.type === "array")
         message = `Array must contain ${issue2.exact ? `exactly` : issue2.inclusive ? `at most` : `less than`} ${issue2.maximum} element(s)`;
       else if (issue2.type === "string")
@@ -31708,16 +31715,16 @@ var errorMap = (issue2, _ctx) => {
       else
         message = "Invalid input";
       break;
-    case ZodIssueCode.custom:
+    case ZodIssueCode2.custom:
       message = `Invalid input`;
       break;
-    case ZodIssueCode.invalid_intersection_types:
+    case ZodIssueCode2.invalid_intersection_types:
       message = `Intersection results could not be merged`;
       break;
-    case ZodIssueCode.not_multiple_of:
+    case ZodIssueCode2.not_multiple_of:
       message = `Number must be a multiple of ${issue2.multipleOf}`;
       break;
-    case ZodIssueCode.not_finite:
+    case ZodIssueCode2.not_finite:
       message = "Number must be finite";
       break;
     default:
@@ -31726,11 +31733,11 @@ var errorMap = (issue2, _ctx) => {
   }
   return { message };
 };
-var en_default = errorMap;
+var en_default2 = errorMap;
 
 // node_modules/zod/v3/errors.js
-var overrideErrorMap = en_default;
-function getErrorMap() {
+var overrideErrorMap = en_default2;
+function getErrorMap2() {
   return overrideErrorMap;
 }
 
@@ -31761,7 +31768,7 @@ var makeIssue = (params) => {
   };
 };
 function addIssueToContext(ctx, issueData) {
-  const overrideMap = getErrorMap();
+  const overrideMap = getErrorMap2();
   const issue2 = makeIssue({
     issueData,
     data: ctx.data,
@@ -31773,7 +31780,7 @@ function addIssueToContext(ctx, issueData) {
       // then schema-bound map if available
       overrideMap,
       // then global override map
-      overrideMap === en_default ? void 0 : en_default
+      overrideMap === en_default2 ? void 0 : en_default2
       // then global default map
     ].filter((x) => !!x)
   });
@@ -31795,7 +31802,7 @@ var ParseStatus = class _ParseStatus {
     const arrayValue = [];
     for (const s of results) {
       if (s.status === "aborted")
-        return INVALID;
+        return INVALID2;
       if (s.status === "dirty")
         status.dirty();
       arrayValue.push(s.value);
@@ -31819,9 +31826,9 @@ var ParseStatus = class _ParseStatus {
     for (const pair of pairs) {
       const { key, value } = pair;
       if (key.status === "aborted")
-        return INVALID;
+        return INVALID2;
       if (value.status === "aborted")
-        return INVALID;
+        return INVALID2;
       if (key.status === "dirty")
         status.dirty();
       if (value.status === "dirty")
@@ -31833,7 +31840,7 @@ var ParseStatus = class _ParseStatus {
     return { status: status.value, value: finalObject };
   }
 };
-var INVALID = Object.freeze({
+var INVALID2 = Object.freeze({
   status: "aborted"
 });
 var DIRTY = (value) => ({ status: "dirty", value });
@@ -31882,7 +31889,7 @@ var handleResult = (ctx, result) => {
       get error() {
         if (this._error)
           return this._error;
-        const error62 = new ZodError(ctx.common.issues);
+        const error62 = new ZodError2(ctx.common.issues);
         this._error = error62;
         return this._error;
       }
@@ -31912,18 +31919,18 @@ function processCreateParams(params) {
   };
   return { errorMap: customMap, description };
 }
-var ZodType = class {
+var ZodType2 = class {
   get description() {
     return this._def.description;
   }
   _getType(input2) {
-    return getParsedType(input2.data);
+    return getParsedType2(input2.data);
   }
   _getOrReturnCtx(input2, ctx) {
     return ctx || {
       common: input2.parent.common,
       data: input2.data,
-      parsedType: getParsedType(input2.data),
+      parsedType: getParsedType2(input2.data),
       schemaErrorMap: this._def.errorMap,
       path: input2.path,
       parent: input2.parent
@@ -31935,7 +31942,7 @@ var ZodType = class {
       ctx: {
         common: input2.parent.common,
         data: input2.data,
-        parsedType: getParsedType(input2.data),
+        parsedType: getParsedType2(input2.data),
         schemaErrorMap: this._def.errorMap,
         path: input2.path,
         parent: input2.parent
@@ -31970,7 +31977,7 @@ var ZodType = class {
       schemaErrorMap: this._def.errorMap,
       parent: null,
       data,
-      parsedType: getParsedType(data)
+      parsedType: getParsedType2(data)
     };
     const result = this._parseSync({ data, path: ctx.path, parent: ctx });
     return handleResult(ctx, result);
@@ -31985,7 +31992,7 @@ var ZodType = class {
       schemaErrorMap: this._def.errorMap,
       parent: null,
       data,
-      parsedType: getParsedType(data)
+      parsedType: getParsedType2(data)
     };
     if (!this["~standard"].async) {
       try {
@@ -32028,7 +32035,7 @@ var ZodType = class {
       schemaErrorMap: this._def.errorMap,
       parent: null,
       data,
-      parsedType: getParsedType(data)
+      parsedType: getParsedType2(data)
     };
     const maybeAsyncResult = this._parse({ data, path: ctx.path, parent: ctx });
     const result = await (isAsync(maybeAsyncResult) ? maybeAsyncResult : Promise.resolve(maybeAsyncResult));
@@ -32047,7 +32054,7 @@ var ZodType = class {
     return this._refinement((val, ctx) => {
       const result = check2(val);
       const setError = () => ctx.addIssue({
-        code: ZodIssueCode.custom,
+        code: ZodIssueCode2.custom,
         ...getIssueProperties(val)
       });
       if (typeof Promise !== "undefined" && result instanceof Promise) {
@@ -32081,7 +32088,7 @@ var ZodType = class {
   _refinement(refinement) {
     return new ZodEffects({
       schema: this,
-      typeName: ZodFirstPartyTypeKind.ZodEffects,
+      typeName: ZodFirstPartyTypeKind2.ZodEffects,
       effect: { type: "refinement", refinement }
     });
   }
@@ -32122,57 +32129,57 @@ var ZodType = class {
     };
   }
   optional() {
-    return ZodOptional.create(this, this._def);
+    return ZodOptional2.create(this, this._def);
   }
   nullable() {
-    return ZodNullable.create(this, this._def);
+    return ZodNullable2.create(this, this._def);
   }
   nullish() {
     return this.nullable().optional();
   }
   array() {
-    return ZodArray.create(this);
+    return ZodArray2.create(this);
   }
   promise() {
-    return ZodPromise.create(this, this._def);
+    return ZodPromise2.create(this, this._def);
   }
   or(option) {
-    return ZodUnion.create([this, option], this._def);
+    return ZodUnion2.create([this, option], this._def);
   }
   and(incoming) {
-    return ZodIntersection.create(this, incoming, this._def);
+    return ZodIntersection2.create(this, incoming, this._def);
   }
   transform(transform2) {
     return new ZodEffects({
       ...processCreateParams(this._def),
       schema: this,
-      typeName: ZodFirstPartyTypeKind.ZodEffects,
+      typeName: ZodFirstPartyTypeKind2.ZodEffects,
       effect: { type: "transform", transform: transform2 }
     });
   }
   default(def) {
     const defaultValueFunc = typeof def === "function" ? def : () => def;
-    return new ZodDefault({
+    return new ZodDefault2({
       ...processCreateParams(this._def),
       innerType: this,
       defaultValue: defaultValueFunc,
-      typeName: ZodFirstPartyTypeKind.ZodDefault
+      typeName: ZodFirstPartyTypeKind2.ZodDefault
     });
   }
   brand() {
     return new ZodBranded({
-      typeName: ZodFirstPartyTypeKind.ZodBranded,
+      typeName: ZodFirstPartyTypeKind2.ZodBranded,
       type: this,
       ...processCreateParams(this._def)
     });
   }
   catch(def) {
     const catchValueFunc = typeof def === "function" ? def : () => def;
-    return new ZodCatch({
+    return new ZodCatch2({
       ...processCreateParams(this._def),
       innerType: this,
       catchValue: catchValueFunc,
-      typeName: ZodFirstPartyTypeKind.ZodCatch
+      typeName: ZodFirstPartyTypeKind2.ZodCatch
     });
   }
   describe(description) {
@@ -32186,7 +32193,7 @@ var ZodType = class {
     return ZodPipeline.create(this, target);
   }
   readonly() {
-    return ZodReadonly.create(this);
+    return ZodReadonly2.create(this);
   }
   isOptional() {
     return this.safeParse(void 0).success;
@@ -32244,7 +32251,7 @@ function isValidIP(ip, version2) {
   }
   return false;
 }
-function isValidJWT(jwt2, alg) {
+function isValidJWT2(jwt2, alg) {
   if (!jwtRegex.test(jwt2))
     return false;
   try {
@@ -32275,7 +32282,7 @@ function isValidCidr(ip, version2) {
   }
   return false;
 }
-var ZodString = class _ZodString2 extends ZodType {
+var ZodString2 = class _ZodString2 extends ZodType2 {
   _parse(input2) {
     if (this._def.coerce) {
       input2.data = String(input2.data);
@@ -32284,11 +32291,11 @@ var ZodString = class _ZodString2 extends ZodType {
     if (parsedType2 !== ZodParsedType.string) {
       const ctx2 = this._getOrReturnCtx(input2);
       addIssueToContext(ctx2, {
-        code: ZodIssueCode.invalid_type,
+        code: ZodIssueCode2.invalid_type,
         expected: ZodParsedType.string,
         received: ctx2.parsedType
       });
-      return INVALID;
+      return INVALID2;
     }
     const status = new ParseStatus();
     let ctx = void 0;
@@ -32297,7 +32304,7 @@ var ZodString = class _ZodString2 extends ZodType {
         if (input2.data.length < check2.value) {
           ctx = this._getOrReturnCtx(input2, ctx);
           addIssueToContext(ctx, {
-            code: ZodIssueCode.too_small,
+            code: ZodIssueCode2.too_small,
             minimum: check2.value,
             type: "string",
             inclusive: true,
@@ -32310,7 +32317,7 @@ var ZodString = class _ZodString2 extends ZodType {
         if (input2.data.length > check2.value) {
           ctx = this._getOrReturnCtx(input2, ctx);
           addIssueToContext(ctx, {
-            code: ZodIssueCode.too_big,
+            code: ZodIssueCode2.too_big,
             maximum: check2.value,
             type: "string",
             inclusive: true,
@@ -32326,7 +32333,7 @@ var ZodString = class _ZodString2 extends ZodType {
           ctx = this._getOrReturnCtx(input2, ctx);
           if (tooBig) {
             addIssueToContext(ctx, {
-              code: ZodIssueCode.too_big,
+              code: ZodIssueCode2.too_big,
               maximum: check2.value,
               type: "string",
               inclusive: true,
@@ -32335,7 +32342,7 @@ var ZodString = class _ZodString2 extends ZodType {
             });
           } else if (tooSmall) {
             addIssueToContext(ctx, {
-              code: ZodIssueCode.too_small,
+              code: ZodIssueCode2.too_small,
               minimum: check2.value,
               type: "string",
               inclusive: true,
@@ -32350,7 +32357,7 @@ var ZodString = class _ZodString2 extends ZodType {
           ctx = this._getOrReturnCtx(input2, ctx);
           addIssueToContext(ctx, {
             validation: "email",
-            code: ZodIssueCode.invalid_string,
+            code: ZodIssueCode2.invalid_string,
             message: check2.message
           });
           status.dirty();
@@ -32363,7 +32370,7 @@ var ZodString = class _ZodString2 extends ZodType {
           ctx = this._getOrReturnCtx(input2, ctx);
           addIssueToContext(ctx, {
             validation: "emoji",
-            code: ZodIssueCode.invalid_string,
+            code: ZodIssueCode2.invalid_string,
             message: check2.message
           });
           status.dirty();
@@ -32373,7 +32380,7 @@ var ZodString = class _ZodString2 extends ZodType {
           ctx = this._getOrReturnCtx(input2, ctx);
           addIssueToContext(ctx, {
             validation: "uuid",
-            code: ZodIssueCode.invalid_string,
+            code: ZodIssueCode2.invalid_string,
             message: check2.message
           });
           status.dirty();
@@ -32383,7 +32390,7 @@ var ZodString = class _ZodString2 extends ZodType {
           ctx = this._getOrReturnCtx(input2, ctx);
           addIssueToContext(ctx, {
             validation: "nanoid",
-            code: ZodIssueCode.invalid_string,
+            code: ZodIssueCode2.invalid_string,
             message: check2.message
           });
           status.dirty();
@@ -32393,7 +32400,7 @@ var ZodString = class _ZodString2 extends ZodType {
           ctx = this._getOrReturnCtx(input2, ctx);
           addIssueToContext(ctx, {
             validation: "cuid",
-            code: ZodIssueCode.invalid_string,
+            code: ZodIssueCode2.invalid_string,
             message: check2.message
           });
           status.dirty();
@@ -32403,7 +32410,7 @@ var ZodString = class _ZodString2 extends ZodType {
           ctx = this._getOrReturnCtx(input2, ctx);
           addIssueToContext(ctx, {
             validation: "cuid2",
-            code: ZodIssueCode.invalid_string,
+            code: ZodIssueCode2.invalid_string,
             message: check2.message
           });
           status.dirty();
@@ -32413,7 +32420,7 @@ var ZodString = class _ZodString2 extends ZodType {
           ctx = this._getOrReturnCtx(input2, ctx);
           addIssueToContext(ctx, {
             validation: "ulid",
-            code: ZodIssueCode.invalid_string,
+            code: ZodIssueCode2.invalid_string,
             message: check2.message
           });
           status.dirty();
@@ -32425,7 +32432,7 @@ var ZodString = class _ZodString2 extends ZodType {
           ctx = this._getOrReturnCtx(input2, ctx);
           addIssueToContext(ctx, {
             validation: "url",
-            code: ZodIssueCode.invalid_string,
+            code: ZodIssueCode2.invalid_string,
             message: check2.message
           });
           status.dirty();
@@ -32437,7 +32444,7 @@ var ZodString = class _ZodString2 extends ZodType {
           ctx = this._getOrReturnCtx(input2, ctx);
           addIssueToContext(ctx, {
             validation: "regex",
-            code: ZodIssueCode.invalid_string,
+            code: ZodIssueCode2.invalid_string,
             message: check2.message
           });
           status.dirty();
@@ -32448,7 +32455,7 @@ var ZodString = class _ZodString2 extends ZodType {
         if (!input2.data.includes(check2.value, check2.position)) {
           ctx = this._getOrReturnCtx(input2, ctx);
           addIssueToContext(ctx, {
-            code: ZodIssueCode.invalid_string,
+            code: ZodIssueCode2.invalid_string,
             validation: { includes: check2.value, position: check2.position },
             message: check2.message
           });
@@ -32462,7 +32469,7 @@ var ZodString = class _ZodString2 extends ZodType {
         if (!input2.data.startsWith(check2.value)) {
           ctx = this._getOrReturnCtx(input2, ctx);
           addIssueToContext(ctx, {
-            code: ZodIssueCode.invalid_string,
+            code: ZodIssueCode2.invalid_string,
             validation: { startsWith: check2.value },
             message: check2.message
           });
@@ -32472,7 +32479,7 @@ var ZodString = class _ZodString2 extends ZodType {
         if (!input2.data.endsWith(check2.value)) {
           ctx = this._getOrReturnCtx(input2, ctx);
           addIssueToContext(ctx, {
-            code: ZodIssueCode.invalid_string,
+            code: ZodIssueCode2.invalid_string,
             validation: { endsWith: check2.value },
             message: check2.message
           });
@@ -32483,7 +32490,7 @@ var ZodString = class _ZodString2 extends ZodType {
         if (!regex.test(input2.data)) {
           ctx = this._getOrReturnCtx(input2, ctx);
           addIssueToContext(ctx, {
-            code: ZodIssueCode.invalid_string,
+            code: ZodIssueCode2.invalid_string,
             validation: "datetime",
             message: check2.message
           });
@@ -32494,7 +32501,7 @@ var ZodString = class _ZodString2 extends ZodType {
         if (!regex.test(input2.data)) {
           ctx = this._getOrReturnCtx(input2, ctx);
           addIssueToContext(ctx, {
-            code: ZodIssueCode.invalid_string,
+            code: ZodIssueCode2.invalid_string,
             validation: "date",
             message: check2.message
           });
@@ -32505,7 +32512,7 @@ var ZodString = class _ZodString2 extends ZodType {
         if (!regex.test(input2.data)) {
           ctx = this._getOrReturnCtx(input2, ctx);
           addIssueToContext(ctx, {
-            code: ZodIssueCode.invalid_string,
+            code: ZodIssueCode2.invalid_string,
             validation: "time",
             message: check2.message
           });
@@ -32516,7 +32523,7 @@ var ZodString = class _ZodString2 extends ZodType {
           ctx = this._getOrReturnCtx(input2, ctx);
           addIssueToContext(ctx, {
             validation: "duration",
-            code: ZodIssueCode.invalid_string,
+            code: ZodIssueCode2.invalid_string,
             message: check2.message
           });
           status.dirty();
@@ -32526,17 +32533,17 @@ var ZodString = class _ZodString2 extends ZodType {
           ctx = this._getOrReturnCtx(input2, ctx);
           addIssueToContext(ctx, {
             validation: "ip",
-            code: ZodIssueCode.invalid_string,
+            code: ZodIssueCode2.invalid_string,
             message: check2.message
           });
           status.dirty();
         }
       } else if (check2.kind === "jwt") {
-        if (!isValidJWT(input2.data, check2.alg)) {
+        if (!isValidJWT2(input2.data, check2.alg)) {
           ctx = this._getOrReturnCtx(input2, ctx);
           addIssueToContext(ctx, {
             validation: "jwt",
-            code: ZodIssueCode.invalid_string,
+            code: ZodIssueCode2.invalid_string,
             message: check2.message
           });
           status.dirty();
@@ -32546,7 +32553,7 @@ var ZodString = class _ZodString2 extends ZodType {
           ctx = this._getOrReturnCtx(input2, ctx);
           addIssueToContext(ctx, {
             validation: "cidr",
-            code: ZodIssueCode.invalid_string,
+            code: ZodIssueCode2.invalid_string,
             message: check2.message
           });
           status.dirty();
@@ -32556,7 +32563,7 @@ var ZodString = class _ZodString2 extends ZodType {
           ctx = this._getOrReturnCtx(input2, ctx);
           addIssueToContext(ctx, {
             validation: "base64",
-            code: ZodIssueCode.invalid_string,
+            code: ZodIssueCode2.invalid_string,
             message: check2.message
           });
           status.dirty();
@@ -32566,7 +32573,7 @@ var ZodString = class _ZodString2 extends ZodType {
           ctx = this._getOrReturnCtx(input2, ctx);
           addIssueToContext(ctx, {
             validation: "base64url",
-            code: ZodIssueCode.invalid_string,
+            code: ZodIssueCode2.invalid_string,
             message: check2.message
           });
           status.dirty();
@@ -32580,7 +32587,7 @@ var ZodString = class _ZodString2 extends ZodType {
   _regex(regex, validation, message) {
     return this.refinement((data) => regex.test(data), {
       validation,
-      code: ZodIssueCode.invalid_string,
+      code: ZodIssueCode2.invalid_string,
       ...errorUtil.errToObj(message)
     });
   }
@@ -32813,15 +32820,15 @@ var ZodString = class _ZodString2 extends ZodType {
     return max;
   }
 };
-ZodString.create = (params) => {
-  return new ZodString({
+ZodString2.create = (params) => {
+  return new ZodString2({
     checks: [],
-    typeName: ZodFirstPartyTypeKind.ZodString,
+    typeName: ZodFirstPartyTypeKind2.ZodString,
     coerce: params?.coerce ?? false,
     ...processCreateParams(params)
   });
 };
-function floatSafeRemainder(val, step) {
+function floatSafeRemainder2(val, step) {
   const valDecCount = (val.toString().split(".")[1] || "").length;
   const stepDecCount = (step.toString().split(".")[1] || "").length;
   const decCount = valDecCount > stepDecCount ? valDecCount : stepDecCount;
@@ -32829,7 +32836,7 @@ function floatSafeRemainder(val, step) {
   const stepInt = Number.parseInt(step.toFixed(decCount).replace(".", ""));
   return valInt % stepInt / 10 ** decCount;
 }
-var ZodNumber = class _ZodNumber extends ZodType {
+var ZodNumber2 = class _ZodNumber extends ZodType2 {
   constructor() {
     super(...arguments);
     this.min = this.gte;
@@ -32844,11 +32851,11 @@ var ZodNumber = class _ZodNumber extends ZodType {
     if (parsedType2 !== ZodParsedType.number) {
       const ctx2 = this._getOrReturnCtx(input2);
       addIssueToContext(ctx2, {
-        code: ZodIssueCode.invalid_type,
+        code: ZodIssueCode2.invalid_type,
         expected: ZodParsedType.number,
         received: ctx2.parsedType
       });
-      return INVALID;
+      return INVALID2;
     }
     let ctx = void 0;
     const status = new ParseStatus();
@@ -32857,7 +32864,7 @@ var ZodNumber = class _ZodNumber extends ZodType {
         if (!util.isInteger(input2.data)) {
           ctx = this._getOrReturnCtx(input2, ctx);
           addIssueToContext(ctx, {
-            code: ZodIssueCode.invalid_type,
+            code: ZodIssueCode2.invalid_type,
             expected: "integer",
             received: "float",
             message: check2.message
@@ -32869,7 +32876,7 @@ var ZodNumber = class _ZodNumber extends ZodType {
         if (tooSmall) {
           ctx = this._getOrReturnCtx(input2, ctx);
           addIssueToContext(ctx, {
-            code: ZodIssueCode.too_small,
+            code: ZodIssueCode2.too_small,
             minimum: check2.value,
             type: "number",
             inclusive: check2.inclusive,
@@ -32883,7 +32890,7 @@ var ZodNumber = class _ZodNumber extends ZodType {
         if (tooBig) {
           ctx = this._getOrReturnCtx(input2, ctx);
           addIssueToContext(ctx, {
-            code: ZodIssueCode.too_big,
+            code: ZodIssueCode2.too_big,
             maximum: check2.value,
             type: "number",
             inclusive: check2.inclusive,
@@ -32893,10 +32900,10 @@ var ZodNumber = class _ZodNumber extends ZodType {
           status.dirty();
         }
       } else if (check2.kind === "multipleOf") {
-        if (floatSafeRemainder(input2.data, check2.value) !== 0) {
+        if (floatSafeRemainder2(input2.data, check2.value) !== 0) {
           ctx = this._getOrReturnCtx(input2, ctx);
           addIssueToContext(ctx, {
-            code: ZodIssueCode.not_multiple_of,
+            code: ZodIssueCode2.not_multiple_of,
             multipleOf: check2.value,
             message: check2.message
           });
@@ -32906,7 +32913,7 @@ var ZodNumber = class _ZodNumber extends ZodType {
         if (!Number.isFinite(input2.data)) {
           ctx = this._getOrReturnCtx(input2, ctx);
           addIssueToContext(ctx, {
-            code: ZodIssueCode.not_finite,
+            code: ZodIssueCode2.not_finite,
             message: check2.message
           });
           status.dirty();
@@ -33053,15 +33060,15 @@ var ZodNumber = class _ZodNumber extends ZodType {
     return Number.isFinite(min) && Number.isFinite(max);
   }
 };
-ZodNumber.create = (params) => {
-  return new ZodNumber({
+ZodNumber2.create = (params) => {
+  return new ZodNumber2({
     checks: [],
-    typeName: ZodFirstPartyTypeKind.ZodNumber,
+    typeName: ZodFirstPartyTypeKind2.ZodNumber,
     coerce: params?.coerce || false,
     ...processCreateParams(params)
   });
 };
-var ZodBigInt = class _ZodBigInt extends ZodType {
+var ZodBigInt2 = class _ZodBigInt extends ZodType2 {
   constructor() {
     super(...arguments);
     this.min = this.gte;
@@ -33087,7 +33094,7 @@ var ZodBigInt = class _ZodBigInt extends ZodType {
         if (tooSmall) {
           ctx = this._getOrReturnCtx(input2, ctx);
           addIssueToContext(ctx, {
-            code: ZodIssueCode.too_small,
+            code: ZodIssueCode2.too_small,
             type: "bigint",
             minimum: check2.value,
             inclusive: check2.inclusive,
@@ -33100,7 +33107,7 @@ var ZodBigInt = class _ZodBigInt extends ZodType {
         if (tooBig) {
           ctx = this._getOrReturnCtx(input2, ctx);
           addIssueToContext(ctx, {
-            code: ZodIssueCode.too_big,
+            code: ZodIssueCode2.too_big,
             type: "bigint",
             maximum: check2.value,
             inclusive: check2.inclusive,
@@ -33112,7 +33119,7 @@ var ZodBigInt = class _ZodBigInt extends ZodType {
         if (input2.data % check2.value !== BigInt(0)) {
           ctx = this._getOrReturnCtx(input2, ctx);
           addIssueToContext(ctx, {
-            code: ZodIssueCode.not_multiple_of,
+            code: ZodIssueCode2.not_multiple_of,
             multipleOf: check2.value,
             message: check2.message
           });
@@ -33127,11 +33134,11 @@ var ZodBigInt = class _ZodBigInt extends ZodType {
   _getInvalidInput(input2) {
     const ctx = this._getOrReturnCtx(input2);
     addIssueToContext(ctx, {
-      code: ZodIssueCode.invalid_type,
+      code: ZodIssueCode2.invalid_type,
       expected: ZodParsedType.bigint,
       received: ctx.parsedType
     });
-    return INVALID;
+    return INVALID2;
   }
   gte(value, message) {
     return this.setLimit("min", value, true, errorUtil.toString(message));
@@ -33225,15 +33232,15 @@ var ZodBigInt = class _ZodBigInt extends ZodType {
     return max;
   }
 };
-ZodBigInt.create = (params) => {
-  return new ZodBigInt({
+ZodBigInt2.create = (params) => {
+  return new ZodBigInt2({
     checks: [],
-    typeName: ZodFirstPartyTypeKind.ZodBigInt,
+    typeName: ZodFirstPartyTypeKind2.ZodBigInt,
     coerce: params?.coerce ?? false,
     ...processCreateParams(params)
   });
 };
-var ZodBoolean = class extends ZodType {
+var ZodBoolean2 = class extends ZodType2 {
   _parse(input2) {
     if (this._def.coerce) {
       input2.data = Boolean(input2.data);
@@ -33242,23 +33249,23 @@ var ZodBoolean = class extends ZodType {
     if (parsedType2 !== ZodParsedType.boolean) {
       const ctx = this._getOrReturnCtx(input2);
       addIssueToContext(ctx, {
-        code: ZodIssueCode.invalid_type,
+        code: ZodIssueCode2.invalid_type,
         expected: ZodParsedType.boolean,
         received: ctx.parsedType
       });
-      return INVALID;
+      return INVALID2;
     }
     return OK(input2.data);
   }
 };
-ZodBoolean.create = (params) => {
-  return new ZodBoolean({
-    typeName: ZodFirstPartyTypeKind.ZodBoolean,
+ZodBoolean2.create = (params) => {
+  return new ZodBoolean2({
+    typeName: ZodFirstPartyTypeKind2.ZodBoolean,
     coerce: params?.coerce || false,
     ...processCreateParams(params)
   });
 };
-var ZodDate = class _ZodDate extends ZodType {
+var ZodDate2 = class _ZodDate extends ZodType2 {
   _parse(input2) {
     if (this._def.coerce) {
       input2.data = new Date(input2.data);
@@ -33267,18 +33274,18 @@ var ZodDate = class _ZodDate extends ZodType {
     if (parsedType2 !== ZodParsedType.date) {
       const ctx2 = this._getOrReturnCtx(input2);
       addIssueToContext(ctx2, {
-        code: ZodIssueCode.invalid_type,
+        code: ZodIssueCode2.invalid_type,
         expected: ZodParsedType.date,
         received: ctx2.parsedType
       });
-      return INVALID;
+      return INVALID2;
     }
     if (Number.isNaN(input2.data.getTime())) {
       const ctx2 = this._getOrReturnCtx(input2);
       addIssueToContext(ctx2, {
-        code: ZodIssueCode.invalid_date
+        code: ZodIssueCode2.invalid_date
       });
-      return INVALID;
+      return INVALID2;
     }
     const status = new ParseStatus();
     let ctx = void 0;
@@ -33287,7 +33294,7 @@ var ZodDate = class _ZodDate extends ZodType {
         if (input2.data.getTime() < check2.value) {
           ctx = this._getOrReturnCtx(input2, ctx);
           addIssueToContext(ctx, {
-            code: ZodIssueCode.too_small,
+            code: ZodIssueCode2.too_small,
             message: check2.message,
             inclusive: true,
             exact: false,
@@ -33300,7 +33307,7 @@ var ZodDate = class _ZodDate extends ZodType {
         if (input2.data.getTime() > check2.value) {
           ctx = this._getOrReturnCtx(input2, ctx);
           addIssueToContext(ctx, {
-            code: ZodIssueCode.too_big,
+            code: ZodIssueCode2.too_big,
             message: check2.message,
             inclusive: true,
             exact: false,
@@ -33359,78 +33366,78 @@ var ZodDate = class _ZodDate extends ZodType {
     return max != null ? new Date(max) : null;
   }
 };
-ZodDate.create = (params) => {
-  return new ZodDate({
+ZodDate2.create = (params) => {
+  return new ZodDate2({
     checks: [],
     coerce: params?.coerce || false,
-    typeName: ZodFirstPartyTypeKind.ZodDate,
+    typeName: ZodFirstPartyTypeKind2.ZodDate,
     ...processCreateParams(params)
   });
 };
-var ZodSymbol = class extends ZodType {
+var ZodSymbol2 = class extends ZodType2 {
   _parse(input2) {
     const parsedType2 = this._getType(input2);
     if (parsedType2 !== ZodParsedType.symbol) {
       const ctx = this._getOrReturnCtx(input2);
       addIssueToContext(ctx, {
-        code: ZodIssueCode.invalid_type,
+        code: ZodIssueCode2.invalid_type,
         expected: ZodParsedType.symbol,
         received: ctx.parsedType
       });
-      return INVALID;
+      return INVALID2;
     }
     return OK(input2.data);
   }
 };
-ZodSymbol.create = (params) => {
-  return new ZodSymbol({
-    typeName: ZodFirstPartyTypeKind.ZodSymbol,
+ZodSymbol2.create = (params) => {
+  return new ZodSymbol2({
+    typeName: ZodFirstPartyTypeKind2.ZodSymbol,
     ...processCreateParams(params)
   });
 };
-var ZodUndefined = class extends ZodType {
+var ZodUndefined2 = class extends ZodType2 {
   _parse(input2) {
     const parsedType2 = this._getType(input2);
     if (parsedType2 !== ZodParsedType.undefined) {
       const ctx = this._getOrReturnCtx(input2);
       addIssueToContext(ctx, {
-        code: ZodIssueCode.invalid_type,
+        code: ZodIssueCode2.invalid_type,
         expected: ZodParsedType.undefined,
         received: ctx.parsedType
       });
-      return INVALID;
+      return INVALID2;
     }
     return OK(input2.data);
   }
 };
-ZodUndefined.create = (params) => {
-  return new ZodUndefined({
-    typeName: ZodFirstPartyTypeKind.ZodUndefined,
+ZodUndefined2.create = (params) => {
+  return new ZodUndefined2({
+    typeName: ZodFirstPartyTypeKind2.ZodUndefined,
     ...processCreateParams(params)
   });
 };
-var ZodNull = class extends ZodType {
+var ZodNull2 = class extends ZodType2 {
   _parse(input2) {
     const parsedType2 = this._getType(input2);
     if (parsedType2 !== ZodParsedType.null) {
       const ctx = this._getOrReturnCtx(input2);
       addIssueToContext(ctx, {
-        code: ZodIssueCode.invalid_type,
+        code: ZodIssueCode2.invalid_type,
         expected: ZodParsedType.null,
         received: ctx.parsedType
       });
-      return INVALID;
+      return INVALID2;
     }
     return OK(input2.data);
   }
 };
-ZodNull.create = (params) => {
-  return new ZodNull({
-    typeName: ZodFirstPartyTypeKind.ZodNull,
+ZodNull2.create = (params) => {
+  return new ZodNull2({
+    typeName: ZodFirstPartyTypeKind2.ZodNull,
     ...processCreateParams(params)
   });
 };
-var ZodAny = class extends ZodType {
+var ZodAny2 = class extends ZodType2 {
   constructor() {
     super(...arguments);
     this._any = true;
@@ -33439,13 +33446,13 @@ var ZodAny = class extends ZodType {
     return OK(input2.data);
   }
 };
-ZodAny.create = (params) => {
-  return new ZodAny({
-    typeName: ZodFirstPartyTypeKind.ZodAny,
+ZodAny2.create = (params) => {
+  return new ZodAny2({
+    typeName: ZodFirstPartyTypeKind2.ZodAny,
     ...processCreateParams(params)
   });
 };
-var ZodUnknown = class extends ZodType {
+var ZodUnknown2 = class extends ZodType2 {
   constructor() {
     super(...arguments);
     this._unknown = true;
@@ -33454,68 +33461,68 @@ var ZodUnknown = class extends ZodType {
     return OK(input2.data);
   }
 };
-ZodUnknown.create = (params) => {
-  return new ZodUnknown({
-    typeName: ZodFirstPartyTypeKind.ZodUnknown,
+ZodUnknown2.create = (params) => {
+  return new ZodUnknown2({
+    typeName: ZodFirstPartyTypeKind2.ZodUnknown,
     ...processCreateParams(params)
   });
 };
-var ZodNever = class extends ZodType {
+var ZodNever2 = class extends ZodType2 {
   _parse(input2) {
     const ctx = this._getOrReturnCtx(input2);
     addIssueToContext(ctx, {
-      code: ZodIssueCode.invalid_type,
+      code: ZodIssueCode2.invalid_type,
       expected: ZodParsedType.never,
       received: ctx.parsedType
     });
-    return INVALID;
+    return INVALID2;
   }
 };
-ZodNever.create = (params) => {
-  return new ZodNever({
-    typeName: ZodFirstPartyTypeKind.ZodNever,
+ZodNever2.create = (params) => {
+  return new ZodNever2({
+    typeName: ZodFirstPartyTypeKind2.ZodNever,
     ...processCreateParams(params)
   });
 };
-var ZodVoid = class extends ZodType {
+var ZodVoid2 = class extends ZodType2 {
   _parse(input2) {
     const parsedType2 = this._getType(input2);
     if (parsedType2 !== ZodParsedType.undefined) {
       const ctx = this._getOrReturnCtx(input2);
       addIssueToContext(ctx, {
-        code: ZodIssueCode.invalid_type,
+        code: ZodIssueCode2.invalid_type,
         expected: ZodParsedType.void,
         received: ctx.parsedType
       });
-      return INVALID;
+      return INVALID2;
     }
     return OK(input2.data);
   }
 };
-ZodVoid.create = (params) => {
-  return new ZodVoid({
-    typeName: ZodFirstPartyTypeKind.ZodVoid,
+ZodVoid2.create = (params) => {
+  return new ZodVoid2({
+    typeName: ZodFirstPartyTypeKind2.ZodVoid,
     ...processCreateParams(params)
   });
 };
-var ZodArray = class _ZodArray extends ZodType {
+var ZodArray2 = class _ZodArray extends ZodType2 {
   _parse(input2) {
     const { ctx, status } = this._processInputParams(input2);
     const def = this._def;
     if (ctx.parsedType !== ZodParsedType.array) {
       addIssueToContext(ctx, {
-        code: ZodIssueCode.invalid_type,
+        code: ZodIssueCode2.invalid_type,
         expected: ZodParsedType.array,
         received: ctx.parsedType
       });
-      return INVALID;
+      return INVALID2;
     }
     if (def.exactLength !== null) {
       const tooBig = ctx.data.length > def.exactLength.value;
       const tooSmall = ctx.data.length < def.exactLength.value;
       if (tooBig || tooSmall) {
         addIssueToContext(ctx, {
-          code: tooBig ? ZodIssueCode.too_big : ZodIssueCode.too_small,
+          code: tooBig ? ZodIssueCode2.too_big : ZodIssueCode2.too_small,
           minimum: tooSmall ? def.exactLength.value : void 0,
           maximum: tooBig ? def.exactLength.value : void 0,
           type: "array",
@@ -33529,7 +33536,7 @@ var ZodArray = class _ZodArray extends ZodType {
     if (def.minLength !== null) {
       if (ctx.data.length < def.minLength.value) {
         addIssueToContext(ctx, {
-          code: ZodIssueCode.too_small,
+          code: ZodIssueCode2.too_small,
           minimum: def.minLength.value,
           type: "array",
           inclusive: true,
@@ -33542,7 +33549,7 @@ var ZodArray = class _ZodArray extends ZodType {
     if (def.maxLength !== null) {
       if (ctx.data.length > def.maxLength.value) {
         addIssueToContext(ctx, {
-          code: ZodIssueCode.too_big,
+          code: ZodIssueCode2.too_big,
           maximum: def.maxLength.value,
           type: "array",
           inclusive: true,
@@ -33589,43 +33596,43 @@ var ZodArray = class _ZodArray extends ZodType {
     return this.min(1, message);
   }
 };
-ZodArray.create = (schema, params) => {
-  return new ZodArray({
+ZodArray2.create = (schema, params) => {
+  return new ZodArray2({
     type: schema,
     minLength: null,
     maxLength: null,
     exactLength: null,
-    typeName: ZodFirstPartyTypeKind.ZodArray,
+    typeName: ZodFirstPartyTypeKind2.ZodArray,
     ...processCreateParams(params)
   });
 };
 function deepPartialify(schema) {
-  if (schema instanceof ZodObject) {
+  if (schema instanceof ZodObject2) {
     const newShape = {};
     for (const key in schema.shape) {
       const fieldSchema = schema.shape[key];
-      newShape[key] = ZodOptional.create(deepPartialify(fieldSchema));
+      newShape[key] = ZodOptional2.create(deepPartialify(fieldSchema));
     }
-    return new ZodObject({
+    return new ZodObject2({
       ...schema._def,
       shape: () => newShape
     });
-  } else if (schema instanceof ZodArray) {
-    return new ZodArray({
+  } else if (schema instanceof ZodArray2) {
+    return new ZodArray2({
       ...schema._def,
       type: deepPartialify(schema.element)
     });
-  } else if (schema instanceof ZodOptional) {
-    return ZodOptional.create(deepPartialify(schema.unwrap()));
-  } else if (schema instanceof ZodNullable) {
-    return ZodNullable.create(deepPartialify(schema.unwrap()));
-  } else if (schema instanceof ZodTuple) {
-    return ZodTuple.create(schema.items.map((item) => deepPartialify(item)));
+  } else if (schema instanceof ZodOptional2) {
+    return ZodOptional2.create(deepPartialify(schema.unwrap()));
+  } else if (schema instanceof ZodNullable2) {
+    return ZodNullable2.create(deepPartialify(schema.unwrap()));
+  } else if (schema instanceof ZodTuple2) {
+    return ZodTuple2.create(schema.items.map((item) => deepPartialify(item)));
   } else {
     return schema;
   }
 }
-var ZodObject = class _ZodObject extends ZodType {
+var ZodObject2 = class _ZodObject extends ZodType2 {
   constructor() {
     super(...arguments);
     this._cached = null;
@@ -33645,16 +33652,16 @@ var ZodObject = class _ZodObject extends ZodType {
     if (parsedType2 !== ZodParsedType.object) {
       const ctx2 = this._getOrReturnCtx(input2);
       addIssueToContext(ctx2, {
-        code: ZodIssueCode.invalid_type,
+        code: ZodIssueCode2.invalid_type,
         expected: ZodParsedType.object,
         received: ctx2.parsedType
       });
-      return INVALID;
+      return INVALID2;
     }
     const { status, ctx } = this._processInputParams(input2);
     const { shape, keys: shapeKeys } = this._getCached();
     const extraKeys = [];
-    if (!(this._def.catchall instanceof ZodNever && this._def.unknownKeys === "strip")) {
+    if (!(this._def.catchall instanceof ZodNever2 && this._def.unknownKeys === "strip")) {
       for (const key in ctx.data) {
         if (!shapeKeys.includes(key)) {
           extraKeys.push(key);
@@ -33671,7 +33678,7 @@ var ZodObject = class _ZodObject extends ZodType {
         alwaysSet: key in ctx.data
       });
     }
-    if (this._def.catchall instanceof ZodNever) {
+    if (this._def.catchall instanceof ZodNever2) {
       const unknownKeys = this._def.unknownKeys;
       if (unknownKeys === "passthrough") {
         for (const key of extraKeys) {
@@ -33683,7 +33690,7 @@ var ZodObject = class _ZodObject extends ZodType {
       } else if (unknownKeys === "strict") {
         if (extraKeys.length > 0) {
           addIssueToContext(ctx, {
-            code: ZodIssueCode.unrecognized_keys,
+            code: ZodIssueCode2.unrecognized_keys,
             keys: extraKeys
           });
           status.dirty();
@@ -33799,7 +33806,7 @@ var ZodObject = class _ZodObject extends ZodType {
         ...this._def.shape(),
         ...merging._def.shape()
       }),
-      typeName: ZodFirstPartyTypeKind.ZodObject
+      typeName: ZodFirstPartyTypeKind2.ZodObject
     });
     return merged;
   }
@@ -33921,7 +33928,7 @@ var ZodObject = class _ZodObject extends ZodType {
       } else {
         const fieldSchema = this.shape[key];
         let newField = fieldSchema;
-        while (newField instanceof ZodOptional) {
+        while (newField instanceof ZodOptional2) {
           newField = newField._def.innerType;
         }
         newShape[key] = newField;
@@ -33936,34 +33943,34 @@ var ZodObject = class _ZodObject extends ZodType {
     return createZodEnum(util.objectKeys(this.shape));
   }
 };
-ZodObject.create = (shape, params) => {
-  return new ZodObject({
+ZodObject2.create = (shape, params) => {
+  return new ZodObject2({
     shape: () => shape,
     unknownKeys: "strip",
-    catchall: ZodNever.create(),
-    typeName: ZodFirstPartyTypeKind.ZodObject,
+    catchall: ZodNever2.create(),
+    typeName: ZodFirstPartyTypeKind2.ZodObject,
     ...processCreateParams(params)
   });
 };
-ZodObject.strictCreate = (shape, params) => {
-  return new ZodObject({
+ZodObject2.strictCreate = (shape, params) => {
+  return new ZodObject2({
     shape: () => shape,
     unknownKeys: "strict",
-    catchall: ZodNever.create(),
-    typeName: ZodFirstPartyTypeKind.ZodObject,
+    catchall: ZodNever2.create(),
+    typeName: ZodFirstPartyTypeKind2.ZodObject,
     ...processCreateParams(params)
   });
 };
-ZodObject.lazycreate = (shape, params) => {
-  return new ZodObject({
+ZodObject2.lazycreate = (shape, params) => {
+  return new ZodObject2({
     shape,
     unknownKeys: "strip",
-    catchall: ZodNever.create(),
-    typeName: ZodFirstPartyTypeKind.ZodObject,
+    catchall: ZodNever2.create(),
+    typeName: ZodFirstPartyTypeKind2.ZodObject,
     ...processCreateParams(params)
   });
 };
-var ZodUnion = class extends ZodType {
+var ZodUnion2 = class extends ZodType2 {
   _parse(input2) {
     const { ctx } = this._processInputParams(input2);
     const options = this._def.options;
@@ -33979,12 +33986,12 @@ var ZodUnion = class extends ZodType {
           return result.result;
         }
       }
-      const unionErrors = results.map((result) => new ZodError(result.ctx.common.issues));
+      const unionErrors = results.map((result) => new ZodError2(result.ctx.common.issues));
       addIssueToContext(ctx, {
-        code: ZodIssueCode.invalid_union,
+        code: ZodIssueCode2.invalid_union,
         unionErrors
       });
-      return INVALID;
+      return INVALID2;
     }
     if (ctx.common.async) {
       return Promise.all(options.map(async (option) => {
@@ -34035,77 +34042,77 @@ var ZodUnion = class extends ZodType {
         ctx.common.issues.push(...dirty.ctx.common.issues);
         return dirty.result;
       }
-      const unionErrors = issues.map((issues2) => new ZodError(issues2));
+      const unionErrors = issues.map((issues2) => new ZodError2(issues2));
       addIssueToContext(ctx, {
-        code: ZodIssueCode.invalid_union,
+        code: ZodIssueCode2.invalid_union,
         unionErrors
       });
-      return INVALID;
+      return INVALID2;
     }
   }
   get options() {
     return this._def.options;
   }
 };
-ZodUnion.create = (types, params) => {
-  return new ZodUnion({
+ZodUnion2.create = (types, params) => {
+  return new ZodUnion2({
     options: types,
-    typeName: ZodFirstPartyTypeKind.ZodUnion,
+    typeName: ZodFirstPartyTypeKind2.ZodUnion,
     ...processCreateParams(params)
   });
 };
 var getDiscriminator = (type) => {
-  if (type instanceof ZodLazy) {
+  if (type instanceof ZodLazy2) {
     return getDiscriminator(type.schema);
   } else if (type instanceof ZodEffects) {
     return getDiscriminator(type.innerType());
-  } else if (type instanceof ZodLiteral) {
+  } else if (type instanceof ZodLiteral2) {
     return [type.value];
-  } else if (type instanceof ZodEnum) {
+  } else if (type instanceof ZodEnum2) {
     return type.options;
   } else if (type instanceof ZodNativeEnum) {
     return util.objectValues(type.enum);
-  } else if (type instanceof ZodDefault) {
+  } else if (type instanceof ZodDefault2) {
     return getDiscriminator(type._def.innerType);
-  } else if (type instanceof ZodUndefined) {
+  } else if (type instanceof ZodUndefined2) {
     return [void 0];
-  } else if (type instanceof ZodNull) {
+  } else if (type instanceof ZodNull2) {
     return [null];
-  } else if (type instanceof ZodOptional) {
+  } else if (type instanceof ZodOptional2) {
     return [void 0, ...getDiscriminator(type.unwrap())];
-  } else if (type instanceof ZodNullable) {
+  } else if (type instanceof ZodNullable2) {
     return [null, ...getDiscriminator(type.unwrap())];
   } else if (type instanceof ZodBranded) {
     return getDiscriminator(type.unwrap());
-  } else if (type instanceof ZodReadonly) {
+  } else if (type instanceof ZodReadonly2) {
     return getDiscriminator(type.unwrap());
-  } else if (type instanceof ZodCatch) {
+  } else if (type instanceof ZodCatch2) {
     return getDiscriminator(type._def.innerType);
   } else {
     return [];
   }
 };
-var ZodDiscriminatedUnion = class _ZodDiscriminatedUnion extends ZodType {
+var ZodDiscriminatedUnion2 = class _ZodDiscriminatedUnion extends ZodType2 {
   _parse(input2) {
     const { ctx } = this._processInputParams(input2);
     if (ctx.parsedType !== ZodParsedType.object) {
       addIssueToContext(ctx, {
-        code: ZodIssueCode.invalid_type,
+        code: ZodIssueCode2.invalid_type,
         expected: ZodParsedType.object,
         received: ctx.parsedType
       });
-      return INVALID;
+      return INVALID2;
     }
     const discriminator = this.discriminator;
     const discriminatorValue = ctx.data[discriminator];
     const option = this.optionsMap.get(discriminatorValue);
     if (!option) {
       addIssueToContext(ctx, {
-        code: ZodIssueCode.invalid_union_discriminator,
+        code: ZodIssueCode2.invalid_union_discriminator,
         options: Array.from(this.optionsMap.keys()),
         path: [discriminator]
       });
-      return INVALID;
+      return INVALID2;
     }
     if (ctx.common.async) {
       return option._parseAsync({
@@ -34153,7 +34160,7 @@ var ZodDiscriminatedUnion = class _ZodDiscriminatedUnion extends ZodType {
       }
     }
     return new _ZodDiscriminatedUnion({
-      typeName: ZodFirstPartyTypeKind.ZodDiscriminatedUnion,
+      typeName: ZodFirstPartyTypeKind2.ZodDiscriminatedUnion,
       discriminator,
       options,
       optionsMap,
@@ -34161,9 +34168,9 @@ var ZodDiscriminatedUnion = class _ZodDiscriminatedUnion extends ZodType {
     });
   }
 };
-function mergeValues(a, b) {
-  const aType = getParsedType(a);
-  const bType = getParsedType(b);
+function mergeValues2(a, b) {
+  const aType = getParsedType2(a);
+  const bType = getParsedType2(b);
   if (a === b) {
     return { valid: true, data: a };
   } else if (aType === ZodParsedType.object && bType === ZodParsedType.object) {
@@ -34175,7 +34182,7 @@ function mergeValues(a, b) {
     for (const key of sharedKeys) {
       if (key === "__proto__")
         continue;
-      const sharedValue = mergeValues(a[key], b[key]);
+      const sharedValue = mergeValues2(a[key], b[key]);
       if (!sharedValue.valid) {
         return { valid: false };
       }
@@ -34190,7 +34197,7 @@ function mergeValues(a, b) {
     for (let index = 0; index < a.length; index++) {
       const itemA = a[index];
       const itemB = b[index];
-      const sharedValue = mergeValues(itemA, itemB);
+      const sharedValue = mergeValues2(itemA, itemB);
       if (!sharedValue.valid) {
         return { valid: false };
       }
@@ -34203,19 +34210,19 @@ function mergeValues(a, b) {
     return { valid: false };
   }
 }
-var ZodIntersection = class extends ZodType {
+var ZodIntersection2 = class extends ZodType2 {
   _parse(input2) {
     const { status, ctx } = this._processInputParams(input2);
     const handleParsed = (parsedLeft, parsedRight) => {
       if (isAborted(parsedLeft) || isAborted(parsedRight)) {
-        return INVALID;
+        return INVALID2;
       }
-      const merged = mergeValues(parsedLeft.value, parsedRight.value);
+      const merged = mergeValues2(parsedLeft.value, parsedRight.value);
       if (!merged.valid) {
         addIssueToContext(ctx, {
-          code: ZodIssueCode.invalid_intersection_types
+          code: ZodIssueCode2.invalid_intersection_types
         });
-        return INVALID;
+        return INVALID2;
       }
       if (isDirty(parsedLeft) || isDirty(parsedRight)) {
         status.dirty();
@@ -34248,39 +34255,39 @@ var ZodIntersection = class extends ZodType {
     }
   }
 };
-ZodIntersection.create = (left, right, params) => {
-  return new ZodIntersection({
+ZodIntersection2.create = (left, right, params) => {
+  return new ZodIntersection2({
     left,
     right,
-    typeName: ZodFirstPartyTypeKind.ZodIntersection,
+    typeName: ZodFirstPartyTypeKind2.ZodIntersection,
     ...processCreateParams(params)
   });
 };
-var ZodTuple = class _ZodTuple extends ZodType {
+var ZodTuple2 = class _ZodTuple extends ZodType2 {
   _parse(input2) {
     const { status, ctx } = this._processInputParams(input2);
     if (ctx.parsedType !== ZodParsedType.array) {
       addIssueToContext(ctx, {
-        code: ZodIssueCode.invalid_type,
+        code: ZodIssueCode2.invalid_type,
         expected: ZodParsedType.array,
         received: ctx.parsedType
       });
-      return INVALID;
+      return INVALID2;
     }
     if (ctx.data.length < this._def.items.length) {
       addIssueToContext(ctx, {
-        code: ZodIssueCode.too_small,
+        code: ZodIssueCode2.too_small,
         minimum: this._def.items.length,
         inclusive: true,
         exact: false,
         type: "array"
       });
-      return INVALID;
+      return INVALID2;
     }
     const rest = this._def.rest;
     if (!rest && ctx.data.length > this._def.items.length) {
       addIssueToContext(ctx, {
-        code: ZodIssueCode.too_big,
+        code: ZodIssueCode2.too_big,
         maximum: this._def.items.length,
         inclusive: true,
         exact: false,
@@ -34312,18 +34319,18 @@ var ZodTuple = class _ZodTuple extends ZodType {
     });
   }
 };
-ZodTuple.create = (schemas, params) => {
+ZodTuple2.create = (schemas, params) => {
   if (!Array.isArray(schemas)) {
     throw new Error("You must pass an array of schemas to z.tuple([ ... ])");
   }
-  return new ZodTuple({
+  return new ZodTuple2({
     items: schemas,
-    typeName: ZodFirstPartyTypeKind.ZodTuple,
+    typeName: ZodFirstPartyTypeKind2.ZodTuple,
     rest: null,
     ...processCreateParams(params)
   });
 };
-var ZodRecord = class _ZodRecord extends ZodType {
+var ZodRecord2 = class _ZodRecord extends ZodType2 {
   get keySchema() {
     return this._def.keyType;
   }
@@ -34334,11 +34341,11 @@ var ZodRecord = class _ZodRecord extends ZodType {
     const { status, ctx } = this._processInputParams(input2);
     if (ctx.parsedType !== ZodParsedType.object) {
       addIssueToContext(ctx, {
-        code: ZodIssueCode.invalid_type,
+        code: ZodIssueCode2.invalid_type,
         expected: ZodParsedType.object,
         received: ctx.parsedType
       });
-      return INVALID;
+      return INVALID2;
     }
     const pairs = [];
     const keyType = this._def.keyType;
@@ -34360,23 +34367,23 @@ var ZodRecord = class _ZodRecord extends ZodType {
     return this._def.valueType;
   }
   static create(first, second, third) {
-    if (second instanceof ZodType) {
+    if (second instanceof ZodType2) {
       return new _ZodRecord({
         keyType: first,
         valueType: second,
-        typeName: ZodFirstPartyTypeKind.ZodRecord,
+        typeName: ZodFirstPartyTypeKind2.ZodRecord,
         ...processCreateParams(third)
       });
     }
     return new _ZodRecord({
-      keyType: ZodString.create(),
+      keyType: ZodString2.create(),
       valueType: first,
-      typeName: ZodFirstPartyTypeKind.ZodRecord,
+      typeName: ZodFirstPartyTypeKind2.ZodRecord,
       ...processCreateParams(second)
     });
   }
 };
-var ZodMap = class extends ZodType {
+var ZodMap2 = class extends ZodType2 {
   get keySchema() {
     return this._def.keyType;
   }
@@ -34387,11 +34394,11 @@ var ZodMap = class extends ZodType {
     const { status, ctx } = this._processInputParams(input2);
     if (ctx.parsedType !== ZodParsedType.map) {
       addIssueToContext(ctx, {
-        code: ZodIssueCode.invalid_type,
+        code: ZodIssueCode2.invalid_type,
         expected: ZodParsedType.map,
         received: ctx.parsedType
       });
-      return INVALID;
+      return INVALID2;
     }
     const keyType = this._def.keyType;
     const valueType = this._def.valueType;
@@ -34408,7 +34415,7 @@ var ZodMap = class extends ZodType {
           const key = await pair.key;
           const value = await pair.value;
           if (key.status === "aborted" || value.status === "aborted") {
-            return INVALID;
+            return INVALID2;
           }
           if (key.status === "dirty" || value.status === "dirty") {
             status.dirty();
@@ -34423,7 +34430,7 @@ var ZodMap = class extends ZodType {
         const key = pair.key;
         const value = pair.value;
         if (key.status === "aborted" || value.status === "aborted") {
-          return INVALID;
+          return INVALID2;
         }
         if (key.status === "dirty" || value.status === "dirty") {
           status.dirty();
@@ -34434,30 +34441,30 @@ var ZodMap = class extends ZodType {
     }
   }
 };
-ZodMap.create = (keyType, valueType, params) => {
-  return new ZodMap({
+ZodMap2.create = (keyType, valueType, params) => {
+  return new ZodMap2({
     valueType,
     keyType,
-    typeName: ZodFirstPartyTypeKind.ZodMap,
+    typeName: ZodFirstPartyTypeKind2.ZodMap,
     ...processCreateParams(params)
   });
 };
-var ZodSet = class _ZodSet extends ZodType {
+var ZodSet2 = class _ZodSet extends ZodType2 {
   _parse(input2) {
     const { status, ctx } = this._processInputParams(input2);
     if (ctx.parsedType !== ZodParsedType.set) {
       addIssueToContext(ctx, {
-        code: ZodIssueCode.invalid_type,
+        code: ZodIssueCode2.invalid_type,
         expected: ZodParsedType.set,
         received: ctx.parsedType
       });
-      return INVALID;
+      return INVALID2;
     }
     const def = this._def;
     if (def.minSize !== null) {
       if (ctx.data.size < def.minSize.value) {
         addIssueToContext(ctx, {
-          code: ZodIssueCode.too_small,
+          code: ZodIssueCode2.too_small,
           minimum: def.minSize.value,
           type: "set",
           inclusive: true,
@@ -34470,7 +34477,7 @@ var ZodSet = class _ZodSet extends ZodType {
     if (def.maxSize !== null) {
       if (ctx.data.size > def.maxSize.value) {
         addIssueToContext(ctx, {
-          code: ZodIssueCode.too_big,
+          code: ZodIssueCode2.too_big,
           maximum: def.maxSize.value,
           type: "set",
           inclusive: true,
@@ -34485,7 +34492,7 @@ var ZodSet = class _ZodSet extends ZodType {
       const parsedSet = /* @__PURE__ */ new Set();
       for (const element of elements2) {
         if (element.status === "aborted")
-          return INVALID;
+          return INVALID2;
         if (element.status === "dirty")
           status.dirty();
         parsedSet.add(element.value);
@@ -34518,16 +34525,16 @@ var ZodSet = class _ZodSet extends ZodType {
     return this.min(1, message);
   }
 };
-ZodSet.create = (valueType, params) => {
-  return new ZodSet({
+ZodSet2.create = (valueType, params) => {
+  return new ZodSet2({
     valueType,
     minSize: null,
     maxSize: null,
-    typeName: ZodFirstPartyTypeKind.ZodSet,
+    typeName: ZodFirstPartyTypeKind2.ZodSet,
     ...processCreateParams(params)
   });
 };
-var ZodFunction = class _ZodFunction extends ZodType {
+var ZodFunction2 = class _ZodFunction extends ZodType2 {
   constructor() {
     super(...arguments);
     this.validate = this.implement;
@@ -34536,19 +34543,19 @@ var ZodFunction = class _ZodFunction extends ZodType {
     const { ctx } = this._processInputParams(input2);
     if (ctx.parsedType !== ZodParsedType.function) {
       addIssueToContext(ctx, {
-        code: ZodIssueCode.invalid_type,
+        code: ZodIssueCode2.invalid_type,
         expected: ZodParsedType.function,
         received: ctx.parsedType
       });
-      return INVALID;
+      return INVALID2;
     }
     function makeArgsIssue(args, error62) {
       return makeIssue({
         data: args,
         path: ctx.path,
-        errorMaps: [ctx.common.contextualErrorMap, ctx.schemaErrorMap, getErrorMap(), en_default].filter((x) => !!x),
+        errorMaps: [ctx.common.contextualErrorMap, ctx.schemaErrorMap, getErrorMap2(), en_default2].filter((x) => !!x),
         issueData: {
-          code: ZodIssueCode.invalid_arguments,
+          code: ZodIssueCode2.invalid_arguments,
           argumentsError: error62
         }
       });
@@ -34557,19 +34564,19 @@ var ZodFunction = class _ZodFunction extends ZodType {
       return makeIssue({
         data: returns,
         path: ctx.path,
-        errorMaps: [ctx.common.contextualErrorMap, ctx.schemaErrorMap, getErrorMap(), en_default].filter((x) => !!x),
+        errorMaps: [ctx.common.contextualErrorMap, ctx.schemaErrorMap, getErrorMap2(), en_default2].filter((x) => !!x),
         issueData: {
-          code: ZodIssueCode.invalid_return_type,
+          code: ZodIssueCode2.invalid_return_type,
           returnTypeError: error62
         }
       });
     }
     const params = { errorMap: ctx.common.contextualErrorMap };
     const fn = ctx.data;
-    if (this._def.returns instanceof ZodPromise) {
+    if (this._def.returns instanceof ZodPromise2) {
       const me = this;
       return OK(async function(...args) {
-        const error62 = new ZodError([]);
+        const error62 = new ZodError2([]);
         const parsedArgs = await me._def.args.parseAsync(args, params).catch((e) => {
           error62.addIssue(makeArgsIssue(args, e));
           throw error62;
@@ -34586,12 +34593,12 @@ var ZodFunction = class _ZodFunction extends ZodType {
       return OK(function(...args) {
         const parsedArgs = me._def.args.safeParse(args, params);
         if (!parsedArgs.success) {
-          throw new ZodError([makeArgsIssue(args, parsedArgs.error)]);
+          throw new ZodError2([makeArgsIssue(args, parsedArgs.error)]);
         }
         const result = Reflect.apply(fn, this, parsedArgs.data);
         const parsedReturns = me._def.returns.safeParse(result, params);
         if (!parsedReturns.success) {
-          throw new ZodError([makeReturnsIssue(result, parsedReturns.error)]);
+          throw new ZodError2([makeReturnsIssue(result, parsedReturns.error)]);
         }
         return parsedReturns.data;
       });
@@ -34606,7 +34613,7 @@ var ZodFunction = class _ZodFunction extends ZodType {
   args(...items) {
     return new _ZodFunction({
       ...this._def,
-      args: ZodTuple.create(items).rest(ZodUnknown.create())
+      args: ZodTuple2.create(items).rest(ZodUnknown2.create())
     });
   }
   returns(returnType) {
@@ -34625,14 +34632,14 @@ var ZodFunction = class _ZodFunction extends ZodType {
   }
   static create(args, returns, params) {
     return new _ZodFunction({
-      args: args ? args : ZodTuple.create([]).rest(ZodUnknown.create()),
-      returns: returns || ZodUnknown.create(),
-      typeName: ZodFirstPartyTypeKind.ZodFunction,
+      args: args ? args : ZodTuple2.create([]).rest(ZodUnknown2.create()),
+      returns: returns || ZodUnknown2.create(),
+      typeName: ZodFirstPartyTypeKind2.ZodFunction,
       ...processCreateParams(params)
     });
   }
 };
-var ZodLazy = class extends ZodType {
+var ZodLazy2 = class extends ZodType2 {
   get schema() {
     return this._def.getter();
   }
@@ -34642,23 +34649,23 @@ var ZodLazy = class extends ZodType {
     return lazySchema._parse({ data: ctx.data, path: ctx.path, parent: ctx });
   }
 };
-ZodLazy.create = (getter, params) => {
-  return new ZodLazy({
+ZodLazy2.create = (getter, params) => {
+  return new ZodLazy2({
     getter,
-    typeName: ZodFirstPartyTypeKind.ZodLazy,
+    typeName: ZodFirstPartyTypeKind2.ZodLazy,
     ...processCreateParams(params)
   });
 };
-var ZodLiteral = class extends ZodType {
+var ZodLiteral2 = class extends ZodType2 {
   _parse(input2) {
     if (input2.data !== this._def.value) {
       const ctx = this._getOrReturnCtx(input2);
       addIssueToContext(ctx, {
         received: ctx.data,
-        code: ZodIssueCode.invalid_literal,
+        code: ZodIssueCode2.invalid_literal,
         expected: this._def.value
       });
-      return INVALID;
+      return INVALID2;
     }
     return { status: "valid", value: input2.data };
   }
@@ -34666,21 +34673,21 @@ var ZodLiteral = class extends ZodType {
     return this._def.value;
   }
 };
-ZodLiteral.create = (value, params) => {
-  return new ZodLiteral({
+ZodLiteral2.create = (value, params) => {
+  return new ZodLiteral2({
     value,
-    typeName: ZodFirstPartyTypeKind.ZodLiteral,
+    typeName: ZodFirstPartyTypeKind2.ZodLiteral,
     ...processCreateParams(params)
   });
 };
 function createZodEnum(values, params) {
-  return new ZodEnum({
+  return new ZodEnum2({
     values,
-    typeName: ZodFirstPartyTypeKind.ZodEnum,
+    typeName: ZodFirstPartyTypeKind2.ZodEnum,
     ...processCreateParams(params)
   });
 }
-var ZodEnum = class _ZodEnum extends ZodType {
+var ZodEnum2 = class _ZodEnum extends ZodType2 {
   _parse(input2) {
     if (typeof input2.data !== "string") {
       const ctx = this._getOrReturnCtx(input2);
@@ -34688,9 +34695,9 @@ var ZodEnum = class _ZodEnum extends ZodType {
       addIssueToContext(ctx, {
         expected: util.joinValues(expectedValues),
         received: ctx.parsedType,
-        code: ZodIssueCode.invalid_type
+        code: ZodIssueCode2.invalid_type
       });
-      return INVALID;
+      return INVALID2;
     }
     if (!this._cache) {
       this._cache = new Set(this._def.values);
@@ -34700,10 +34707,10 @@ var ZodEnum = class _ZodEnum extends ZodType {
       const expectedValues = this._def.values;
       addIssueToContext(ctx, {
         received: ctx.data,
-        code: ZodIssueCode.invalid_enum_value,
+        code: ZodIssueCode2.invalid_enum_value,
         options: expectedValues
       });
-      return INVALID;
+      return INVALID2;
     }
     return OK(input2.data);
   }
@@ -34744,8 +34751,8 @@ var ZodEnum = class _ZodEnum extends ZodType {
     });
   }
 };
-ZodEnum.create = createZodEnum;
-var ZodNativeEnum = class extends ZodType {
+ZodEnum2.create = createZodEnum;
+var ZodNativeEnum = class extends ZodType2 {
   _parse(input2) {
     const nativeEnumValues = util.getValidEnumValues(this._def.values);
     const ctx = this._getOrReturnCtx(input2);
@@ -34754,9 +34761,9 @@ var ZodNativeEnum = class extends ZodType {
       addIssueToContext(ctx, {
         expected: util.joinValues(expectedValues),
         received: ctx.parsedType,
-        code: ZodIssueCode.invalid_type
+        code: ZodIssueCode2.invalid_type
       });
-      return INVALID;
+      return INVALID2;
     }
     if (!this._cache) {
       this._cache = new Set(util.getValidEnumValues(this._def.values));
@@ -34765,10 +34772,10 @@ var ZodNativeEnum = class extends ZodType {
       const expectedValues = util.objectValues(nativeEnumValues);
       addIssueToContext(ctx, {
         received: ctx.data,
-        code: ZodIssueCode.invalid_enum_value,
+        code: ZodIssueCode2.invalid_enum_value,
         options: expectedValues
       });
-      return INVALID;
+      return INVALID2;
     }
     return OK(input2.data);
   }
@@ -34779,11 +34786,11 @@ var ZodNativeEnum = class extends ZodType {
 ZodNativeEnum.create = (values, params) => {
   return new ZodNativeEnum({
     values,
-    typeName: ZodFirstPartyTypeKind.ZodNativeEnum,
+    typeName: ZodFirstPartyTypeKind2.ZodNativeEnum,
     ...processCreateParams(params)
   });
 };
-var ZodPromise = class extends ZodType {
+var ZodPromise2 = class extends ZodType2 {
   unwrap() {
     return this._def.type;
   }
@@ -34791,11 +34798,11 @@ var ZodPromise = class extends ZodType {
     const { ctx } = this._processInputParams(input2);
     if (ctx.parsedType !== ZodParsedType.promise && ctx.common.async === false) {
       addIssueToContext(ctx, {
-        code: ZodIssueCode.invalid_type,
+        code: ZodIssueCode2.invalid_type,
         expected: ZodParsedType.promise,
         received: ctx.parsedType
       });
-      return INVALID;
+      return INVALID2;
     }
     const promisified = ctx.parsedType === ZodParsedType.promise ? ctx.data : Promise.resolve(ctx.data);
     return OK(promisified.then((data) => {
@@ -34806,19 +34813,19 @@ var ZodPromise = class extends ZodType {
     }));
   }
 };
-ZodPromise.create = (schema, params) => {
-  return new ZodPromise({
+ZodPromise2.create = (schema, params) => {
+  return new ZodPromise2({
     type: schema,
-    typeName: ZodFirstPartyTypeKind.ZodPromise,
+    typeName: ZodFirstPartyTypeKind2.ZodPromise,
     ...processCreateParams(params)
   });
 };
-var ZodEffects = class extends ZodType {
+var ZodEffects = class extends ZodType2 {
   innerType() {
     return this._def.schema;
   }
   sourceType() {
-    return this._def.schema._def.typeName === ZodFirstPartyTypeKind.ZodEffects ? this._def.schema.sourceType() : this._def.schema;
+    return this._def.schema._def.typeName === ZodFirstPartyTypeKind2.ZodEffects ? this._def.schema.sourceType() : this._def.schema;
   }
   _parse(input2) {
     const { status, ctx } = this._processInputParams(input2);
@@ -34842,14 +34849,14 @@ var ZodEffects = class extends ZodType {
       if (ctx.common.async) {
         return Promise.resolve(processed).then(async (processed2) => {
           if (status.value === "aborted")
-            return INVALID;
+            return INVALID2;
           const result = await this._def.schema._parseAsync({
             data: processed2,
             path: ctx.path,
             parent: ctx
           });
           if (result.status === "aborted")
-            return INVALID;
+            return INVALID2;
           if (result.status === "dirty")
             return DIRTY(result.value);
           if (status.value === "dirty")
@@ -34858,14 +34865,14 @@ var ZodEffects = class extends ZodType {
         });
       } else {
         if (status.value === "aborted")
-          return INVALID;
+          return INVALID2;
         const result = this._def.schema._parseSync({
           data: processed,
           path: ctx.path,
           parent: ctx
         });
         if (result.status === "aborted")
-          return INVALID;
+          return INVALID2;
         if (result.status === "dirty")
           return DIRTY(result.value);
         if (status.value === "dirty")
@@ -34891,7 +34898,7 @@ var ZodEffects = class extends ZodType {
           parent: ctx
         });
         if (inner.status === "aborted")
-          return INVALID;
+          return INVALID2;
         if (inner.status === "dirty")
           status.dirty();
         executeRefinement(inner.value);
@@ -34899,7 +34906,7 @@ var ZodEffects = class extends ZodType {
       } else {
         return this._def.schema._parseAsync({ data: ctx.data, path: ctx.path, parent: ctx }).then((inner) => {
           if (inner.status === "aborted")
-            return INVALID;
+            return INVALID2;
           if (inner.status === "dirty")
             status.dirty();
           return executeRefinement(inner.value).then(() => {
@@ -34916,7 +34923,7 @@ var ZodEffects = class extends ZodType {
           parent: ctx
         });
         if (!isValid(base))
-          return INVALID;
+          return INVALID2;
         const result = effect.transform(base.value, checkCtx);
         if (result instanceof Promise) {
           throw new Error(`Asynchronous transform encountered during synchronous parse operation. Use .parseAsync instead.`);
@@ -34925,7 +34932,7 @@ var ZodEffects = class extends ZodType {
       } else {
         return this._def.schema._parseAsync({ data: ctx.data, path: ctx.path, parent: ctx }).then((base) => {
           if (!isValid(base))
-            return INVALID;
+            return INVALID2;
           return Promise.resolve(effect.transform(base.value, checkCtx)).then((result) => ({
             status: status.value,
             value: result
@@ -34939,7 +34946,7 @@ var ZodEffects = class extends ZodType {
 ZodEffects.create = (schema, effect, params) => {
   return new ZodEffects({
     schema,
-    typeName: ZodFirstPartyTypeKind.ZodEffects,
+    typeName: ZodFirstPartyTypeKind2.ZodEffects,
     effect,
     ...processCreateParams(params)
   });
@@ -34948,11 +34955,11 @@ ZodEffects.createWithPreprocess = (preprocess2, schema, params) => {
   return new ZodEffects({
     schema,
     effect: { type: "preprocess", transform: preprocess2 },
-    typeName: ZodFirstPartyTypeKind.ZodEffects,
+    typeName: ZodFirstPartyTypeKind2.ZodEffects,
     ...processCreateParams(params)
   });
 };
-var ZodOptional = class extends ZodType {
+var ZodOptional2 = class extends ZodType2 {
   _parse(input2) {
     const parsedType2 = this._getType(input2);
     if (parsedType2 === ZodParsedType.undefined) {
@@ -34964,14 +34971,14 @@ var ZodOptional = class extends ZodType {
     return this._def.innerType;
   }
 };
-ZodOptional.create = (type, params) => {
-  return new ZodOptional({
+ZodOptional2.create = (type, params) => {
+  return new ZodOptional2({
     innerType: type,
-    typeName: ZodFirstPartyTypeKind.ZodOptional,
+    typeName: ZodFirstPartyTypeKind2.ZodOptional,
     ...processCreateParams(params)
   });
 };
-var ZodNullable = class extends ZodType {
+var ZodNullable2 = class extends ZodType2 {
   _parse(input2) {
     const parsedType2 = this._getType(input2);
     if (parsedType2 === ZodParsedType.null) {
@@ -34983,14 +34990,14 @@ var ZodNullable = class extends ZodType {
     return this._def.innerType;
   }
 };
-ZodNullable.create = (type, params) => {
-  return new ZodNullable({
+ZodNullable2.create = (type, params) => {
+  return new ZodNullable2({
     innerType: type,
-    typeName: ZodFirstPartyTypeKind.ZodNullable,
+    typeName: ZodFirstPartyTypeKind2.ZodNullable,
     ...processCreateParams(params)
   });
 };
-var ZodDefault = class extends ZodType {
+var ZodDefault2 = class extends ZodType2 {
   _parse(input2) {
     const { ctx } = this._processInputParams(input2);
     let data = ctx.data;
@@ -35007,15 +35014,15 @@ var ZodDefault = class extends ZodType {
     return this._def.innerType;
   }
 };
-ZodDefault.create = (type, params) => {
-  return new ZodDefault({
+ZodDefault2.create = (type, params) => {
+  return new ZodDefault2({
     innerType: type,
-    typeName: ZodFirstPartyTypeKind.ZodDefault,
+    typeName: ZodFirstPartyTypeKind2.ZodDefault,
     defaultValue: typeof params.default === "function" ? params.default : () => params.default,
     ...processCreateParams(params)
   });
 };
-var ZodCatch = class extends ZodType {
+var ZodCatch2 = class extends ZodType2 {
   _parse(input2) {
     const { ctx } = this._processInputParams(input2);
     const newCtx = {
@@ -35038,7 +35045,7 @@ var ZodCatch = class extends ZodType {
           status: "valid",
           value: result2.status === "valid" ? result2.value : this._def.catchValue({
             get error() {
-              return new ZodError(newCtx.common.issues);
+              return new ZodError2(newCtx.common.issues);
             },
             input: newCtx.data
           })
@@ -35049,7 +35056,7 @@ var ZodCatch = class extends ZodType {
         status: "valid",
         value: result.status === "valid" ? result.value : this._def.catchValue({
           get error() {
-            return new ZodError(newCtx.common.issues);
+            return new ZodError2(newCtx.common.issues);
           },
           input: newCtx.data
         })
@@ -35060,36 +35067,36 @@ var ZodCatch = class extends ZodType {
     return this._def.innerType;
   }
 };
-ZodCatch.create = (type, params) => {
-  return new ZodCatch({
+ZodCatch2.create = (type, params) => {
+  return new ZodCatch2({
     innerType: type,
-    typeName: ZodFirstPartyTypeKind.ZodCatch,
+    typeName: ZodFirstPartyTypeKind2.ZodCatch,
     catchValue: typeof params.catch === "function" ? params.catch : () => params.catch,
     ...processCreateParams(params)
   });
 };
-var ZodNaN = class extends ZodType {
+var ZodNaN2 = class extends ZodType2 {
   _parse(input2) {
     const parsedType2 = this._getType(input2);
     if (parsedType2 !== ZodParsedType.nan) {
       const ctx = this._getOrReturnCtx(input2);
       addIssueToContext(ctx, {
-        code: ZodIssueCode.invalid_type,
+        code: ZodIssueCode2.invalid_type,
         expected: ZodParsedType.nan,
         received: ctx.parsedType
       });
-      return INVALID;
+      return INVALID2;
     }
     return { status: "valid", value: input2.data };
   }
 };
-ZodNaN.create = (params) => {
-  return new ZodNaN({
-    typeName: ZodFirstPartyTypeKind.ZodNaN,
+ZodNaN2.create = (params) => {
+  return new ZodNaN2({
+    typeName: ZodFirstPartyTypeKind2.ZodNaN,
     ...processCreateParams(params)
   });
 };
-var ZodBranded = class extends ZodType {
+var ZodBranded = class extends ZodType2 {
   _parse(input2) {
     const { ctx } = this._processInputParams(input2);
     const data = ctx.data;
@@ -35103,7 +35110,7 @@ var ZodBranded = class extends ZodType {
     return this._def.type;
   }
 };
-var ZodPipeline = class _ZodPipeline extends ZodType {
+var ZodPipeline = class _ZodPipeline extends ZodType2 {
   _parse(input2) {
     const { status, ctx } = this._processInputParams(input2);
     if (ctx.common.async) {
@@ -35114,7 +35121,7 @@ var ZodPipeline = class _ZodPipeline extends ZodType {
           parent: ctx
         });
         if (inResult.status === "aborted")
-          return INVALID;
+          return INVALID2;
         if (inResult.status === "dirty") {
           status.dirty();
           return DIRTY(inResult.value);
@@ -35134,7 +35141,7 @@ var ZodPipeline = class _ZodPipeline extends ZodType {
         parent: ctx
       });
       if (inResult.status === "aborted")
-        return INVALID;
+        return INVALID2;
       if (inResult.status === "dirty") {
         status.dirty();
         return {
@@ -35154,11 +35161,11 @@ var ZodPipeline = class _ZodPipeline extends ZodType {
     return new _ZodPipeline({
       in: a,
       out: b,
-      typeName: ZodFirstPartyTypeKind.ZodPipeline
+      typeName: ZodFirstPartyTypeKind2.ZodPipeline
     });
   }
 };
-var ZodReadonly = class extends ZodType {
+var ZodReadonly2 = class extends ZodType2 {
   _parse(input2) {
     const result = this._def.innerType._parse(input2);
     const freeze = (data) => {
@@ -35173,17 +35180,17 @@ var ZodReadonly = class extends ZodType {
     return this._def.innerType;
   }
 };
-ZodReadonly.create = (type, params) => {
-  return new ZodReadonly({
+ZodReadonly2.create = (type, params) => {
+  return new ZodReadonly2({
     innerType: type,
-    typeName: ZodFirstPartyTypeKind.ZodReadonly,
+    typeName: ZodFirstPartyTypeKind2.ZodReadonly,
     ...processCreateParams(params)
   });
 };
 var late = {
-  object: ZodObject.lazycreate
+  object: ZodObject2.lazycreate
 };
-var ZodFirstPartyTypeKind;
+var ZodFirstPartyTypeKind2;
 (function(ZodFirstPartyTypeKind3) {
   ZodFirstPartyTypeKind3["ZodString"] = "ZodString";
   ZodFirstPartyTypeKind3["ZodNumber"] = "ZodNumber";
@@ -35221,39 +35228,39 @@ var ZodFirstPartyTypeKind;
   ZodFirstPartyTypeKind3["ZodBranded"] = "ZodBranded";
   ZodFirstPartyTypeKind3["ZodPipeline"] = "ZodPipeline";
   ZodFirstPartyTypeKind3["ZodReadonly"] = "ZodReadonly";
-})(ZodFirstPartyTypeKind || (ZodFirstPartyTypeKind = {}));
-var stringType = ZodString.create;
-var numberType = ZodNumber.create;
-var nanType = ZodNaN.create;
-var bigIntType = ZodBigInt.create;
-var booleanType = ZodBoolean.create;
-var dateType = ZodDate.create;
-var symbolType = ZodSymbol.create;
-var undefinedType = ZodUndefined.create;
-var nullType = ZodNull.create;
-var anyType = ZodAny.create;
-var unknownType = ZodUnknown.create;
-var neverType = ZodNever.create;
-var voidType = ZodVoid.create;
-var arrayType = ZodArray.create;
-var objectType = ZodObject.create;
-var strictObjectType = ZodObject.strictCreate;
-var unionType = ZodUnion.create;
-var discriminatedUnionType = ZodDiscriminatedUnion.create;
-var intersectionType = ZodIntersection.create;
-var tupleType = ZodTuple.create;
-var recordType = ZodRecord.create;
-var mapType = ZodMap.create;
-var setType = ZodSet.create;
-var functionType = ZodFunction.create;
-var lazyType = ZodLazy.create;
-var literalType = ZodLiteral.create;
-var enumType = ZodEnum.create;
+})(ZodFirstPartyTypeKind2 || (ZodFirstPartyTypeKind2 = {}));
+var stringType = ZodString2.create;
+var numberType = ZodNumber2.create;
+var nanType = ZodNaN2.create;
+var bigIntType = ZodBigInt2.create;
+var booleanType = ZodBoolean2.create;
+var dateType = ZodDate2.create;
+var symbolType = ZodSymbol2.create;
+var undefinedType = ZodUndefined2.create;
+var nullType = ZodNull2.create;
+var anyType = ZodAny2.create;
+var unknownType = ZodUnknown2.create;
+var neverType = ZodNever2.create;
+var voidType = ZodVoid2.create;
+var arrayType = ZodArray2.create;
+var objectType = ZodObject2.create;
+var strictObjectType = ZodObject2.strictCreate;
+var unionType = ZodUnion2.create;
+var discriminatedUnionType = ZodDiscriminatedUnion2.create;
+var intersectionType = ZodIntersection2.create;
+var tupleType = ZodTuple2.create;
+var recordType = ZodRecord2.create;
+var mapType = ZodMap2.create;
+var setType = ZodSet2.create;
+var functionType = ZodFunction2.create;
+var lazyType = ZodLazy2.create;
+var literalType = ZodLiteral2.create;
+var enumType = ZodEnum2.create;
 var nativeEnumType = ZodNativeEnum.create;
-var promiseType = ZodPromise.create;
+var promiseType = ZodPromise2.create;
 var effectsType = ZodEffects.create;
-var optionalType = ZodOptional.create;
-var nullableType = ZodNullable.create;
+var optionalType = ZodOptional2.create;
+var nullableType = ZodNullable2.create;
 var preprocessType = ZodEffects.createWithPreprocess;
 var pipelineType = ZodPipeline.create;
 
@@ -35322,7 +35329,7 @@ var ZodMiniObject = /* @__PURE__ */ $constructor("ZodMiniObject", (inst, def) =>
   installLazyProp(inst, "shape", (self) => self._zod.def.shape, false);
 });
 // @__NO_SIDE_EFFECTS__
-function object(shape, params) {
+function object2(shape, params) {
   const def = {
     type: "object",
     shape: shape ?? {},
@@ -35343,16 +35350,16 @@ function isZ4Schema(s) {
 function objectFromShape(shape) {
   const values = Object.values(shape);
   if (values.length === 0)
-    return object({});
+    return object2({});
   const allV4 = values.every(isZ4Schema);
   const allV3 = values.every((s) => !isZ4Schema(s));
   if (allV4)
-    return object(shape);
+    return object2(shape);
   if (allV3)
     return objectType(shape);
   throw new Error("Mixed Zod versions detected in object shape.");
 }
-function safeParse2(schema, data) {
+function safeParse3(schema, data) {
   if (isZ4Schema(schema)) {
     const result2 = safeParse(schema, data);
     return result2;
@@ -35361,7 +35368,7 @@ function safeParse2(schema, data) {
   const result = v3Schema.safeParse(data);
   return result;
 }
-async function safeParseAsync2(schema, data) {
+async function safeParseAsync3(schema, data) {
   if (isZ4Schema(schema)) {
     const result2 = await safeParseAsync(schema, data);
     return result2;
@@ -35514,10 +35521,10 @@ var TaskCreationParamsSchema = looseObject({
    */
   pollInterval: number2().optional()
 });
-var TaskMetadataSchema = object2({
+var TaskMetadataSchema = object({
   ttl: number2().optional()
 });
-var RelatedTaskMetadataSchema = object2({
+var RelatedTaskMetadataSchema = object({
   taskId: string2()
 });
 var RequestMetaSchema = looseObject({
@@ -35530,7 +35537,7 @@ var RequestMetaSchema = looseObject({
    */
   [RELATED_TASK_META_KEY]: RelatedTaskMetadataSchema.optional()
 });
-var BaseRequestParamsSchema = object2({
+var BaseRequestParamsSchema = object({
   /**
    * See [General fields: `_meta`](/specification/draft/basic/index#meta) for notes on `_meta` usage.
    */
@@ -35548,18 +35555,18 @@ var TaskAugmentedRequestParamsSchema = BaseRequestParamsSchema.extend({
   task: TaskMetadataSchema.optional()
 });
 var isTaskAugmentedRequestParams = (value) => TaskAugmentedRequestParamsSchema.safeParse(value).success;
-var RequestSchema = object2({
+var RequestSchema = object({
   method: string2(),
   params: BaseRequestParamsSchema.loose().optional()
 });
-var NotificationsParamsSchema = object2({
+var NotificationsParamsSchema = object({
   /**
    * See [MCP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/47339c03c143bb4ec01a26e721a1b8fe66634ebe/docs/specification/draft/basic/index.mdx#general-fields)
    * for notes on _meta usage.
    */
   _meta: RequestMetaSchema.optional()
 });
-var NotificationSchema = object2({
+var NotificationSchema = object({
   method: string2(),
   params: NotificationsParamsSchema.loose().optional()
 });
@@ -35571,18 +35578,18 @@ var ResultSchema = looseObject({
   _meta: RequestMetaSchema.optional()
 });
 var RequestIdSchema = union([string2(), number2().int()]);
-var JSONRPCRequestSchema = object2({
+var JSONRPCRequestSchema = object({
   jsonrpc: literal(JSONRPC_VERSION),
   id: RequestIdSchema,
   ...RequestSchema.shape
 }).strict();
 var isJSONRPCRequest = (value) => JSONRPCRequestSchema.safeParse(value).success;
-var JSONRPCNotificationSchema = object2({
+var JSONRPCNotificationSchema = object({
   jsonrpc: literal(JSONRPC_VERSION),
   ...NotificationSchema.shape
 }).strict();
 var isJSONRPCNotification = (value) => JSONRPCNotificationSchema.safeParse(value).success;
-var JSONRPCResultResponseSchema = object2({
+var JSONRPCResultResponseSchema = object({
   jsonrpc: literal(JSONRPC_VERSION),
   id: RequestIdSchema,
   result: ResultSchema
@@ -35599,10 +35606,10 @@ var ErrorCode;
   ErrorCode2[ErrorCode2["InternalError"] = -32603] = "InternalError";
   ErrorCode2[ErrorCode2["UrlElicitationRequired"] = -32042] = "UrlElicitationRequired";
 })(ErrorCode || (ErrorCode = {}));
-var JSONRPCErrorResponseSchema = object2({
+var JSONRPCErrorResponseSchema = object({
   jsonrpc: literal(JSONRPC_VERSION),
   id: RequestIdSchema.optional(),
-  error: object2({
+  error: object({
     /**
      * The error type that occurred.
      */
@@ -35642,7 +35649,7 @@ var CancelledNotificationSchema = NotificationSchema.extend({
   method: literal("notifications/cancelled"),
   params: CancelledNotificationParamsSchema
 });
-var IconSchema = object2({
+var IconSchema = object({
   /**
    * URL or data URI for the icon.
    */
@@ -35667,7 +35674,7 @@ var IconSchema = object2({
    */
   theme: _enum2(["light", "dark"]).optional()
 });
-var IconsSchema = object2({
+var IconsSchema = object({
   /**
    * Optional set of sized icons that the client can display in a user interface.
    *
@@ -35681,7 +35688,7 @@ var IconsSchema = object2({
    */
   icons: array(IconSchema).optional()
 });
-var BaseMetadataSchema = object2({
+var BaseMetadataSchema = object({
   /** Intended for programmatic or logical use, but used as a display name in past specs or fallback */
   name: string2(),
   /**
@@ -35711,7 +35718,7 @@ var ImplementationSchema = BaseMetadataSchema.extend({
    */
   description: string2().optional()
 });
-var FormElicitationCapabilitySchema = intersection(object2({
+var FormElicitationCapabilitySchema = intersection(object({
   applyDefaults: boolean2().optional()
 }), record(string2(), unknown()));
 var ElicitationCapabilitySchema = preprocess((value) => {
@@ -35721,7 +35728,7 @@ var ElicitationCapabilitySchema = preprocess((value) => {
     }
   }
   return value;
-}, intersection(object2({
+}, intersection(object({
   form: FormElicitationCapabilitySchema.optional(),
   url: AssertObjectSchema.optional()
 }), record(string2(), unknown()).optional()));
@@ -35773,7 +35780,7 @@ var ServerTasksCapabilitySchema = looseObject({
     }).optional()
   }).optional()
 });
-var ClientCapabilitiesSchema = object2({
+var ClientCapabilitiesSchema = object({
   /**
    * Experimental, non-standard capabilities that the client supports.
    */
@@ -35781,7 +35788,7 @@ var ClientCapabilitiesSchema = object2({
   /**
    * Present if the client supports sampling from an LLM.
    */
-  sampling: object2({
+  sampling: object({
     /**
      * Present if the client supports context inclusion via includeContext parameter.
      * If not declared, servers SHOULD only use `includeContext: "none"` (or omit it).
@@ -35799,7 +35806,7 @@ var ClientCapabilitiesSchema = object2({
   /**
    * Present if the client supports listing roots.
    */
-  roots: object2({
+  roots: object({
     /**
      * Whether the client supports issuing notifications for changes to the roots list.
      */
@@ -35826,7 +35833,7 @@ var InitializeRequestSchema = RequestSchema.extend({
   method: literal("initialize"),
   params: InitializeRequestParamsSchema
 });
-var ServerCapabilitiesSchema = object2({
+var ServerCapabilitiesSchema = object({
   /**
    * Experimental, non-standard capabilities that the server supports.
    */
@@ -35842,7 +35849,7 @@ var ServerCapabilitiesSchema = object2({
   /**
    * Present if the server offers any prompt templates.
    */
-  prompts: object2({
+  prompts: object({
     /**
      * Whether this server supports issuing notifications for changes to the prompt list.
      */
@@ -35851,7 +35858,7 @@ var ServerCapabilitiesSchema = object2({
   /**
    * Present if the server offers any resources to read.
    */
-  resources: object2({
+  resources: object({
     /**
      * Whether this server supports clients subscribing to resource updates.
      */
@@ -35864,7 +35871,7 @@ var ServerCapabilitiesSchema = object2({
   /**
    * Present if the server offers any tools to call.
    */
-  tools: object2({
+  tools: object({
     /**
      * Whether this server supports issuing notifications for changes to the tool list.
      */
@@ -35901,7 +35908,7 @@ var PingRequestSchema = RequestSchema.extend({
   method: literal("ping"),
   params: BaseRequestParamsSchema.optional()
 });
-var ProgressSchema = object2({
+var ProgressSchema = object({
   /**
    * The progress thus far. This should increase every time progress is made, even if the total is unknown.
    */
@@ -35915,7 +35922,7 @@ var ProgressSchema = object2({
    */
   message: optional(string2())
 });
-var ProgressNotificationParamsSchema = object2({
+var ProgressNotificationParamsSchema = object({
   ...NotificationsParamsSchema.shape,
   ...ProgressSchema.shape,
   /**
@@ -35945,7 +35952,7 @@ var PaginatedResultSchema = ResultSchema.extend({
   nextCursor: CursorSchema.optional()
 });
 var TaskStatusSchema = _enum2(["working", "input_required", "completed", "failed", "cancelled"]);
-var TaskSchema = object2({
+var TaskSchema = object({
   taskId: string2(),
   status: TaskStatusSchema,
   /**
@@ -36002,7 +36009,7 @@ var CancelTaskRequestSchema = RequestSchema.extend({
   })
 });
 var CancelTaskResultSchema = ResultSchema.merge(TaskSchema);
-var ResourceContentsSchema = object2({
+var ResourceContentsSchema = object({
   /**
    * The URI of this resource.
    */
@@ -36038,7 +36045,7 @@ var BlobResourceContentsSchema = ResourceContentsSchema.extend({
   blob: Base64Schema
 });
 var RoleSchema = _enum2(["user", "assistant"]);
-var AnnotationsSchema = object2({
+var AnnotationsSchema = object({
   /**
    * Intended audience(s) for the resource.
    */
@@ -36050,9 +36057,9 @@ var AnnotationsSchema = object2({
   /**
    * ISO 8601 timestamp for the most recent modification.
    */
-  lastModified: iso_exports2.datetime({ offset: true }).optional()
+  lastModified: iso_exports.datetime({ offset: true }).optional()
 });
-var ResourceSchema = object2({
+var ResourceSchema = object({
   ...BaseMetadataSchema.shape,
   ...IconsSchema.shape,
   /**
@@ -36085,7 +36092,7 @@ var ResourceSchema = object2({
    */
   _meta: optional(looseObject({}))
 });
-var ResourceTemplateSchema = object2({
+var ResourceTemplateSchema = object({
   ...BaseMetadataSchema.shape,
   ...IconsSchema.shape,
   /**
@@ -36164,7 +36171,7 @@ var ResourceUpdatedNotificationSchema = NotificationSchema.extend({
   method: literal("notifications/resources/updated"),
   params: ResourceUpdatedNotificationParamsSchema
 });
-var PromptArgumentSchema = object2({
+var PromptArgumentSchema = object({
   /**
    * The name of the argument.
    */
@@ -36178,7 +36185,7 @@ var PromptArgumentSchema = object2({
    */
   required: optional(boolean2())
 });
-var PromptSchema = object2({
+var PromptSchema = object({
   ...BaseMetadataSchema.shape,
   ...IconsSchema.shape,
   /**
@@ -36215,7 +36222,7 @@ var GetPromptRequestSchema = RequestSchema.extend({
   method: literal("prompts/get"),
   params: GetPromptRequestParamsSchema
 });
-var TextContentSchema = object2({
+var TextContentSchema = object({
   type: literal("text"),
   /**
    * The text content of the message.
@@ -36231,7 +36238,7 @@ var TextContentSchema = object2({
    */
   _meta: record(string2(), unknown()).optional()
 });
-var ImageContentSchema = object2({
+var ImageContentSchema = object({
   type: literal("image"),
   /**
    * The base64-encoded image data.
@@ -36251,7 +36258,7 @@ var ImageContentSchema = object2({
    */
   _meta: record(string2(), unknown()).optional()
 });
-var AudioContentSchema = object2({
+var AudioContentSchema = object({
   type: literal("audio"),
   /**
    * The base64-encoded audio data.
@@ -36271,7 +36278,7 @@ var AudioContentSchema = object2({
    */
   _meta: record(string2(), unknown()).optional()
 });
-var ToolUseContentSchema = object2({
+var ToolUseContentSchema = object({
   type: literal("tool_use"),
   /**
    * The name of the tool to invoke.
@@ -36294,7 +36301,7 @@ var ToolUseContentSchema = object2({
    */
   _meta: record(string2(), unknown()).optional()
 });
-var EmbeddedResourceSchema = object2({
+var EmbeddedResourceSchema = object({
   type: literal("resource"),
   resource: union([TextResourceContentsSchema, BlobResourceContentsSchema]),
   /**
@@ -36317,7 +36324,7 @@ var ContentBlockSchema = union([
   ResourceLinkSchema,
   EmbeddedResourceSchema
 ]);
-var PromptMessageSchema = object2({
+var PromptMessageSchema = object({
   role: RoleSchema,
   content: ContentBlockSchema
 });
@@ -36332,7 +36339,7 @@ var PromptListChangedNotificationSchema = NotificationSchema.extend({
   method: literal("notifications/prompts/list_changed"),
   params: NotificationsParamsSchema.optional()
 });
-var ToolAnnotationsSchema = object2({
+var ToolAnnotationsSchema = object({
   /**
    * A human-readable title for the tool.
    */
@@ -36371,7 +36378,7 @@ var ToolAnnotationsSchema = object2({
    */
   openWorldHint: boolean2().optional()
 });
-var ToolExecutionSchema = object2({
+var ToolExecutionSchema = object({
   /**
    * Indicates the tool's preference for task-augmented execution.
    * - "required": Clients MUST invoke the tool as a task
@@ -36382,7 +36389,7 @@ var ToolExecutionSchema = object2({
    */
   taskSupport: _enum2(["required", "optional", "forbidden"]).optional()
 });
-var ToolSchema = object2({
+var ToolSchema = object({
   ...BaseMetadataSchema.shape,
   ...IconsSchema.shape,
   /**
@@ -36393,7 +36400,7 @@ var ToolSchema = object2({
    * A JSON Schema 2020-12 object defining the expected parameters for the tool.
    * Must have type: 'object' at the root level per MCP spec.
    */
-  inputSchema: object2({
+  inputSchema: object({
     type: literal("object"),
     properties: record(string2(), AssertObjectSchema).optional(),
     required: array(string2()).optional()
@@ -36403,7 +36410,7 @@ var ToolSchema = object2({
    * returned in the structuredContent field of a CallToolResult.
    * Must have type: 'object' at the root level per MCP spec.
    */
-  outputSchema: object2({
+  outputSchema: object({
     type: literal("object"),
     properties: record(string2(), AssertObjectSchema).optional(),
     required: array(string2()).optional()
@@ -36479,7 +36486,7 @@ var ToolListChangedNotificationSchema = NotificationSchema.extend({
   method: literal("notifications/tools/list_changed"),
   params: NotificationsParamsSchema.optional()
 });
-var ListChangedOptionsBaseSchema = object2({
+var ListChangedOptionsBaseSchema = object({
   /**
    * If true, the list will be refreshed automatically when a list changed notification is received.
    * The callback will be called with the updated list.
@@ -36528,13 +36535,13 @@ var LoggingMessageNotificationSchema = NotificationSchema.extend({
   method: literal("notifications/message"),
   params: LoggingMessageNotificationParamsSchema
 });
-var ModelHintSchema = object2({
+var ModelHintSchema = object({
   /**
    * A hint for a model name.
    */
   name: string2().optional()
 });
-var ModelPreferencesSchema = object2({
+var ModelPreferencesSchema = object({
   /**
    * Optional hints to use for model selection.
    */
@@ -36552,7 +36559,7 @@ var ModelPreferencesSchema = object2({
    */
   intelligencePriority: number2().min(0).max(1).optional()
 });
-var ToolChoiceSchema = object2({
+var ToolChoiceSchema = object({
   /**
    * Controls when tools are used:
    * - "auto": Model decides whether to use tools (default)
@@ -36561,11 +36568,11 @@ var ToolChoiceSchema = object2({
    */
   mode: _enum2(["auto", "required", "none"]).optional()
 });
-var ToolResultContentSchema = object2({
+var ToolResultContentSchema = object({
   type: literal("tool_result"),
   toolUseId: string2().describe("The unique identifier for the corresponding tool call."),
   content: array(ContentBlockSchema).default([]),
-  structuredContent: object2({}).loose().optional(),
+  structuredContent: object({}).loose().optional(),
   isError: boolean2().optional(),
   /**
    * See [MCP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/47339c03c143bb4ec01a26e721a1b8fe66634ebe/docs/specification/draft/basic/index.mdx#general-fields)
@@ -36581,7 +36588,7 @@ var SamplingMessageContentBlockSchema = discriminatedUnion("type", [
   ToolUseContentSchema,
   ToolResultContentSchema
 ]);
-var SamplingMessageSchema = object2({
+var SamplingMessageSchema = object({
   role: RoleSchema,
   content: union([SamplingMessageContentBlockSchema, array(SamplingMessageContentBlockSchema)]),
   /**
@@ -36681,13 +36688,13 @@ var CreateMessageResultWithToolsSchema = ResultSchema.extend({
    */
   content: union([SamplingMessageContentBlockSchema, array(SamplingMessageContentBlockSchema)])
 });
-var BooleanSchemaSchema = object2({
+var BooleanSchemaSchema = object({
   type: literal("boolean"),
   title: string2().optional(),
   description: string2().optional(),
   default: boolean2().optional()
 });
-var StringSchemaSchema = object2({
+var StringSchemaSchema = object({
   type: literal("string"),
   title: string2().optional(),
   description: string2().optional(),
@@ -36696,7 +36703,7 @@ var StringSchemaSchema = object2({
   format: _enum2(["email", "uri", "date", "date-time"]).optional(),
   default: string2().optional()
 });
-var NumberSchemaSchema = object2({
+var NumberSchemaSchema = object({
   type: _enum2(["number", "integer"]),
   title: string2().optional(),
   description: string2().optional(),
@@ -36704,24 +36711,24 @@ var NumberSchemaSchema = object2({
   maximum: number2().optional(),
   default: number2().optional()
 });
-var UntitledSingleSelectEnumSchemaSchema = object2({
+var UntitledSingleSelectEnumSchemaSchema = object({
   type: literal("string"),
   title: string2().optional(),
   description: string2().optional(),
   enum: array(string2()),
   default: string2().optional()
 });
-var TitledSingleSelectEnumSchemaSchema = object2({
+var TitledSingleSelectEnumSchemaSchema = object({
   type: literal("string"),
   title: string2().optional(),
   description: string2().optional(),
-  oneOf: array(object2({
+  oneOf: array(object({
     const: string2(),
     title: string2()
   })),
   default: string2().optional()
 });
-var LegacyTitledEnumSchemaSchema = object2({
+var LegacyTitledEnumSchemaSchema = object({
   type: literal("string"),
   title: string2().optional(),
   description: string2().optional(),
@@ -36730,26 +36737,26 @@ var LegacyTitledEnumSchemaSchema = object2({
   default: string2().optional()
 });
 var SingleSelectEnumSchemaSchema = union([UntitledSingleSelectEnumSchemaSchema, TitledSingleSelectEnumSchemaSchema]);
-var UntitledMultiSelectEnumSchemaSchema = object2({
+var UntitledMultiSelectEnumSchemaSchema = object({
   type: literal("array"),
   title: string2().optional(),
   description: string2().optional(),
   minItems: number2().optional(),
   maxItems: number2().optional(),
-  items: object2({
+  items: object({
     type: literal("string"),
     enum: array(string2())
   }),
   default: array(string2()).optional()
 });
-var TitledMultiSelectEnumSchemaSchema = object2({
+var TitledMultiSelectEnumSchemaSchema = object({
   type: literal("array"),
   title: string2().optional(),
   description: string2().optional(),
   minItems: number2().optional(),
   maxItems: number2().optional(),
-  items: object2({
-    anyOf: array(object2({
+  items: object({
+    anyOf: array(object({
       const: string2(),
       title: string2()
     }))
@@ -36774,7 +36781,7 @@ var ElicitRequestFormParamsSchema = TaskAugmentedRequestParamsSchema.extend({
    * A restricted subset of JSON Schema.
    * Only top-level properties are allowed, without nesting.
    */
-  requestedSchema: object2({
+  requestedSchema: object({
     type: literal("object"),
     properties: record(string2(), PrimitiveSchemaDefinitionSchema),
     required: array(string2()).optional()
@@ -36830,14 +36837,14 @@ var ElicitResultSchema = ResultSchema.extend({
    */
   content: preprocess((val) => val === null ? void 0 : val, record(string2(), union([string2(), number2(), boolean2(), array(string2())])).optional())
 });
-var ResourceTemplateReferenceSchema = object2({
+var ResourceTemplateReferenceSchema = object({
   type: literal("ref/resource"),
   /**
    * The URI or URI template of the resource.
    */
   uri: string2()
 });
-var PromptReferenceSchema = object2({
+var PromptReferenceSchema = object({
   type: literal("ref/prompt"),
   /**
    * The name of the prompt or prompt template
@@ -36849,7 +36856,7 @@ var CompleteRequestParamsSchema = BaseRequestParamsSchema.extend({
   /**
    * The argument's information
    */
-  argument: object2({
+  argument: object({
     /**
      * The name of the argument
      */
@@ -36859,7 +36866,7 @@ var CompleteRequestParamsSchema = BaseRequestParamsSchema.extend({
      */
     value: string2()
   }),
-  context: object2({
+  context: object({
     /**
      * Previously-resolved variables in a URI template or prompt.
      */
@@ -36898,7 +36905,7 @@ var CompleteResultSchema = ResultSchema.extend({
     hasMore: optional(boolean2())
   })
 });
-var RootSchema = object2({
+var RootSchema = object({
   /**
    * The URI identifying the root. This *must* start with file:// for now.
    */
@@ -37134,7 +37141,7 @@ function parseArrayDef(def, refs) {
   const res = {
     type: "array"
   };
-  if (def.type?._def && def.type?._def?.typeName !== ZodFirstPartyTypeKind.ZodAny) {
+  if (def.type?._def && def.type?._def?.typeName !== ZodFirstPartyTypeKind2.ZodAny) {
     res.items = parseDef(def.type._def, {
       ...refs,
       currentPath: [...refs.currentPath, "items"]
@@ -37688,7 +37695,7 @@ function parseRecordDef(def, refs) {
   if (refs.target === "openAi") {
     console.warn("Warning: OpenAI may not support records in schemas! Try an array of key-value pairs instead.");
   }
-  if (refs.target === "openApi3" && def.keyType?._def.typeName === ZodFirstPartyTypeKind.ZodEnum) {
+  if (refs.target === "openApi3" && def.keyType?._def.typeName === ZodFirstPartyTypeKind2.ZodEnum) {
     return {
       type: "object",
       required: def.keyType._def.values,
@@ -37712,20 +37719,20 @@ function parseRecordDef(def, refs) {
   if (refs.target === "openApi3") {
     return schema;
   }
-  if (def.keyType?._def.typeName === ZodFirstPartyTypeKind.ZodString && def.keyType._def.checks?.length) {
+  if (def.keyType?._def.typeName === ZodFirstPartyTypeKind2.ZodString && def.keyType._def.checks?.length) {
     const { type, ...keyType } = parseStringDef(def.keyType._def, refs);
     return {
       ...schema,
       propertyNames: keyType
     };
-  } else if (def.keyType?._def.typeName === ZodFirstPartyTypeKind.ZodEnum) {
+  } else if (def.keyType?._def.typeName === ZodFirstPartyTypeKind2.ZodEnum) {
     return {
       ...schema,
       propertyNames: {
         enum: def.keyType._def.values
       }
     };
-  } else if (def.keyType?._def.typeName === ZodFirstPartyTypeKind.ZodBranded && def.keyType._def.type._def.typeName === ZodFirstPartyTypeKind.ZodString && def.keyType._def.type._def.checks?.length) {
+  } else if (def.keyType?._def.typeName === ZodFirstPartyTypeKind2.ZodBranded && def.keyType._def.type._def.typeName === ZodFirstPartyTypeKind2.ZodString && def.keyType._def.type._def.checks?.length) {
     const { type, ...keyType } = parseBrandedDef(def.keyType._def, refs);
     return {
       ...schema,
@@ -38125,73 +38132,73 @@ var parseReadonlyDef = (def, refs) => {
 // node_modules/zod-to-json-schema/dist/esm/selectParser.js
 var selectParser = (def, typeName, refs) => {
   switch (typeName) {
-    case ZodFirstPartyTypeKind.ZodString:
+    case ZodFirstPartyTypeKind2.ZodString:
       return parseStringDef(def, refs);
-    case ZodFirstPartyTypeKind.ZodNumber:
+    case ZodFirstPartyTypeKind2.ZodNumber:
       return parseNumberDef(def, refs);
-    case ZodFirstPartyTypeKind.ZodObject:
+    case ZodFirstPartyTypeKind2.ZodObject:
       return parseObjectDef(def, refs);
-    case ZodFirstPartyTypeKind.ZodBigInt:
+    case ZodFirstPartyTypeKind2.ZodBigInt:
       return parseBigintDef(def, refs);
-    case ZodFirstPartyTypeKind.ZodBoolean:
+    case ZodFirstPartyTypeKind2.ZodBoolean:
       return parseBooleanDef();
-    case ZodFirstPartyTypeKind.ZodDate:
+    case ZodFirstPartyTypeKind2.ZodDate:
       return parseDateDef(def, refs);
-    case ZodFirstPartyTypeKind.ZodUndefined:
+    case ZodFirstPartyTypeKind2.ZodUndefined:
       return parseUndefinedDef(refs);
-    case ZodFirstPartyTypeKind.ZodNull:
+    case ZodFirstPartyTypeKind2.ZodNull:
       return parseNullDef(refs);
-    case ZodFirstPartyTypeKind.ZodArray:
+    case ZodFirstPartyTypeKind2.ZodArray:
       return parseArrayDef(def, refs);
-    case ZodFirstPartyTypeKind.ZodUnion:
-    case ZodFirstPartyTypeKind.ZodDiscriminatedUnion:
+    case ZodFirstPartyTypeKind2.ZodUnion:
+    case ZodFirstPartyTypeKind2.ZodDiscriminatedUnion:
       return parseUnionDef(def, refs);
-    case ZodFirstPartyTypeKind.ZodIntersection:
+    case ZodFirstPartyTypeKind2.ZodIntersection:
       return parseIntersectionDef(def, refs);
-    case ZodFirstPartyTypeKind.ZodTuple:
+    case ZodFirstPartyTypeKind2.ZodTuple:
       return parseTupleDef(def, refs);
-    case ZodFirstPartyTypeKind.ZodRecord:
+    case ZodFirstPartyTypeKind2.ZodRecord:
       return parseRecordDef(def, refs);
-    case ZodFirstPartyTypeKind.ZodLiteral:
+    case ZodFirstPartyTypeKind2.ZodLiteral:
       return parseLiteralDef(def, refs);
-    case ZodFirstPartyTypeKind.ZodEnum:
+    case ZodFirstPartyTypeKind2.ZodEnum:
       return parseEnumDef(def);
-    case ZodFirstPartyTypeKind.ZodNativeEnum:
+    case ZodFirstPartyTypeKind2.ZodNativeEnum:
       return parseNativeEnumDef(def);
-    case ZodFirstPartyTypeKind.ZodNullable:
+    case ZodFirstPartyTypeKind2.ZodNullable:
       return parseNullableDef(def, refs);
-    case ZodFirstPartyTypeKind.ZodOptional:
+    case ZodFirstPartyTypeKind2.ZodOptional:
       return parseOptionalDef(def, refs);
-    case ZodFirstPartyTypeKind.ZodMap:
+    case ZodFirstPartyTypeKind2.ZodMap:
       return parseMapDef(def, refs);
-    case ZodFirstPartyTypeKind.ZodSet:
+    case ZodFirstPartyTypeKind2.ZodSet:
       return parseSetDef(def, refs);
-    case ZodFirstPartyTypeKind.ZodLazy:
+    case ZodFirstPartyTypeKind2.ZodLazy:
       return () => def.getter()._def;
-    case ZodFirstPartyTypeKind.ZodPromise:
+    case ZodFirstPartyTypeKind2.ZodPromise:
       return parsePromiseDef(def, refs);
-    case ZodFirstPartyTypeKind.ZodNaN:
-    case ZodFirstPartyTypeKind.ZodNever:
+    case ZodFirstPartyTypeKind2.ZodNaN:
+    case ZodFirstPartyTypeKind2.ZodNever:
       return parseNeverDef(refs);
-    case ZodFirstPartyTypeKind.ZodEffects:
+    case ZodFirstPartyTypeKind2.ZodEffects:
       return parseEffectsDef(def, refs);
-    case ZodFirstPartyTypeKind.ZodAny:
+    case ZodFirstPartyTypeKind2.ZodAny:
       return parseAnyDef(refs);
-    case ZodFirstPartyTypeKind.ZodUnknown:
+    case ZodFirstPartyTypeKind2.ZodUnknown:
       return parseUnknownDef(refs);
-    case ZodFirstPartyTypeKind.ZodDefault:
+    case ZodFirstPartyTypeKind2.ZodDefault:
       return parseDefaultDef(def, refs);
-    case ZodFirstPartyTypeKind.ZodBranded:
+    case ZodFirstPartyTypeKind2.ZodBranded:
       return parseBrandedDef(def, refs);
-    case ZodFirstPartyTypeKind.ZodReadonly:
+    case ZodFirstPartyTypeKind2.ZodReadonly:
       return parseReadonlyDef(def, refs);
-    case ZodFirstPartyTypeKind.ZodCatch:
+    case ZodFirstPartyTypeKind2.ZodCatch:
       return parseCatchDef(def, refs);
-    case ZodFirstPartyTypeKind.ZodPipeline:
+    case ZodFirstPartyTypeKind2.ZodPipeline:
       return parsePipelineDef(def, refs);
-    case ZodFirstPartyTypeKind.ZodFunction:
-    case ZodFirstPartyTypeKind.ZodVoid:
-    case ZodFirstPartyTypeKind.ZodSymbol:
+    case ZodFirstPartyTypeKind2.ZodFunction:
+    case ZodFirstPartyTypeKind2.ZodVoid:
+    case ZodFirstPartyTypeKind2.ZodSymbol:
       return void 0;
     default:
       return /* @__PURE__ */ ((_2) => void 0)(typeName);
@@ -38351,7 +38358,7 @@ function getMethodLiteral(schema) {
   return value;
 }
 function parseWithCompat(schema, data) {
-  const result = safeParse2(schema, data);
+  const result = safeParse3(schema, data);
   if (!result.success) {
     throw result.error;
   }
@@ -38971,7 +38978,7 @@ var Protocol = class {
           return reject(response);
         }
         try {
-          const parseResult = safeParse2(resultSchema, response.result);
+          const parseResult = safeParse3(resultSchema, response.result);
           if (!parseResult.success) {
             reject(parseResult.error);
           } else {
@@ -39724,7 +39731,7 @@ var Server = class extends Protocol {
     const method = methodValue;
     if (method === "tools/call") {
       const wrappedHandler = async (request, extra) => {
-        const validatedRequest = safeParse2(CallToolRequestSchema, request);
+        const validatedRequest = safeParse3(CallToolRequestSchema, request);
         if (!validatedRequest.success) {
           const errorMessage2 = validatedRequest.error instanceof Error ? validatedRequest.error.message : String(validatedRequest.error);
           throw new McpError(ErrorCode.InvalidParams, `Invalid tools/call request: ${errorMessage2}`);
@@ -39732,14 +39739,14 @@ var Server = class extends Protocol {
         const { params } = validatedRequest.data;
         const result = await Promise.resolve(handler(request, extra));
         if (params.task) {
-          const taskValidationResult = safeParse2(CreateTaskResultSchema, result);
+          const taskValidationResult = safeParse3(CreateTaskResultSchema, result);
           if (!taskValidationResult.success) {
             const errorMessage2 = taskValidationResult.error instanceof Error ? taskValidationResult.error.message : String(taskValidationResult.error);
             throw new McpError(ErrorCode.InvalidParams, `Invalid task creation result: ${errorMessage2}`);
           }
           return taskValidationResult.data;
         }
-        const validationResult = safeParse2(CallToolResultSchema, result);
+        const validationResult = safeParse3(CallToolResultSchema, result);
         if (!validationResult.success) {
           const errorMessage2 = validationResult.error instanceof Error ? validationResult.error.message : String(validationResult.error);
           throw new McpError(ErrorCode.InvalidParams, `Invalid tools/call result: ${errorMessage2}`);
@@ -40109,10 +40116,6 @@ var ExperimentalMcpServerTasks = class {
   }
 };
 
-// node_modules/zod/index.js
-init_external();
-init_external();
-
 // node_modules/@modelcontextprotocol/sdk/dist/esm/server/mcp.js
 function toolInputElementCount(value, max) {
   let count = 0;
@@ -40309,7 +40312,7 @@ var McpServer = class {
     }
     const inputObj = normalizeObjectSchema(tool.inputSchema);
     const schemaToParse = inputObj ?? tool.inputSchema;
-    const parseResult = await safeParseAsync2(schemaToParse, args ?? {});
+    const parseResult = await safeParseAsync3(schemaToParse, args ?? {});
     if (!parseResult.success) {
       const error62 = "error" in parseResult ? parseResult.error : "Unknown error";
       const errorMessage2 = getParseErrorMessage(error62);
@@ -40334,7 +40337,7 @@ var McpServer = class {
       throw new McpError(ErrorCode.InvalidParams, `Output validation error: Tool ${toolName} has an output schema but no structured content was provided`);
     }
     const outputObj = normalizeObjectSchema(tool.outputSchema);
-    const parseResult = await safeParseAsync2(outputObj, result.structuredContent);
+    const parseResult = await safeParseAsync3(outputObj, result.structuredContent);
     if (!parseResult.success) {
       const error62 = "error" in parseResult ? parseResult.error : "Unknown error";
       const errorMessage2 = getParseErrorMessage(error62);
@@ -40547,7 +40550,7 @@ var McpServer = class {
       }
       if (prompt.argsSchema) {
         const argsObj = normalizeObjectSchema(prompt.argsSchema);
-        const parseResult = await safeParseAsync2(argsObj, request.params.arguments ?? {});
+        const parseResult = await safeParseAsync3(argsObj, request.params.arguments ?? {});
         if (!parseResult.success) {
           const error62 = "error" in parseResult ? parseResult.error : "Unknown error";
           const errorMessage2 = getParseErrorMessage(error62);
@@ -40707,7 +40710,7 @@ var McpServer = class {
     this._registeredPrompts[name] = registeredPrompt;
     if (argsSchema) {
       const hasCompletable = Object.values(argsSchema).some((field) => {
-        const inner = field instanceof ZodOptional2 ? field._def?.innerType : field;
+        const inner = field instanceof ZodOptional ? field._def?.innerType : field;
         return isCompletable(inner);
       });
       if (hasCompletable) {
@@ -44793,18 +44796,18 @@ var AiChatService = class {
     userEvent,
     temporaryDirectory = null
   }) {
-    const settings = appServerThreadSettings(thread, resolved);
+    const settings2 = appServerThreadSettings(thread, resolved);
     let appServerThreadId = thread.codexThreadId;
     if (appServerThreadId) {
       const resumed = await appServer2.resumeThread({
         threadId: appServerThreadId,
-        ...settings
+        ...settings2
       });
       if (resumed?.thread?.id !== appServerThreadId) {
         throw new Error("Codex returned an unexpected resumed thread id");
       }
     } else {
-      const started = await appServer2.startThread(settings);
+      const started = await appServer2.startThread(settings2);
       appServerThreadId = started?.thread?.id;
       if (typeof appServerThreadId !== "string" || !appServerThreadId) {
         throw new Error("Codex did not provide a thread id");
@@ -45513,12 +45516,12 @@ var CentralExecutionService = class {
       throw error62;
     }
   }
-  validateSettings(catalog, settings) {
-    const model = catalog.models.find((model2) => model2.slug === settings.model);
-    if (!model || !model.supportedReasoningEfforts.some((e) => (typeof e === "string" ? e : e.reasoningEffort) === settings.reasoningEffort)) {
+  validateSettings(catalog, settings2) {
+    const model = catalog.models.find((model2) => model2.slug === settings2.model);
+    if (!model || !model.supportedReasoningEfforts.some((e) => (typeof e === "string" ? e : e.reasoningEffort) === settings2.reasoningEffort)) {
       fail(400, "INVALID_MODEL_SETTINGS", "Model or reasoning effort is unavailable on the worker");
     }
-    if (!["read-only", "workspace-write", "danger-full-access"].includes(settings.sandbox)) fail(400, "INVALID_SANDBOX", "Invalid sandbox");
+    if (!["read-only", "workspace-write", "danger-full-access"].includes(settings2.sandbox)) fail(400, "INVALID_SANDBOX", "Invalid sandbox");
   }
   updateThread(id, changes) {
     const thread = this.getThread(id);
@@ -50774,15 +50777,31 @@ async function readCodexDeviceWorkspaces(codexStatePath, includeHostNames) {
       return root ? [[projectId, root]] : [];
     }));
     const connections = state["codex-managed-remote-connections"];
-    if (!includeHostNames || !Array.isArray(connections)) return { workspaces };
-    const hostNames = Object.fromEntries(connections.flatMap((connection) => {
+    if (!includeHostNames) return { workspaces };
+    const nativeProjects = Object.entries(workspaces).map(([id, workspacePath]) => ({
+      id,
+      workspacePath,
+      name: projects[id]?.name || path10.basename(workspacePath),
+      hostId: "local",
+      projectKind: "local"
+    }));
+    for (const remote of state["remote-projects"] ?? []) {
+      if (remote?.id && remote.hostId && remote.remotePath) nativeProjects.push({
+        id: remote.id,
+        name: remote.label || path10.basename(remote.remotePath),
+        workspacePath: remote.remotePath,
+        hostId: remote.hostId,
+        projectKind: "remote"
+      });
+    }
+    const hostNames = Object.fromEntries((connections ?? []).flatMap((connection) => {
       const hostId = typeof connection?.hostId === "string" ? connection.hostId.trim() : "";
       const displayName = typeof connection?.displayName === "string" ? connection.displayName.trim() : "";
       const alias = typeof connection?.alias === "string" ? connection.alias.trim() : "";
       const name = displayName || alias;
       return hostId && name ? [[hostId, name]] : [];
     }));
-    return { workspaces, hostNames };
+    return { workspaces, hostNames, nativeProjects };
   } catch {
     return { workspaces: {} };
   }
@@ -52794,23 +52813,40 @@ ${(item.attachments ?? []).map((file2) => `\u9644\u4EF6\uFF1A${file2.filename}`)
 }
 
 // task-tools.mjs
-function registerTaskTools(server2, boardUrl) {
+function registerTaskTools(server2, boardUrl, userName) {
   async function request(route, method = "GET", body) {
     const response = await fetch(new URL("api/" + route, await boardUrl()), {
       method,
       redirect: "error",
-      headers: body ? { "content-type": "application/json" } : {},
+      headers: body ? { "content-type": "application/json", "x-taskboard-user-id": "local-user", "x-taskboard-user-name": encodeURIComponent(userName) } : {},
       body: body ? JSON.stringify(body) : void 0
     });
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error?.message ?? `Taskboard returned HTTP ${response.status}`);
+    if (!response.ok) return { isError: true, content: [{ type: "text", text: result.error?.message || `HTTP ${response.status}` }], structuredContent: { status: response.status, code: result.error?.code } };
     return { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result };
   }
   const id = external_exports.string().min(1).max(128);
   const taskId = id.describe("The task's id field from list_tasks.");
   const version2 = external_exports.number().int().positive().describe("Current task version returned by the board.");
   const status = external_exports.enum(TASK_STATUSES);
+  const binding = {
+    threadId: external_exports.string().optional(),
+    threadBinding: external_exports.object({
+      codexHostId: external_exports.string(),
+      codexProjectId: external_exports.string(),
+      codexProjectKind: external_exports.enum(["local", "remote"]),
+      threadId: external_exports.string(),
+      workspacePath: external_exports.string()
+    }).optional()
+  };
   const fields = {
+    ...binding,
+    assigneeTarget: external_exports.enum(["current-user", "codex-agent"]).optional(),
+    developmentContext: external_exports.union([
+      external_exports.object({ type: external_exports.literal("branch"), branch: external_exports.string() }),
+      external_exports.object({ type: external_exports.literal("worktree"), path: external_exports.string(), branch: external_exports.string().nullable() })
+    ]).nullable().optional(),
+    recurrence: external_exports.object({ unit: external_exports.enum(["day", "week", "month", "year"]), interval: external_exports.number().int().positive() }).nullable().optional(),
     title: external_exports.string().trim().min(1).max(240).optional(),
     description: external_exports.string().max(1e5).optional(),
     priority: external_exports.enum(TASK_PRIORITIES).optional(),
@@ -52835,16 +52871,16 @@ function registerTaskTools(server2, boardUrl) {
   }, (task) => request("tasks", "POST", task));
   server2.registerTool("edit_task", {
     description: "Update the supplied fields of an existing board task. Read its latest version first.",
-    inputSchema: { taskId, version: version2, ...fields }
+    inputSchema: { taskId, version: version2, projectId: id.optional(), status: status.optional(), ...fields }
   }, ({ taskId: taskId2, ...patch }) => request(taskPath(taskId2), "PATCH", patch));
   server2.registerTool("move_task", {
     description: "Move a board card to a status column, optionally specifying its sort order.",
-    inputSchema: { taskId, version: version2, status, sortOrder: external_exports.number().optional() }
+    inputSchema: { ...binding, taskId, version: version2, status, sortOrder: external_exports.number().optional() }
   }, ({ taskId: taskId2, ...move }) => request(taskPath(taskId2) + "/move", "POST", move));
   server2.registerTool("add_comment", {
     description: "Add a comment to an existing board task.",
-    inputSchema: { taskId, body: external_exports.string().trim().min(1).max(1e5) }
-  }, ({ taskId: taskId2, body }) => request(taskPath(taskId2) + "/comments", "POST", { body }));
+    inputSchema: { ...binding, taskId, body: external_exports.string().trim().min(1).max(1e5) }
+  }, ({ taskId: taskId2, ...comment }) => request(taskPath(taskId2) + "/comments", "POST", comment));
 }
 
 // routing.mjs
@@ -52869,10 +52905,9 @@ function readSettings(file2) {
 function listTasks() {
   const state = readSettings(path11.join(codexHome, ".codex-global-state.json"));
   const projects = new Map((state["remote-projects"] ?? []).map((project) => [project.id, project]));
-  const hosts = new Map((state["codex-managed-remote-connections"] ?? []).map((host) => [host.hostId, host]));
-  const settings = readSettings(path11.join(path11.dirname(boardFile), "client-storage.json"));
-  const identities = JSON.parse(settings["taskboard.projectCodexIdentities.v1"] ?? "{}");
-  const paths = JSON.parse(settings["taskboard.deviceWorkspacePaths.v1"] ?? "{}");
+  const settings2 = readSettings(path11.join(path11.dirname(boardFile), "client-storage.json"));
+  const identities = JSON.parse(settings2["taskboard.projectCodexIdentities.v1"] ?? "{}");
+  const paths = JSON.parse(settings2["taskboard.deviceWorkspacePaths.v1"] ?? "{}");
   const board2 = new DatabaseSync2(boardFile, { readOnly: true });
   let tasks;
   try {
@@ -52887,33 +52922,28 @@ function listTasks() {
     const saved = identities[task.project];
     const remote = projects.get(saved?.codexProjectId ?? task.project);
     const hostId = saved?.codexProjectKind === "remote" ? saved.codexHostId : remote?.hostId ?? "local";
-    const host = hosts.get(hostId);
-    return {
-      ...task,
-      cwd: task.worktree || saved?.workspacePath || remote?.remotePath || paths[task.project] || task.cwd,
-      hostId,
-      ssh: host?.alias || host?.hostname,
-      sshPort: host?.sshPort,
-      identity: host?.identity
-    };
+    return { ...task, cwd: task.worktree || saved?.workspacePath || remote?.remotePath || paths[task.project] || task.cwd, hostId };
   });
 }
-function appServer(task) {
-  if (task.hostId === "local") {
+function appServer(hostId) {
+  if (hostId === "local") {
     const bundled = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex";
     return new CodexAppServer({ executable: existsSync(bundled) ? bundled : "codex" });
   }
-  if (!/^[a-z0-9][a-z0-9._-]*$/i.test(task.ssh ?? "")) throw new Error("No configured SSH destination for this project.");
+  const state = readSettings(path11.join(codexHome, ".codex-global-state.json"));
+  const host = (state["codex-managed-remote-connections"] ?? []).find((entry) => entry.hostId === hostId);
+  const ssh = host?.alias || host?.hostname;
+  if (!/^[a-z0-9][a-z0-9._-]*$/i.test(ssh ?? "")) throw new Error("No configured SSH destination for this project.");
   return new CodexAppServer({ executable: "/usr/bin/ssh", commandPrefix: [
     "-T",
     "-o",
     "BatchMode=yes",
     "-o",
     "ConnectTimeout=8",
-    ...task.sshPort ? ["-p", String(task.sshPort)] : [],
-    ...task.identity ? ["-i", task.identity] : [],
+    ...host.sshPort ? ["-p", String(host.sshPort)] : [],
+    ...host.identity ? ["-i", host.identity] : [],
     "--",
-    task.ssh,
+    ssh,
     'if test -x "$HOME/.codex/packages/standalone/current/bin/codex"; then c="$HOME/.codex/packages/standalone/current/bin/codex"; else c=codex; fi; exec "$c"'
   ] });
 }
@@ -52943,7 +52973,7 @@ async function taskChat(id) {
   if (!task?.cwd || !path11.isAbsolute(task.cwd)) throw new Error("This task needs a mapped project folder.");
   mkdirSync2(stateDir, { recursive: true, mode: 448 });
   const db = new DatabaseSync2(path11.join(stateDir, "chats.sqlite"));
-  const api = appServer(task);
+  const api = appServer(task.hostId);
   try {
     db.exec(`CREATE TABLE IF NOT EXISTS bindings (task TEXT, host TEXT, cwd TEXT, thread TEXT NOT NULL,
       PRIMARY KEY(task,host,cwd))`);
@@ -52986,26 +53016,36 @@ async function taskChat(id) {
 }
 
 // server.mjs
-var server = new McpServer({ name: "joans-taskboard", version: "0.4.0" });
+var settings = {};
+try {
+  settings = JSON.parse(await readFile5(join(stateDir, "settings.json"), "utf8"));
+} catch (error62) {
+  if (error62.code !== "ENOENT") throw error62;
+}
+var greetingName = settings.greetingName || userInfo().username;
+var dashboardTitle = settings.dashboardTitle || "Taskboard";
+var server = new McpServer({ name: "joans-taskboard", version: "0.5.0" });
 var uri = "ui://joans-taskboard/board.html";
 var packageFile = (relative) => fileURLToPath3(new URL(relative, import.meta.url));
 var token = randomUUID6();
 var board;
 var starting;
+async function openTaskChat(taskId) {
+  const chat = await taskChat(taskId);
+  await promisify3(execFile3)("/usr/bin/open", ["-b", "com.openai.codex", chat.url]);
+  return chat;
+}
 async function startBoard() {
   board = createTaskboardServer({
     databasePath: boardFile,
     sharedProcessAccess: true,
+    remoteAppServerFactory: appServer,
     dataDirectory: dirname(boardFile),
     staticDirectory: packageFile("../web"),
     skillPath: packageFile("../skills/manage-taskboard/SKILL.md"),
     instanceToken: token,
     instanceSecret: randomUUID6(),
-    openNativeTaskChat: async (taskId) => {
-      const chat = await taskChat(taskId);
-      await promisify3(execFile3)("/usr/bin/open", ["-b", "com.openai.codex", chat.url]);
-      return chat;
-    }
+    openNativeTaskChat: openTaskChat
   });
   const address = await board.listen({ host: "127.0.0.1", port: 0 });
   return `http://127.0.0.1:${address.port}`;
@@ -53017,14 +53057,24 @@ function boardOrigin() {
   });
   return starting;
 }
-registerTaskTools(server, async () => new URL(`/${token}/`, await boardOrigin()));
+registerTaskTools(server, async () => new URL(`/${token}/`, await boardOrigin()), greetingName);
+server.registerTool("open_board_task_chat", {
+  description: "Open the task's saved local or SSH chat.",
+  inputSchema: { taskId: external_exports.string().min(1) },
+  _meta: { ui: { visibility: ["app"] } }
+}, async ({ taskId }) => {
+  const chat = await openTaskChat(taskId);
+  return { content: [{ type: "text", text: "Opened task chat" }], structuredContent: { threadId: chat.threadId } };
+});
 N3(server, "Joan's dashboard", uri, {}, async () => {
   const origin = await boardOrigin();
-  const src = `${origin}/${token}/?host=native-plugin&amp;lang=en`;
+  const query = new URLSearchParams({ host: "native-plugin", lang: "en", greetingName, dashboardTitle });
+  const src = `${origin}/${token}/?${query.toString().replaceAll("&", "&amp;")}`;
+  const title = dashboardTitle.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
   const handshake = await readFile5(packageFile("./handshake.js"), "utf8");
-  const html = `<!doctype html><html lang="en"><meta charset="utf-8"><title>Joan's dashboard</title>
+  const html = `<!doctype html><html lang="en"><meta charset="utf-8"><title>${title}</title>
     <style>html,body,iframe{width:100%;height:100%;margin:0;border:0;display:block}</style>
-    <iframe title="Joan's dashboard" referrerpolicy="no-referrer" src="${src}"></iframe><script type="module">${handshake.replaceAll("</script", "<\\/script")}</script></html>`;
+    <iframe title="${title}" referrerpolicy="no-referrer" data-src="${src}"></iframe><script type="module">${handshake.replaceAll("</script", "<\\/script")}</script></html>`;
   return { contents: [{ uri, mimeType: p, text: html, _meta: {
     ui: { csp: { frameDomains: [origin] } },
     "openai/ui": { preferredDisplayMode: "fullscreen", availableDisplayModes: ["inline", "fullscreen"] }
