@@ -360,6 +360,7 @@ function readRecentProjectIds(): string[] {
 }
 
 const EVENT_NAMES = [
+  "board.changed",
   "task.created",
   "task.updated",
   "task.moved",
@@ -658,6 +659,11 @@ function LocalRealtimeSync({
           || !eventProjectId
           || eventProjectId === selectedProjectId
         );
+      if (event.type === "board.changed") {
+        scheduleRefresh({ projects: true, tasks: true });
+        if (detailTaskId) setCommentsRevision((current) => current + 1);
+        return;
+      }
       if (event.type === "project.created") {
         scheduleRefresh({ projects: true });
         return;

@@ -8,9 +8,10 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import { createTaskboardServer } from "../../server/app.mjs";
+import { registerTaskTools } from "./task-tools.mjs";
 import { boardFile, taskChat } from "./routing.mjs";
 
-const server = new McpServer({name:"joans-taskboard", version:"0.3.1"});
+const server = new McpServer({name:"joans-taskboard", version:"0.4.0"});
 const uri = "ui://joans-taskboard/board.html";
 const packageFile = relative => fileURLToPath(new URL(relative, import.meta.url));
 const token = randomUUID();
@@ -20,6 +21,7 @@ let starting;
 async function startBoard() {
   board = createTaskboardServer({
     databasePath:boardFile,
+    sharedProcessAccess:true,
     dataDirectory:dirname(boardFile),
     staticDirectory:packageFile("../web"),
     skillPath:packageFile("../skills/manage-taskboard/SKILL.md"),
@@ -35,9 +37,14 @@ async function startBoard() {
   return `http://127.0.0.1:${address.port}`;
 }
 
-registerAppResource(server,"Joan's dashboard",uri,{},async () => {
+function boardOrigin() {
   starting ??= startBoard().catch(error => { starting = undefined; throw error; });
-  const origin = await starting;
+  return starting;
+}
+
+registerTaskTools(server, async () => new URL(`/${token}/`, await boardOrigin()));
+registerAppResource(server,"Joan's dashboard",uri,{},async () => {
+  const origin = await boardOrigin();
   const src = `${origin}/${token}/?host=native-plugin&amp;lang=en`;
   const handshake = await readFile(packageFile("./handshake.js"),"utf8");
   const html = `<!doctype html><html lang="en"><meta charset="utf-8"><title>Joan's dashboard</title>

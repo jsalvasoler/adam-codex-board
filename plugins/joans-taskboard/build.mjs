@@ -1,8 +1,9 @@
 import { build } from "esbuild";
-import { cp, mkdir, writeFile } from "node:fs/promises";
+import { cp, mkdir, rm, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 
 execFileSync("npm", ["run", "build:web"], {cwd:"../..", stdio:"inherit"});
+await rm("package/web",{recursive:true,force:true});
 await cp("../../dist/web","package/web",{recursive:true});
 await cp("../../skills/manage-taskboard","package/skills/manage-taskboard",{recursive:true});
 await mkdir("package/runtime",{recursive:true});

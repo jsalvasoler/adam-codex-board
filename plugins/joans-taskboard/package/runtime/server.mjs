@@ -40109,6 +40109,10 @@ var ExperimentalMcpServerTasks = class {
   }
 };
 
+// node_modules/zod/index.js
+init_external();
+init_external();
+
 // node_modules/@modelcontextprotocol/sdk/dist/esm/server/mcp.js
 function toolInputElementCount(value, max) {
   let count = 0;
@@ -46519,12 +46523,12 @@ function aiChatEventFromRow(row) {
   };
 }
 var TaskboardDatabase = class {
-  constructor(filename) {
+  constructor(filename, { sharedProcessAccess = false } = {}) {
     mkdirSync(path8.dirname(filename), { recursive: true });
     this.database = new DatabaseSync(filename);
     this.database.exec("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
     this.#migrate();
-    this.interruptAbandonedAiChatRuns();
+    if (!sharedProcessAccess) this.interruptAbandonedAiChatRuns();
   }
   #migrate() {
     this.database.exec(`
@@ -50931,9 +50935,21 @@ function createTaskboardServer(options = {}) {
     options.processEnv ?? process.env
   );
   const routePrefix = resolved.instanceToken ? `/${resolved.instanceToken}` : "";
-  const database = new TaskboardDatabase(resolved.databasePath);
+  const database = new TaskboardDatabase(resolved.databasePath, { sharedProcessAccess: options.sharedProcessAccess });
   const projectSharing = createProjectSharing(database, resolved.shareOrigin);
   const events = new EventHub();
+  let externalChangeTimer;
+  if (options.sharedProcessAccess) {
+    const revision = database.database.prepare("PRAGMA data_version");
+    let previous = revision.get().data_version;
+    externalChangeTimer = setInterval(() => {
+      if (!events.clients.size) return;
+      const current = revision.get().data_version;
+      if (current !== previous) events.emit("board.changed", {});
+      previous = current;
+    }, 1e3);
+    externalChangeTimer.unref();
+  }
   let clientStorageWrite = Promise.resolve();
   async function readClientStorage() {
     try {
@@ -52764,6 +52780,7 @@ ${(item.attachments ?? []).map((file2) => `\u9644\u4EF6\uFF1A${file2.filename}`)
       const serverClosed = listening ? new Promise((resolve, reject) => {
         server2.close((error62) => error62 ? reject(error62) : resolve());
       }) : Promise.resolve();
+      clearInterval(externalChangeTimer);
       events.close();
       for (const response of aiEventResponses) response.end();
       aiEventResponses.clear();
@@ -52774,6 +52791,60 @@ ${(item.attachments ?? []).map((file2) => `\u9644\u4EF6\uFF1A${file2.filename}`)
       database.close();
     }
   };
+}
+
+// task-tools.mjs
+function registerTaskTools(server2, boardUrl) {
+  async function request(route, method = "GET", body) {
+    const response = await fetch(new URL("api/" + route, await boardUrl()), {
+      method,
+      redirect: "error",
+      headers: body ? { "content-type": "application/json" } : {},
+      body: body ? JSON.stringify(body) : void 0
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error?.message ?? `Taskboard returned HTTP ${response.status}`);
+    return { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result };
+  }
+  const id = external_exports.string().min(1).max(128);
+  const taskId = id.describe("The task's id field from list_tasks.");
+  const version2 = external_exports.number().int().positive().describe("Current task version returned by the board.");
+  const status = external_exports.enum(TASK_STATUSES);
+  const fields = {
+    title: external_exports.string().trim().min(1).max(240).optional(),
+    description: external_exports.string().max(1e5).optional(),
+    priority: external_exports.enum(TASK_PRIORITIES).optional(),
+    labels: external_exports.array(external_exports.string()).optional(),
+    startDate: external_exports.iso.date().nullable().optional(),
+    dueDate: external_exports.iso.date().nullable().optional()
+  };
+  const taskPath = (value) => "tasks/" + encodeURIComponent(value);
+  server2.registerTool("list_projects", {
+    description: "List projects in Joan's dashboard.",
+    inputSchema: {},
+    annotations: { readOnlyHint: true }
+  }, () => request("projects"));
+  server2.registerTool("list_tasks", {
+    description: "List active board tasks, including IDs and versions for edits.",
+    inputSchema: { projectId: id.optional() },
+    annotations: { readOnlyHint: true }
+  }, ({ projectId }) => request("tasks?" + new URLSearchParams(projectId ? { projectId, archived: "false" } : { archived: "false" })));
+  server2.registerTool("create_task", {
+    description: "Create a task in the specified board project.",
+    inputSchema: { ...fields, projectId: id, title: fields.title.unwrap(), status: status.optional() }
+  }, (task) => request("tasks", "POST", task));
+  server2.registerTool("edit_task", {
+    description: "Update the supplied fields of an existing board task. Read its latest version first.",
+    inputSchema: { taskId, version: version2, ...fields }
+  }, ({ taskId: taskId2, ...patch }) => request(taskPath(taskId2), "PATCH", patch));
+  server2.registerTool("move_task", {
+    description: "Move a board card to a status column, optionally specifying its sort order.",
+    inputSchema: { taskId, version: version2, status, sortOrder: external_exports.number().optional() }
+  }, ({ taskId: taskId2, ...move }) => request(taskPath(taskId2) + "/move", "POST", move));
+  server2.registerTool("add_comment", {
+    description: "Add a comment to an existing board task.",
+    inputSchema: { taskId, body: external_exports.string().trim().min(1).max(1e5) }
+  }, ({ taskId: taskId2, body }) => request(taskPath(taskId2) + "/comments", "POST", { body }));
 }
 
 // routing.mjs
@@ -52915,7 +52986,7 @@ async function taskChat(id) {
 }
 
 // server.mjs
-var server = new McpServer({ name: "joans-taskboard", version: "0.3.1" });
+var server = new McpServer({ name: "joans-taskboard", version: "0.4.0" });
 var uri = "ui://joans-taskboard/board.html";
 var packageFile = (relative) => fileURLToPath3(new URL(relative, import.meta.url));
 var token = randomUUID6();
@@ -52924,6 +52995,7 @@ var starting;
 async function startBoard() {
   board = createTaskboardServer({
     databasePath: boardFile,
+    sharedProcessAccess: true,
     dataDirectory: dirname(boardFile),
     staticDirectory: packageFile("../web"),
     skillPath: packageFile("../skills/manage-taskboard/SKILL.md"),
@@ -52938,12 +53010,16 @@ async function startBoard() {
   const address = await board.listen({ host: "127.0.0.1", port: 0 });
   return `http://127.0.0.1:${address.port}`;
 }
-N3(server, "Joan's dashboard", uri, {}, async () => {
+function boardOrigin() {
   starting ??= startBoard().catch((error62) => {
     starting = void 0;
     throw error62;
   });
-  const origin = await starting;
+  return starting;
+}
+registerTaskTools(server, async () => new URL(`/${token}/`, await boardOrigin()));
+N3(server, "Joan's dashboard", uri, {}, async () => {
+  const origin = await boardOrigin();
   const src = `${origin}/${token}/?host=native-plugin&amp;lang=en`;
   const handshake = await readFile5(packageFile("./handshake.js"), "utf8");
   const html = `<!doctype html><html lang="en"><meta charset="utf-8"><title>Joan's dashboard</title>

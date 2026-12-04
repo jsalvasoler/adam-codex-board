@@ -1409,9 +1409,21 @@ export function createTaskboardServer(options = {}) {
     options.processEnv ?? process.env,
   );
   const routePrefix = resolved.instanceToken ? `/${resolved.instanceToken}` : "";
-  const database = new TaskboardDatabase(resolved.databasePath);
+  const database = new TaskboardDatabase(resolved.databasePath, { sharedProcessAccess: options.sharedProcessAccess });
   const projectSharing = createProjectSharing(database, resolved.shareOrigin);
   const events = new EventHub();
+  let externalChangeTimer;
+  if (options.sharedProcessAccess) {
+    const revision = database.database.prepare("PRAGMA data_version");
+    let previous = revision.get().data_version;
+    externalChangeTimer = setInterval(() => {
+      if (!events.clients.size) return;
+      const current = revision.get().data_version;
+      if (current !== previous) events.emit("board.changed", {});
+      previous = current;
+    }, 1000);
+    externalChangeTimer.unref();
+  }
   let clientStorageWrite = Promise.resolve();
 
   async function readClientStorage() {
@@ -3388,6 +3400,7 @@ export function createTaskboardServer(options = {}) {
             server.close((error) => error ? reject(error) : resolve());
           })
         : Promise.resolve();
+      clearInterval(externalChangeTimer);
       events.close();
       for (const response of aiEventResponses) response.end();
       aiEventResponses.clear();
