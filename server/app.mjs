@@ -3168,7 +3168,7 @@ export function createTaskboardServer(options = {}) {
             if (current.archivedAt !== null) {
               throw new ApiError(409, "TASK_ARCHIVED", "Archived tasks cannot be moved");
             }
-            await jira.moveTask(current, move.status);
+            if (move.status !== current.status) await jira.moveTask(current, move.status);
           }
           const task = database.moveTask(
             id,
@@ -3179,6 +3179,7 @@ export function createTaskboardServer(options = {}) {
             move.threadBinding,
             actorFromRequest(request),
             move.agentSession,
+            move.beforeTaskId,
           );
           events.emit("task.moved", { task });
           return sendJson(response, 200, { task });

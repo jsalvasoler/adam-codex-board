@@ -5,7 +5,7 @@ export interface ChatOptions {
   chats: { threadId: string; hostId: string; cwd: string; projectName?: string }[];
 }
 interface Project { id: string; name: string; cwd: string }
-export type ChatTarget = { hostId: string; threadId: string } | { hostId: string; projectId: string; cwd: string };
+export type ChatTarget = { hostId: string; threadId: string } | { hostId: string; projectId: string; cwd: string; useWorktree: boolean };
 
 export function TaskChatDialog({ options, title, newChat, onOpen, onClose }: {
   options: ChatOptions;
@@ -19,6 +19,7 @@ export function TaskChatDialog({ options, title, newChat, onOpen, onClose }: {
   const [hostId, setHostId] = useState("");
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectKey, setProjectKey] = useState("");
+  const [useWorktree, setUseWorktree] = useState(true);
   const [loading, setLoading] = useState(false);
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState("");
@@ -56,6 +57,11 @@ export function TaskChatDialog({ options, title, newChat, onOpen, onClose }: {
         <option value="" disabled>{loading ? "Loading projects…" : "Choose a project"}</option>
         {projects.map(p => <option key={workspaceKey(p)} value={workspaceKey(p)}>{p.name} · {p.cwd}</option>)}
       </select></label>
+      <label>Working directory<select aria-label="Working directory" value={useWorktree ? "new" : "existing"} disabled={opening}
+        onChange={e => setUseWorktree(e.target.value === "new")}>
+        <option value="new">New Git worktree</option>
+        <option value="existing">Existing project folder</option>
+      </select></label>
       {hostId && !loading && !error && !projects.length && <p>No Codex projects on this host.</p>}
     </> : options.chats.map(c => <button key={c.hostId + c.threadId} type="button" className="button"
       disabled={opening} onClick={() => void open({hostId:c.hostId,threadId:c.threadId})}>
@@ -64,7 +70,7 @@ export function TaskChatDialog({ options, title, newChat, onOpen, onClose }: {
     {error && <p role="alert">{error}</p>}
     <footer><button type="button" className="button" onClick={onClose} disabled={opening}>Cancel</button>
       {creating ? <button type="button" className="button primary" disabled={!project || opening}
-        onClick={() => project && void open({hostId,projectId:project.id,cwd:project.cwd})}>{opening ? "Opening…" : "Start chat"}</button>
+        onClick={() => project && void open({hostId,projectId:project.id,cwd:project.cwd,useWorktree})}>{opening ? "Opening…" : "Start chat"}</button>
         : <button type="button" className="button primary" disabled={opening} onClick={() => setCreating(true)}>New chat…</button>}
     </footer>
   </dialog>;

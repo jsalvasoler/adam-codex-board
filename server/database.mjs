@@ -2020,7 +2020,31 @@ export class TaskboardDatabase {
     return this.getTask(current.id);
   }
 
-  moveTask(id, version, status, sortOrder, threadId, threadBinding, actor, agentSession) {
+  #boardSortOrder(id, status, beforeTaskId) {
+    const column = this.database.prepare(`
+      SELECT id, sort_order FROM tasks
+      WHERE id != ? AND status = ? AND archived_at IS NULL
+      ORDER BY sort_order, created_at, id
+    `).all(id, status);
+    const index = beforeTaskId === null ? column.length : column.findIndex(task => task.id === beforeTaskId);
+    if (index < 0) throw new ApiError(409, "VERSION_CONFLICT", "The destination card moved. Please try again.");
+    const left = column[index - 1]?.sort_order;
+    const right = column[index]?.sort_order;
+    if (left === undefined) return (right ?? 2048) - 1024;
+    if (right === undefined) return left + 1024;
+    const middle = left + (right - left) / 2;
+    if (left < middle && middle < right) return middle;
+
+    // Cards from formerly separate projects can have identical ranks.
+    const update = this.database.prepare("UPDATE tasks SET sort_order = ?, version = version + 1 WHERE id = ?");
+    column.forEach((card, i) => {
+      const rank = (i + 1) * 1024;
+      if (rank !== card.sort_order) update.run(rank, card.id);
+    });
+    return index * 1024 + 512;
+  }
+
+  moveTask(id, version, status, sortOrder, threadId, threadBinding, actor, agentSession, beforeTaskId) {
     const current = this.#requireTask(id);
     this.#requireVersion(current, version);
     if (current.archivedAt !== null) {
@@ -2052,6 +2076,7 @@ export class TaskboardDatabase {
       : "";
     this.database.exec("BEGIN IMMEDIATE");
     try {
+      if (beforeTaskId !== undefined) sortOrder = this.#boardSortOrder(id, status, beforeTaskId);
       const result = this.database.prepare(`
         UPDATE tasks
         SET status = ?, sort_order = ?, ${threadAssignment}${sessionAssignment} version = version + 1, updated_at = ?

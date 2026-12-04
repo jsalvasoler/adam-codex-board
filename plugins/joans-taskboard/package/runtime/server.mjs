@@ -31355,8 +31355,8 @@ var require_websocket_server = __commonJS({
 });
 
 // server.mjs
-import { randomUUID as randomUUID6 } from "node:crypto";
-import { execFile as execFile3 } from "node:child_process";
+import { randomUUID as randomUUID7 } from "node:crypto";
+import { execFile as execFile4 } from "node:child_process";
 import { readFile as readFile5 } from "node:fs/promises";
 import { userInfo } from "node:os";
 
@@ -31367,7 +31367,7 @@ init_external();
 // server.mjs
 import { dirname, join } from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
-import { promisify as promisify3 } from "node:util";
+import { promisify as promisify4 } from "node:util";
 
 // node_modules/zod/v3/helpers/util.js
 var util;
@@ -41411,10 +41411,11 @@ function parseThreadBinding(value) {
 }
 function parseMove(body) {
   assertPlainObject(body);
-  assertAllowedKeys(body, /* @__PURE__ */ new Set(["version", "status", "sortOrder", "threadId", "threadBinding", "agentSession"]));
+  assertAllowedKeys(body, /* @__PURE__ */ new Set(["version", "status", "sortOrder", "beforeTaskId", "threadId", "threadBinding", "agentSession"]));
   return {
     version: parseVersion(body.version),
     status: parseStatus(body.status),
+    beforeTaskId: stringField(body.beforeTaskId, "beforeTaskId", { nullable: true, maxLength: 256 }),
     sortOrder: body.sortOrder === void 0 ? void 0 : parseSortOrder(body.sortOrder),
     threadId: parseThreadId(body.threadId),
     threadBinding: parseThreadBinding(body.threadBinding),
@@ -48195,7 +48196,28 @@ var TaskboardDatabase = class {
     }
     return this.getTask(current.id);
   }
-  moveTask(id2, version2, status, sortOrder, threadId, threadBinding, actor, agentSession) {
+  #boardSortOrder(id2, status, beforeTaskId) {
+    const column = this.database.prepare(`
+      SELECT id, sort_order FROM tasks
+      WHERE id != ? AND status = ? AND archived_at IS NULL
+      ORDER BY sort_order, created_at, id
+    `).all(id2, status);
+    const index = beforeTaskId === null ? column.length : column.findIndex((task) => task.id === beforeTaskId);
+    if (index < 0) throw new ApiError(409, "VERSION_CONFLICT", "The destination card moved. Please try again.");
+    const left = column[index - 1]?.sort_order;
+    const right = column[index]?.sort_order;
+    if (left === void 0) return (right ?? 2048) - 1024;
+    if (right === void 0) return left + 1024;
+    const middle = left + (right - left) / 2;
+    if (left < middle && middle < right) return middle;
+    const update = this.database.prepare("UPDATE tasks SET sort_order = ?, version = version + 1 WHERE id = ?");
+    column.forEach((card, i) => {
+      const rank = (i + 1) * 1024;
+      if (rank !== card.sort_order) update.run(rank, card.id);
+    });
+    return index * 1024 + 512;
+  }
+  moveTask(id2, version2, status, sortOrder, threadId, threadBinding, actor, agentSession, beforeTaskId) {
     const current = this.#requireTask(id2);
     this.#requireVersion(current, version2);
     if (current.archivedAt !== null) {
@@ -48224,6 +48246,7 @@ var TaskboardDatabase = class {
         thread_codex_host_id = ?, thread_workspace_path = ?,` : "";
     this.database.exec("BEGIN IMMEDIATE");
     try {
+      if (beforeTaskId !== void 0) sortOrder = this.#boardSortOrder(id2, status, beforeTaskId);
       const result = this.database.prepare(`
         UPDATE tasks
         SET status = ?, sort_order = ?, ${threadAssignment}${sessionAssignment} version = version + 1, updated_at = ?
@@ -52568,7 +52591,7 @@ ${(item.attachments ?? []).map((file2) => `\u9644\u4EF6\uFF1A${file2.filename}`)
             if (current.archivedAt !== null) {
               throw new ApiError(409, "TASK_ARCHIVED", "Archived tasks cannot be moved");
             }
-            await jira.moveTask(current, move.status);
+            if (move.status !== current.status) await jira.moveTask(current, move.status);
           }
           const task = database.moveTask(
             id2,
@@ -52578,7 +52601,8 @@ ${(item.attachments ?? []).map((file2) => `\u9644\u4EF6\uFF1A${file2.filename}`)
             move.threadId,
             move.threadBinding,
             actorFromRequest(request),
-            move.agentSession
+            move.agentSession,
+            move.beforeTaskId
           );
           events.emit("task.moved", { task });
           return sendJson(response, 200, { task });
@@ -52870,7 +52894,7 @@ function registerTaskTools(server2, boardUrl, userName) {
   }, ({ taskId: taskId2, ...patch }) => request(taskPath(taskId2), "PATCH", patch));
   server2.registerTool("move_task", {
     description: "Move a board card to a status column, optionally specifying its sort order.",
-    inputSchema: { ...binding, taskId, version: version2, status, sortOrder: external_exports.number().optional() }
+    inputSchema: { ...binding, taskId, version: version2, status, sortOrder: external_exports.number().optional(), beforeTaskId: id2.nullable().optional() }
   }, ({ taskId: taskId2, ...move }) => request(taskPath(taskId2) + "/move", "POST", move));
   server2.registerTool("add_comment", {
     description: "Add a comment to an existing board task.",
@@ -52879,6 +52903,9 @@ function registerTaskTools(server2, boardUrl, userName) {
 }
 
 // routing.mjs
+import { execFile as execFile3 } from "node:child_process";
+import { promisify as promisify3 } from "node:util";
+import { randomUUID as randomUUID6 } from "node:crypto";
 import { DatabaseSync as DatabaseSync2 } from "node:sqlite";
 import { existsSync, mkdirSync as mkdirSync2, readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -52955,15 +52982,11 @@ function taskChatOptions(taskId) {
     db.close();
   }
 }
-function appServer(hostId) {
-  if (hostId === "local") {
-    const bundled = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex";
-    return new CodexAppServer({ executable: existsSync(bundled) ? bundled : "codex" });
-  }
+function sshArguments(hostId) {
   const host = connections().find((entry) => entry.hostId === hostId);
   const ssh = host?.alias || host?.hostname;
   if (!/^[a-z0-9][a-z0-9._-]*$/i.test(ssh ?? "")) throw new Error("No configured SSH destination for this project.");
-  return new CodexAppServer({ executable: "/usr/bin/ssh", commandPrefix: [
+  return [
     "-T",
     "-o",
     "BatchMode=yes",
@@ -52972,7 +52995,16 @@ function appServer(hostId) {
     ...host.sshPort ? ["-p", String(host.sshPort)] : [],
     ...host.identity ? ["-i", host.identity] : [],
     "--",
-    ssh,
+    ssh
+  ];
+}
+function appServer(hostId) {
+  if (hostId === "local") {
+    const bundled = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex";
+    return new CodexAppServer({ executable: existsSync(bundled) ? bundled : "codex" });
+  }
+  return new CodexAppServer({ executable: "/usr/bin/ssh", commandPrefix: [
+    ...sshArguments(hostId),
     'if test -x "$HOME/.codex/packages/standalone/current/bin/codex"; then c="$HOME/.codex/packages/standalone/current/bin/codex"; else c=codex; fi; exec "$c"'
   ] });
 }
@@ -53006,7 +53038,34 @@ async function chatProjects(hostId) {
     await api.close();
   }
 }
-async function taskChat({ taskId, hostId, threadId, projectId, cwd, commentId }) {
+var execute = promisify3(execFile3);
+async function hostCommand(hostId, args) {
+  try {
+    if (hostId === "local") return (await execute(args[0], args.slice(1))).stdout;
+    const quoted = args.map((arg) => "'" + arg.replaceAll("'", `'"'"'`) + "'").join(" ");
+    return (await execute("/usr/bin/ssh", [...sshArguments(hostId), quoted])).stdout;
+  } catch (error62) {
+    throw new Error(error62.stderr?.trim() || error62.message, { cause: error62 });
+  }
+}
+async function createChatWorktree(hostId, cwd) {
+  const stdout = await hostCommand(hostId, ["sh", "-ec", `
+      cd "$2"
+      root=$(git rev-parse --show-toplevel) && git rev-parse --verify HEAD >/dev/null || {
+        echo "A new worktree needs a Git repository with a commit. Choose Existing project folder to continue here." >&2
+        exit 1
+      }
+      prefix=$(git rev-parse --show-prefix)
+      parent="\${CODEX_HOME:-$HOME/.codex}/worktrees/$1"
+      mkdir -p "$parent"
+      tree="$parent/\${root##*/}"
+      git worktree add --quiet --detach "$tree" HEAD >&2 || { rmdir "$parent"; exit 1; }
+      printf '%s\\n' "$tree" "$tree/\${prefix%/}"
+    `, "taskboard-worktree", randomUUID6(), cwd]);
+  const [root, directory] = stdout.trimEnd().split("\n");
+  return { root, cwd: path11.normalize(directory).replace(/\/$/, "") };
+}
+async function taskChat({ taskId, hostId, threadId, projectId, cwd, commentId, useWorktree = true }) {
   if (!hostId || !threadId && !(projectId && cwd)) throw new Error("Select a host and project to start a chat.");
   if (threadId && (projectId || cwd)) throw new Error("Choose a saved chat or select a new workspace.");
   const task = loadTask(taskId, commentId);
@@ -53016,7 +53075,10 @@ async function taskChat({ taskId, hostId, threadId, projectId, cwd, commentId })
       const saved = taskChatOptions(taskId).chats.find((chat) => chat.threadId === threadId && chat.hostId === hostId);
       if (!saved) throw new Error("This chat is not linked to this task on the selected host.");
       const { thread } = await api.request("thread/read", { threadId });
-      if (saved.cwd && thread.cwd !== saved.cwd) throw new Error("The saved chat belongs to a different workspace.");
+      if (saved.cwd && thread.cwd !== saved.cwd) {
+        const same = await api.request("command/exec", { command: ["test", saved.cwd, "-ef", thread.cwd] });
+        if (same.exitCode !== 0) throw new Error("The saved chat belongs to a different workspace.");
+      }
     } else {
       const projects = await readProjects(api, hostId);
       const selected = projects.find((project) => project.id === projectId && project.cwd === cwd);
@@ -53031,8 +53093,15 @@ async function taskChat({ taskId, hostId, threadId, projectId, cwd, commentId })
         });
         projectId = result.project.id;
       }
-      const { thread } = await api.startThread({ cwd, projectId, ephemeral: false });
-      threadId = thread.id;
+      const worktree = useWorktree ? await createChatWorktree(hostId, cwd) : null;
+      try {
+        const { thread } = await api.startThread({ cwd: worktree?.cwd ?? cwd, projectId, ephemeral: false });
+        threadId = thread.id;
+        cwd = thread.cwd;
+      } catch (error62) {
+        if (worktree) await hostCommand(hostId, ["git", "-C", cwd, "worktree", "remove", worktree.root]);
+        throw error62;
+      }
       await api.request("thread/inject_items", { threadId, items: [{
         type: "message",
         role: "user",
@@ -53063,15 +53132,15 @@ try {
 }
 var greetingName = settings.greetingName || userInfo().username;
 var dashboardTitle = settings.dashboardTitle || "Taskboard";
-var server = new McpServer({ name: "joans-taskboard", version: "0.6.0" });
+var server = new McpServer({ name: "joans-taskboard", version: "0.7.0" });
 var uri = "ui://joans-taskboard/board.html";
 var packageFile = (relative) => fileURLToPath3(new URL(relative, import.meta.url));
-var token = randomUUID6();
+var token = randomUUID7();
 var board;
 var starting;
 async function openTaskChat(selection) {
   const chat = await taskChat(selection);
-  await promisify3(execFile3)("/usr/bin/open", ["-b", "com.openai.codex", chat.url]);
+  await promisify4(execFile4)("/usr/bin/open", ["-b", "com.openai.codex", chat.url]);
   return chat;
 }
 async function startBoard() {
@@ -53083,7 +53152,7 @@ async function startBoard() {
     staticDirectory: packageFile("../web"),
     skillPath: packageFile("../skills/manage-taskboard/SKILL.md"),
     instanceToken: token,
-    instanceSecret: randomUUID6()
+    instanceSecret: randomUUID7()
   });
   const address = await board.listen({ host: "127.0.0.1", port: 0 });
   return `http://127.0.0.1:${address.port}`;
@@ -53097,6 +53166,20 @@ function boardOrigin() {
 }
 registerTaskTools(server, async () => new URL(`/${token}/`, await boardOrigin()), greetingName);
 var appOnly = { ui: { visibility: ["app"] } };
+server.registerTool("copy_to_clipboard", {
+  description: "Copy text from the taskboard to the Mac clipboard.",
+  inputSchema: { text: external_exports.string() },
+  _meta: appOnly
+}, async ({ text }) => {
+  await new Promise((resolve, reject) => {
+    const child = execFile4("/usr/bin/pbcopy", [], {
+      env: { ...process.env, LC_ALL: "en_US.UTF-8" }
+    }, (error62) => error62 ? reject(error62) : resolve());
+    child.stdin.on("error", reject);
+    child.stdin.end(text, "utf8");
+  });
+  return { content: [], structuredContent: {} };
+});
 var id = external_exports.string().min(1);
 server.registerTool("task_chat_options", {
   inputSchema: { taskId: id },
@@ -53111,7 +53194,7 @@ server.registerTool("chat_projects", {
 }, async ({ hostId }) => ({ content: [], structuredContent: await chatProjects(hostId) }));
 server.registerTool("open_board_task_chat", {
   description: "Open a saved chat or start one in the selected host and workspace.",
-  inputSchema: { taskId: id, hostId: id, threadId: id.optional(), projectId: id.optional(), cwd: id.optional(), commentId: id.optional() },
+  inputSchema: { taskId: id, hostId: id, threadId: id.optional(), projectId: id.optional(), cwd: id.optional(), commentId: id.optional(), useWorktree: external_exports.boolean().optional() },
   _meta: appOnly
 }, async (selection) => {
   await boardOrigin();

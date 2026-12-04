@@ -1,4 +1,4 @@
-import { boardFetch } from "./nativePanel";
+import { boardFetch } from "./nativePanel.ts";
 import type {
   ActorIdentity,
   ExecutionWorker,
@@ -75,7 +75,7 @@ export class ApiError extends Error {
 }
 
 export function resolveTaskboardUrl(path: string): string {
-  return new URL(path.replace(/^\//, ""), window.taskboardPanel ? "https://taskboard.invalid/" : document.baseURI).href;
+  return new URL(path.replace(/^\//, ""), globalThis.window?.taskboardPanel ? "https://taskboard.invalid/" : document.baseURI).href;
 }
 
 export function resolveTaskboardWebSocketUrl(path: string): string {
@@ -86,7 +86,7 @@ export function resolveTaskboardWebSocketUrl(path: string): string {
 
 // Only the installed plugin embeds this URL. Other board hosts keep their existing transport.
 function nativeTool(path: string, method: string, body?: BodyInit | null) {
-  if (!window.taskboardPanel) return;
+  if (!globalThis.window?.taskboardPanel) return;
   const url = new URL(path, "https://taskboard.invalid");
   const args = typeof body === "string" ? JSON.parse(body) : {};
   if (url.pathname === "/api/tasks" && method === "GET" && !url.searchParams.has("projectId") && url.searchParams.get("archived") === "false") {
@@ -112,7 +112,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (init?.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   const method = (init?.method ?? "GET").toUpperCase();
   const tool = nativeTool(path, method, init?.body);
-  if (tool) return window.taskboardPanel!.call<T>(tool.name, tool.args);
+  if (tool) return globalThis.window?.taskboardPanel!.call<T>(tool.name, tool.args);
   if (method !== "GET" && method !== "HEAD") {
     headers.set("X-Taskboard-User-Id", currentUserActor.id);
     headers.set("X-Taskboard-User-Name", encodeURIComponent(currentUserActor.name));
@@ -639,6 +639,14 @@ export async function updateTask(task: Task, draft: TaskDraft, threadId?: string
     body: JSON.stringify({ version: task.version, ...draft, ...(threadId ? { threadId } : {}) }),
   });
   return data.task;
+}
+
+export async function moveBoardCard(task: Task, status: TaskStatus, beforeTaskId: string | null): Promise<Task> {
+  const { task: moved } = await request<{ task: Task }>(`/api/tasks/${encodeURIComponent(task.id)}/move`, {
+    method: "POST",
+    body: JSON.stringify({ version: task.version, status, beforeTaskId }),
+  });
+  return moved;
 }
 
 export async function moveTask(

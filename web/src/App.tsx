@@ -39,6 +39,7 @@ import {
   listDeviceWorkspaces,
   listProjects,
   listTasks,
+  moveBoardCard,
   moveTask as moveTaskRequest,
   publishHostRuntime,
   removeTaskRelation,
@@ -2687,8 +2688,9 @@ export function App() {
       return;
     }
 
+    const columnScope = (candidate: Task) => nativeBoard || candidate.projectId === task.projectId;
     const destination = tasks.filter((candidate) => (
-      candidate.projectId === task.projectId
+      columnScope(candidate)
       && candidate.status === status
       && candidate.id !== task.id
     ));
@@ -2702,7 +2704,7 @@ export function App() {
     const desiredOrder = [...destination];
     desiredOrder.splice(targetIndex, 0, task);
     const currentOrder = tasks.filter((candidate) => (
-      candidate.projectId === task.projectId && candidate.status === status
+      columnScope(candidate) && candidate.status === status
     ));
     if (
       task.status === status
@@ -2731,14 +2733,22 @@ export function App() {
     )));
 
     try {
-      const moved = await moveTaskRequest(task, status, sortOrder);
+      const moved = nativeBoard
+        ? await moveBoardCard(task, status, nextTask?.id ?? null)
+        : await moveTaskRequest(task, status, sortOrder);
+      if (nativeBoard) await refreshTasks(ALL_PROJECTS_ID, {quiet: true});
       setTasks((current) => sortTasks(current.map((candidate) =>
         candidate.id === moved.id ? moved : candidate,
       )));
       pushUndo(null, async () => {
         const candidate = tasksRef.current.find((current) => current.id === moved.id);
         const current = candidate && candidate.version >= moved.version ? candidate : moved;
-        const restored = await moveTaskRequest(current, previous.status, previous.sortOrder);
+        const oldColumn = tasks.filter(candidate => candidate.status === previous.status);
+        const next = oldColumn[oldColumn.findIndex(candidate => candidate.id === previous.id) + 1];
+        const restored = nativeBoard
+          ? await moveBoardCard(current, previous.status, next?.id ?? null)
+          : await moveTaskRequest(current, previous.status, previous.sortOrder);
+        if (nativeBoard) await refreshTasks(ALL_PROJECTS_ID, {quiet: true});
         setTasks((tasks) => sortTasks(tasks.map((item) => item.id === restored.id ? restored : item)));
       });
     } catch (error) {
@@ -2995,7 +3005,11 @@ export function App() {
 
   async function copyText(content: string, message: string) {
     try {
-      await navigator.clipboard.writeText(content);
+      if (window.taskboardPanel) {
+        await window.taskboardPanel.call("copy_to_clipboard", {text:content});
+      } else {
+        await navigator.clipboard.writeText(content);
+      }
       setAnnouncement(message);
     } catch {
       setActionError(text("无法写入剪贴板。", "Could not write to the clipboard."));
@@ -4445,6 +4459,11 @@ export function App() {
           labels={availableLabels}
           onClose={closeContextMenu}
           onEdit={openTaskDetail}
+          onMoveToTop={nativeBoard ? task => {
+            setTaskSort("default");
+            const first = tasks.find(candidate => candidate.status === task.status);
+            if (first && first.id !== task.id) void moveTask(task, task.status, first.id, true);
+          } : undefined}
           onStatusChange={(task, status) => void moveTask(task, status)}
           onPriorityChange={(task, nextPriority) => void updateTaskProperties(
             task,

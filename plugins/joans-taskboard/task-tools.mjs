@@ -54,7 +54,7 @@ export function registerTaskTools(server, boardUrl, userName) {
   }, ({taskId,...patch}) => request(taskPath(taskId),"PATCH",patch));
   server.registerTool("move_task", {
     description: "Move a board card to a status column, optionally specifying its sort order.",
-    inputSchema: {...binding, taskId, version, status, sortOrder:z.number().optional()},
+    inputSchema: {...binding, taskId, version, status, sortOrder:z.number().optional(), beforeTaskId:id.nullable().optional()},
   }, ({taskId,...move}) => request(taskPath(taskId)+"/move","POST",move));
   server.registerTool("add_comment", {
     description: "Add a comment to an existing board task.",

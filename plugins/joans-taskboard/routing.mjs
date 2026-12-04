@@ -1,3 +1,6 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -74,16 +77,20 @@ export function taskChatOptions(taskId) {
   } finally { db.close(); }
 }
 
+function sshArguments(hostId) {
+  const host = connections().find(entry => entry.hostId === hostId);
+  const ssh = host?.alias || host?.hostname;
+  if (!/^[a-z0-9][a-z0-9._-]*$/i.test(ssh ?? "")) throw new Error("No configured SSH destination for this project.");
+  return ["-T","-o","BatchMode=yes","-o","ConnectTimeout=8",
+    ...(host.sshPort ? ["-p",String(host.sshPort)] : []), ...(host.identity ? ["-i",host.identity] : []), "--",ssh];
+}
+
 export function appServer(hostId) {
   if (hostId === "local") {
     const bundled = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex";
     return new CodexAppServer({executable:existsSync(bundled) ? bundled : "codex"});
   }
-  const host = connections().find(entry => entry.hostId === hostId);
-  const ssh = host?.alias || host?.hostname;
-  if (!/^[a-z0-9][a-z0-9._-]*$/i.test(ssh ?? "")) throw new Error("No configured SSH destination for this project.");
-  return new CodexAppServer({executable:"/usr/bin/ssh", commandPrefix:["-T","-o","BatchMode=yes","-o","ConnectTimeout=8",
-    ...(host.sshPort ? ["-p",String(host.sshPort)] : []), ...(host.identity ? ["-i",host.identity] : []), "--",ssh,
+  return new CodexAppServer({executable:"/usr/bin/ssh", commandPrefix:[...sshArguments(hostId),
     'if test -x "$HOME/.codex/packages/standalone/current/bin/codex"; then c="$HOME/.codex/packages/standalone/current/bin/codex"; else c=codex; fi; exec "$c"']});
 }
 
@@ -116,7 +123,38 @@ export async function chatProjects(hostId) {
   finally { await api.close(); }
 }
 
-export async function taskChat({taskId, hostId, threadId, projectId, cwd, commentId}) {
+const execute = promisify(execFile);
+
+async function hostCommand(hostId, args) {
+  try {
+    if (hostId === "local") return (await execute(args[0], args.slice(1))).stdout;
+    // SSH passes the command through the remote shell. Quote every argument individually.
+    const quoted = args.map(arg => "'" + arg.replaceAll("'", "'\"'\"'") + "'").join(" ");
+    return (await execute("/usr/bin/ssh", [...sshArguments(hostId), quoted])).stdout;
+  } catch (error) {
+    throw new Error(error.stderr?.trim() || error.message, {cause:error});
+  }
+}
+
+async function createChatWorktree(hostId, cwd) {
+  const stdout = await hostCommand(hostId, ["sh", "-ec", `
+      cd "$2"
+      root=$(git rev-parse --show-toplevel) && git rev-parse --verify HEAD >/dev/null || {
+        echo "A new worktree needs a Git repository with a commit. Choose Existing project folder to continue here." >&2
+        exit 1
+      }
+      prefix=$(git rev-parse --show-prefix)
+      parent="\${CODEX_HOME:-$HOME/.codex}/worktrees/$1"
+      mkdir -p "$parent"
+      tree="$parent/\${root##*/}"
+      git worktree add --quiet --detach "$tree" HEAD >&2 || { rmdir "$parent"; exit 1; }
+      printf '%s\\n' "$tree" "$tree/\${prefix%/}"
+    `, "taskboard-worktree", randomUUID(), cwd]);
+  const [root, directory] = stdout.trimEnd().split("\n");
+  return {root, cwd:path.normalize(directory).replace(/\/$/, "")};
+}
+
+export async function taskChat({taskId, hostId, threadId, projectId, cwd, commentId, useWorktree = true}) {
   if (!hostId || (!threadId && !(projectId && cwd))) throw new Error("Select a host and project to start a chat.");
   if (threadId && (projectId || cwd)) throw new Error("Choose a saved chat or select a new workspace.");
   const task = loadTask(taskId, commentId);
@@ -126,7 +164,10 @@ export async function taskChat({taskId, hostId, threadId, projectId, cwd, commen
       const saved = taskChatOptions(taskId).chats.find(chat => chat.threadId === threadId && chat.hostId === hostId);
       if (!saved) throw new Error("This chat is not linked to this task on the selected host.");
       const {thread} = await api.request("thread/read", {threadId});
-      if (saved.cwd && thread.cwd !== saved.cwd) throw new Error("The saved chat belongs to a different workspace.");
+      if (saved.cwd && thread.cwd !== saved.cwd) {
+        const same = await api.request("command/exec", {command:["test", saved.cwd, "-ef", thread.cwd]});
+        if (same.exitCode !== 0) throw new Error("The saved chat belongs to a different workspace.");
+      }
     } else {
       const projects = await readProjects(api, hostId);
       const selected = projects.find(project => project.id === projectId && project.cwd === cwd);
@@ -138,8 +179,15 @@ export async function taskChat({taskId, hostId, threadId, projectId, cwd, commen
           idempotencyKey:"joan-taskboard:" + selected.id});
         projectId = result.project.id;
       }
-      const {thread} = await api.startThread({cwd, projectId, ephemeral:false});
-      threadId = thread.id;
+      const worktree = useWorktree ? await createChatWorktree(hostId, cwd) : null;
+      try {
+        const {thread} = await api.startThread({cwd:worktree?.cwd ?? cwd, projectId, ephemeral:false});
+        threadId = thread.id;
+        cwd = thread.cwd;
+      } catch (error) {
+        if (worktree) await hostCommand(hostId, ["git", "-C", cwd, "worktree", "remove", worktree.root]);
+        throw error;
+      }
       await api.request("thread/inject_items", {threadId,items:[{type:"message",role:"user",
         content:[{type:"input_text",text:task.comment ? task.title + "\n\n" + task.comment : task.title}]}]});
       const db = chatDatabase();

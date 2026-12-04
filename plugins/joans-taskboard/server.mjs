@@ -18,7 +18,7 @@ try { settings = JSON.parse(await readFile(join(stateDir, "settings.json"), "utf
 catch (error) { if (error.code !== "ENOENT") throw error; }
 const greetingName = settings.greetingName || userInfo().username;
 const dashboardTitle = settings.dashboardTitle || "Taskboard";
-const server = new McpServer({name:"joans-taskboard", version:"0.6.0"});
+const server = new McpServer({name:"joans-taskboard", version:"0.7.0"});
 const uri = "ui://joans-taskboard/board.html";
 const packageFile = relative => fileURLToPath(new URL(relative, import.meta.url));
 const token = randomUUID();
@@ -53,6 +53,19 @@ function boardOrigin() {
 
 registerTaskTools(server, async () => new URL(`/${token}/`, await boardOrigin()), greetingName);
 const appOnly = {ui:{visibility:["app"]}};
+server.registerTool("copy_to_clipboard", {
+  description: "Copy text from the taskboard to the Mac clipboard.",
+  inputSchema: {text:z.string()}, _meta:appOnly,
+}, async ({text}) => {
+  await new Promise((resolve, reject) => {
+    const child = execFile("/usr/bin/pbcopy", [], {
+      env: {...process.env, LC_ALL:"en_US.UTF-8"},
+    }, error => error ? reject(error) : resolve());
+    child.stdin.on("error", reject);
+    child.stdin.end(text, "utf8");
+  });
+  return {content:[], structuredContent:{}};
+});
 const id = z.string().min(1);
 server.registerTool("task_chat_options", {
   inputSchema:{taskId:id}, _meta:appOnly,
@@ -65,7 +78,7 @@ server.registerTool("chat_projects", {
 }, async ({hostId}) => ({content:[], structuredContent:await chatProjects(hostId)}));
 server.registerTool("open_board_task_chat", {
   description:"Open a saved chat or start one in the selected host and workspace.",
-  inputSchema:{taskId:id, hostId:id, threadId:id.optional(), projectId:id.optional(), cwd:id.optional(), commentId:id.optional()},
+  inputSchema:{taskId:id, hostId:id, threadId:id.optional(), projectId:id.optional(), cwd:id.optional(), commentId:id.optional(), useWorktree:z.boolean().optional()},
   _meta:appOnly,
 }, async selection => {
   await boardOrigin();

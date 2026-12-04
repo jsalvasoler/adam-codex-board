@@ -89,10 +89,11 @@ export function parseThreadBinding(value) {
 
 export function parseMove(body) {
   assertPlainObject(body);
-  assertAllowedKeys(body, new Set(["version", "status", "sortOrder", "threadId", "threadBinding", "agentSession"]));
+  assertAllowedKeys(body, new Set(["version", "status", "sortOrder", "beforeTaskId", "threadId", "threadBinding", "agentSession"]));
   return {
     version: parseVersion(body.version),
     status: parseStatus(body.status),
+    beforeTaskId: stringField(body.beforeTaskId, "beforeTaskId", { nullable: true, maxLength: 256 }),
     sortOrder: body.sortOrder === undefined ? undefined : parseSortOrder(body.sortOrder),
     threadId: parseThreadId(body.threadId),
     threadBinding: parseThreadBinding(body.threadBinding),
