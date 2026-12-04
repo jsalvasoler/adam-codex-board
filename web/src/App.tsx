@@ -1,3 +1,4 @@
+import { panelQuery } from "./nativePanel";
 import { Toasts, showToast, dismissUndoToast } from "./components/Toasts";
 import { agentPlatformLabel, sessionResumeCommand } from "./agentSessions";
 import { resolveInlineAttachments } from "./inlineAttachments";
@@ -384,7 +385,7 @@ function isTheme(value: unknown): value is Theme {
 }
 
 function getInitialTheme(): Theme {
-  const query = new URL(document.baseURI).searchParams;
+  const query = panelQuery();
   const host = query.get("host");
   if (
     window.parent !== window
@@ -603,6 +604,27 @@ function LocalRealtimeSync({
   }, [selectedProjectId, detailTaskId]);
 
   useEffect(() => {
+    if (window.taskboardPanel) {
+      setConnection("live");
+      let previous: number | undefined;
+      let stopped = false;
+      let timer: number;
+      const check = async () => {
+        try {
+          const revision = await window.taskboardPanel!.call<{version:number}>("board_data_version", {});
+          if (!stopped && previous !== undefined && previous !== revision.version) {
+            const { selectedProjectId, detailTaskId } = selectionRef.current;
+            await refreshProjectList();
+            if (selectedProjectId) await refreshTasks(selectedProjectId, {quiet:true});
+            if (detailTaskId) setCommentsRevision(value => value + 1);
+          }
+          previous = revision.version;
+        } catch { if (!stopped) setConnection("reconnecting"); }
+        if (!stopped) timer = window.setTimeout(check, 2500);
+      };
+      void check();
+      return () => { stopped = true; window.clearTimeout(timer); };
+    }
     const source = new EventSource(eventsUrl);
     let refreshTimer: number | undefined;
     let refreshProjectsPending = false;
@@ -738,7 +760,7 @@ function LocalRealtimeSync({
 }
 
 export function App() {
-  const query = useMemo(() => new URL(document.baseURI).searchParams, []);
+  const query = useMemo(() => panelQuery(), []);
   const host = query.get("host");
   const embedded = host === "codex" || host === "deepseek-harness";
   const undoShortcut = navigator.userAgent.includes("Macintosh") ? "⌘Z" : "Ctrl+Z";
@@ -1618,14 +1640,14 @@ export function App() {
     setDetailTaskIdentifier(task.identifier);
     const boardUrl = buildIssueUrl(window.location.href, selectedProjectId, null);
     if (!currentIssue) {
-      window.history.replaceState(window.history.state, "", boardUrl);
+      if (!window.taskboardPanel) window.history.replaceState(window.history.state, "", boardUrl);
     }
     const detailUrl = buildIssueUrl(
       currentIssue ? window.location.href : boardUrl.href,
       task.projectId,
       task.identifier,
     );
-    window.history.pushState(window.history.state, "", detailUrl);
+    if (!window.taskboardPanel) window.history.pushState(window.history.state, "", detailUrl);
   }
 
   const openTaskDetailRef = useRef(openTaskDetail);
@@ -1675,7 +1697,7 @@ export function App() {
       setBoardView(sourceProjectId === ALL_PROJECTS_ID ? "issues" : readProjectBoardView(sourceProjectId));
     }
     const url = buildIssueUrl(window.location.href, sourceProjectId, null);
-    window.history.replaceState(window.history.state, "", url);
+    if (!window.taskboardPanel) window.history.replaceState(window.history.state, "", url);
   }
 
   useLayoutEffect(() => {
@@ -3318,7 +3340,7 @@ export function App() {
     undoStackRef.current = [];
     dismissUndoToast();
     const url = buildIssueUrl(window.location.href, projectId, null);
-    window.history.replaceState(null, "", url);
+    if (!window.taskboardPanel) window.history.replaceState(null, "", url);
   }
 
   async function selectProject(choice: ProjectChoice) {

@@ -53024,7 +53024,7 @@ try {
 }
 var greetingName = settings.greetingName || userInfo().username;
 var dashboardTitle = settings.dashboardTitle || "Taskboard";
-var server = new McpServer({ name: "joans-taskboard", version: "0.5.0" });
+var server = new McpServer({ name: "joans-taskboard", version: "0.5.1" });
 var uri = "ui://joans-taskboard/board.html";
 var packageFile = (relative) => fileURLToPath3(new URL(relative, import.meta.url));
 var token = randomUUID6();
@@ -53066,17 +53066,35 @@ server.registerTool("open_board_task_chat", {
   const chat = await openTaskChat(taskId);
   return { content: [{ type: "text", text: "Opened task chat" }], structuredContent: { threadId: chat.threadId } };
 });
+var appOnly = { ui: { visibility: ["app"] } };
+server.registerTool("board_data_version", { inputSchema: {}, _meta: appOnly }, async () => {
+  await boardOrigin();
+  const row = board.database.database.prepare("SELECT * FROM pragma_data_version, (SELECT total_changes() AS own)").get();
+  return { content: [], structuredContent: { version: row.data_version + row.own } };
+});
+server.registerTool("board_json_request", {
+  inputSchema: { path: external_exports.string(), method: external_exports.enum(["GET", "POST", "PATCH", "DELETE", "PUT"]), body: external_exports.string().optional() },
+  _meta: appOnly
+}, async ({ path: path12, method, body }) => {
+  const base = new URL(`/${token}/`, await boardOrigin());
+  if (!path12.startsWith("/api/")) throw new Error("Expected a board API path.");
+  const url2 = new URL(path12.slice(1), base);
+  if (url2.origin !== base.origin || !url2.pathname.startsWith(base.pathname + "api/")) throw new Error("Invalid board API path.");
+  const response = await fetch(url2, { method, body, redirect: "error", headers: {
+    "content-type": "application/json",
+    "x-taskboard-user-id": "local-user",
+    "x-taskboard-user-name": encodeURIComponent(greetingName)
+  } });
+  return { content: [], structuredContent: { status: response.status, body: await response.text() } };
+});
 N3(server, "Joan's dashboard", uri, {}, async () => {
-  const origin = await boardOrigin();
   const query = new URLSearchParams({ host: "native-plugin", lang: "en", greetingName, dashboardTitle });
-  const src = `${origin}/${token}/?${query.toString().replaceAll("&", "&amp;")}`;
   const title = dashboardTitle.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
-  const handshake = await readFile5(packageFile("./handshake.js"), "utf8");
+  const [script, css] = await Promise.all(["handshake.js", "handshake.css"].map((file2) => readFile5(packageFile("./" + file2), "utf8")));
   const html = `<!doctype html><html lang="en"><meta charset="utf-8"><title>${title}</title>
-    <style>html,body,iframe{width:100%;height:100%;margin:0;border:0;display:block}</style>
-    <iframe title="${title}" referrerpolicy="no-referrer" data-src="${src}"></iframe><script type="module">${handshake.replaceAll("</script", "<\\/script")}</script></html>`;
+    <style>${css.replace(/<\/style/gi, "<\\/style")}</style><body><div id="root" data-query="${query.toString().replaceAll("&", "&amp;")}">Opening dashboard\u2026</div>
+    <script type="module">${script.replace(/<\/script/gi, "<\\/script")}</script></body></html>`;
   return { contents: [{ uri, mimeType: p, text: html, _meta: {
-    ui: { csp: { frameDomains: [origin] } },
     "openai/ui": { preferredDisplayMode: "fullscreen", availableDisplayModes: ["inline", "fullscreen"] }
   } }] };
 });

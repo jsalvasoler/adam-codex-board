@@ -16,4 +16,9 @@ await build({
 });
 await writeFile("package/.mcp.json",JSON.stringify({mcpServers:{"joans-taskboard":{command:"./launch",cwd:"."}}},null,2)+"\n");
 
-await build({entryPoints:["ui.js"],bundle:true,format:"esm",minify:true,outfile:"package/runtime/handshake.js"});
+await build({
+  entryPoints:["ui.js"],bundle:true,format:"esm",jsx:"automatic",minify:true,
+  define:{"process.env.NODE_ENV":'"production"'},
+  loader:{".svg":"dataurl",".png":"dataurl",".woff":"dataurl",".woff2":"dataurl",".ttf":"dataurl"},
+  outfile:"package/runtime/handshake.js",
+});

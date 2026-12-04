@@ -1,6 +1,6 @@
 {
   "name": "joans-taskboard",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Taskboard with persistent local and SSH project chats.",
   "mcpServers": "./.mcp.json",
   "interface": {

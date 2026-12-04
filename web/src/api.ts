@@ -1,3 +1,4 @@
+import { boardFetch } from "./nativePanel";
 import type {
   ActorIdentity,
   ExecutionWorker,
@@ -74,7 +75,7 @@ export class ApiError extends Error {
 }
 
 export function resolveTaskboardUrl(path: string): string {
-  return new URL(path.replace(/^\//, ""), document.baseURI).href;
+  return new URL(path.replace(/^\//, ""), window.taskboardPanel ? "https://taskboard.invalid/" : document.baseURI).href;
 }
 
 export function resolveTaskboardWebSocketUrl(path: string): string {
@@ -85,8 +86,8 @@ export function resolveTaskboardWebSocketUrl(path: string): string {
 
 // Only the installed plugin embeds this URL. Other board hosts keep their existing transport.
 function nativeTool(path: string, method: string, body?: BodyInit | null) {
-  if (window.parent === window || new URL(document.baseURI).searchParams.get("host") !== "native-plugin") return;
-  const url = new URL(path, document.baseURI);
+  if (!window.taskboardPanel) return;
+  const url = new URL(path, "https://taskboard.invalid");
   const args = typeof body === "string" ? JSON.parse(body) : {};
   if (path === "/api/projects" && method === "GET") return { name:"list_projects", args };
   if (url.pathname === "/api/tasks" && method === "GET" && url.searchParams.get("archived") === "false") {
@@ -104,29 +105,12 @@ function nativeTool(path: string, method: string, body?: BodyInit | null) {
   if (chat && method === "POST") return {name:"open_board_task_chat", args:{taskId:decodeURIComponent(chat[1])}};
 }
 
-function callNativeTool<T>(tool: {name:string; args:unknown}): Promise<T> {
-  const channel = new MessageChannel();
-  return new Promise((resolve, reject) => {
-    const timer = window.setTimeout(() => {
-      channel.port1.close();
-      reject(new Error("The plugin did not return a result. Check the board before retrying."));
-    }, 120000);
-    channel.port1.onmessage = ({data}) => {
-      clearTimeout(timer);
-      channel.port1.close();
-      if (data.error) reject(new ApiError(data.status ?? 500, {error:{message:data.error,code:data.code}}));
-      else resolve(data.value);
-    };
-    window.parent.postMessage({type:"joans-taskboard-tool", ...tool}, "*", [channel.port2]);
-  });
-}
-
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
   if (init?.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   const method = (init?.method ?? "GET").toUpperCase();
   const tool = nativeTool(path, method, init?.body);
-  if (tool) return callNativeTool<T>(tool);
+  if (tool) return window.taskboardPanel!.call<T>(tool.name, tool.args);
   if (method !== "GET" && method !== "HEAD") {
     headers.set("X-Taskboard-User-Id", currentUserActor.id);
     headers.set("X-Taskboard-User-Name", encodeURIComponent(currentUserActor.name));
@@ -147,7 +131,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   for (let attempt = 0; ; attempt += 1) {
     try {
-      response = await fetch(resolveTaskboardUrl(path), { ...init, headers });
+      response = await boardFetch(resolveTaskboardUrl(path), { ...init, headers });
       break;
     } catch (error) {
       if (error instanceof Error && error.name === "AbortError") throw error;
