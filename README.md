@@ -75,6 +75,8 @@ Edit `~/Library/Application Support/JoansTaskboard/settings.json` on your Mac. R
 
 **Investigate locally** selects the existing local checkout. **New devbox worktree** selects the configured remote project and a fresh worktree. Both presets leave the picker open for changes.
 
+Set `additionalSkill` to the name of a skill installed in `~/.codex/skills/` on your Mac to personalize managed chats. When you create or reopen a chat through the board, the plugin appends the Markdown body of that skill’s `SKILL.md` to the task instructions on the selected host, including SSH hosts. Use only instructions you want to share with those hosts. Supporting files stay on the Mac.
+
 Set `devbox.worktreeCheckout` to an alternate checkout of the same repository to create worktrees there at the selected project’s current commit. You can optionally set `devbox.checkoutCheck` to a trusted command and its arguments as a JSON array, and `devbox.checkoutReadyText` to the text its output must contain. This command runs on your SSH host in the alternate checkout. Keep machine-specific values in local settings.
 
 ## Where data lives

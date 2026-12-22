@@ -31357,7 +31357,7 @@ var require_websocket_server = __commonJS({
 // package/.codex-plugin/plugin.json
 var plugin_default = {
   name: "joans-taskboard",
-  version: "0.9.3",
+  version: "0.9.4",
   description: "One taskboard with saved Codex chats across local and SSH workspaces.",
   mcpServers: "./.mcp.json",
   interface: {
@@ -53323,6 +53323,7 @@ async function taskChat({ taskId, hostId, threadId, projectId, cwd, commentId, r
         if (same.exitCode !== 0) throw new Error("The saved chat belongs to a different workspace.");
       }
     } else {
+      const skillText = taskSkill();
       const projects = await readProjects(api, hostId);
       const selected = projects.find((project) => project.id === projectId && project.cwd === cwd);
       if (!selected) {
@@ -53346,7 +53347,7 @@ async function taskChat({ taskId, hostId, threadId, projectId, cwd, commentId, r
         if (worktree) await hostCommand(hostId, ["git", "-C", worktree.source, "worktree", "remove", worktree.root]);
         throw error62;
       }
-      const folder = await prepareContext(hostId, threadId, taskId, task, commentId);
+      const folder = await prepareContext(hostId, threadId, taskId, task, commentId, skillText);
       const reference = task.title + " \xB7 [$manage-taskboard](" + folder + "/SKILL.md) \xB7 Read the skill and adjacent task.json before work.";
       if (!review && !prompt) await api.request("thread/inject_items", { threadId, items: [{
         type: "message",
@@ -53390,9 +53391,19 @@ async function taskChat({ taskId, hostId, threadId, projectId, cwd, commentId, r
   }
 }
 var skillDir = new URL(existsSync(new URL("./native-skills/", import.meta.url)) ? "./native-skills/manage-taskboard/" : "../skills/manage-taskboard/", import.meta.url);
-async function prepareContext(hostId, threadId, taskId, task, commentId) {
+function taskSkill() {
+  const base = readFileSync(new URL("SKILL.md", skillDir), "utf8");
+  const { additionalSkill } = readSettings(path11.join(stateDir, "settings.json"));
+  if (!additionalSkill) return base;
+  if (typeof additionalSkill !== "string" || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(additionalSkill)) {
+    throw new Error("Set additionalSkill to an installed skill name.");
+  }
+  const extra = readFileSync(path11.join(codexHome, "skills", additionalSkill, "SKILL.md"), "utf8");
+  return base.trimEnd() + "\n\n" + extra.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, "").trimStart();
+}
+async function prepareContext(hostId, threadId, taskId, task, commentId, skillText = taskSkill()) {
   const files = {
-    "SKILL.md": readFileSync(new URL("SKILL.md", skillDir), "utf8"),
+    "SKILL.md": skillText,
     "task.json": JSON.stringify({ taskId, title: task.title, description: task.description, status: task.status, comments: task.comments, commentId })
   };
   const script = `

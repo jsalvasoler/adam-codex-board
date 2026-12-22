@@ -369,6 +369,7 @@ export async function taskChat({taskId, hostId, threadId, projectId, cwd, commen
         if (same.exitCode !== 0) throw new Error("The saved chat belongs to a different workspace.");
       }
     } else {
+      const skillText = taskSkill();
       const projects = await readProjects(api, hostId);
       const selected = projects.find(project => project.id === projectId && project.cwd === cwd);
       if (!selected) {
@@ -389,7 +390,7 @@ export async function taskChat({taskId, hostId, threadId, projectId, cwd, commen
         if (worktree) await hostCommand(hostId, ["git", "-C", worktree.source, "worktree", "remove", worktree.root]);
         throw error;
       }
-      const folder = await prepareContext(hostId,threadId,taskId,task,commentId);
+      const folder = await prepareContext(hostId,threadId,taskId,task,commentId,skillText);
       const reference = task.title+" · [$manage-taskboard]("+folder+"/SKILL.md) · Read the skill and adjacent task.json before work.";
       if (!review && !prompt) await api.request("thread/inject_items", {threadId,items:[{type:"message",role:"user",
         content:[{type:"input_text",text:reference}]}]});
@@ -428,9 +429,20 @@ export async function taskChat({taskId, hostId, threadId, projectId, cwd, commen
 const skillDir = new URL(existsSync(new URL("./native-skills/",import.meta.url)) ?
   "./native-skills/manage-taskboard/" : "../skills/manage-taskboard/", import.meta.url);
 
-async function prepareContext(hostId,threadId,taskId,task,commentId) {
+function taskSkill() {
+  const base = readFileSync(new URL("SKILL.md",skillDir),"utf8");
+  const {additionalSkill} = readSettings(path.join(stateDir,"settings.json"));
+  if (!additionalSkill) return base;
+  if (typeof additionalSkill !== "string" || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(additionalSkill)) {
+    throw new Error("Set additionalSkill to an installed skill name.");
+  }
+  const extra = readFileSync(path.join(codexHome,"skills",additionalSkill,"SKILL.md"),"utf8");
+  return base.trimEnd()+"\n\n"+extra.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/,"").trimStart();
+}
+
+async function prepareContext(hostId,threadId,taskId,task,commentId,skillText=taskSkill()) {
   const files = {
-    "SKILL.md":readFileSync(new URL("SKILL.md",skillDir),"utf8"),
+    "SKILL.md":skillText,
     "task.json":JSON.stringify({taskId,title:task.title,description:task.description,status:task.status,comments:task.comments,commentId}),
   };
   const script = `
