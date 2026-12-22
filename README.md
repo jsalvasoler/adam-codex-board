@@ -1,263 +1,116 @@
-## Install the native Codex taskboard on macOS
+# Joan’s Dashboard
 
-This fork packages the board as a desktop plugin. Add the versioned Git marketplace and install the plugin with the Codex CLI:
+A macOS plugin for managing tasks and Codex conversations on one board. A task holds the description, comments and results. Each linked chat gives you a place to investigate, write code or review a pull request.
+
+For example, you can investigate a bug in your local checkout, start a fix in a separate worktree on a devbox, then read both reports on the same card. Open either report to return to the conversation on its original host.
+
+## Install
+
+You need the Codex desktop app on macOS and the `codex` CLI. The plugin uses the app’s bundled Node runtime or Node 24 on your `PATH`. Creating a linked chat also requires Python 3 on the selected host.
 
 ```sh
-codex plugin marketplace add jsalvasoler/adam-codex-board --ref taskboard-plugin-v0.9.2
+codex plugin marketplace add jsalvasoler/adam-codex-board --ref main
 codex plugin add joans-taskboard@joan-taskboard-lab
 ```
 
-The badge beside the dashboard title shows the installed plugin version. Optional presets in `~/Library/Application Support/JoansTaskboard/settings.json` use `localCheckout` for the local path and `devbox` with `hostname`, `checkout` and an optional `worktreeCheckout` for a separate checkout of the same repository.
+Open a fresh Codex chat and ask **“Open Joan’s dashboard.”** The badge beside the dashboard title shows the running version.
 
-Open a fresh Codex chat and ask **Open Joan’s dashboard**. All tasks appear on one board. Create a task and open its chat menu. For each new chat, select a host and Codex workspace. New chats default to a fresh Git worktree at the selected checkout’s current commit. Select **Existing project folder** to work directly in the checkout. Open **Linked chats** on an issue to see its saved conversations and their forks. Choose a chat to reopen it on its original host and in its original directory. Drag a card to the insertion line within a column to save its order. A manual move from Priority or Name order saves the displayed sequence in that column. You can also right-click a card and choose **Move up**, **Move down**, or **Move to top of column**. SSH projects require an existing Codex SSH connection with a reachable host and Codex CLI on that host.
+## Start with one task
 
-The plugin uses the Node runtime shipped with the macOS desktop app, or a Node 24 runtime on PATH. Board data and chat bindings live outside the installed plugin in `~/Library/Application Support/JoansTaskboard/`. An existing Adam board at `~/repos/adam-codex-board/.data/taskboard.sqlite` is reused. An explicit `TASKBOARD_DATABASE` path takes precedence.
+1. **Create a card.** Describe the goal and add relevant links, constraints or examples. You can also ask Codex to create it.
+2. **Choose New thread.** Pick the host, project and working directory. Confirm to open a linked chat with the task context ready. The agent waits for your first prompt.
+3. **Give the agent a specific job.** For example, ask it to trace a bug and identify the first commit that introduced it. You can steer the investigation in the chat.
+4. **Read the result on the card.** The dashboard turns a marked summary from the agent’s final reply into a linked comment. Use **Linked chats** to reopen a conversation or its forks. The list hides spawned subagents.
 
-Set the board title and greeting in `~/Library/Application Support/JoansTaskboard/settings.json`, then reopen the plugin in a fresh chat:
+You can also manage the board by prompt. Try these in Codex.
+
+> Create a task called “Investigate slow imports” and add the error from this conversation to its description.
+
+> Start a linked investigation for that task in the existing local checkout. Find where the import spends most of its time.
+
+> Move the task to Done and add a comment linking the fix.
+
+## Choose where work runs
+
+| Action | Default workspace | What happens when you confirm |
+| --- | --- | --- |
+| **New thread** | New Git worktree at the checkout’s current commit | Opens the chat and waits for your prompt |
+| **Review PR** | Existing project folder | Starts the review using the configured skill when available |
+| **Linked chats** | Original host and working directory | Reopens the selected conversation |
+
+You can change the workspace before starting a thread or review. The picker remembers the last host and project for each task. A new task starts with your most recent selection across the board.
+
+A new worktree starts from committed files. Choose **Existing project folder** if the agent needs to see uncommitted changes. For **Review PR**, put the PR URL in the task and make sure the selected host can access the repository. To use a particular review skill, set `reviewSkill` in your local settings to its name without the leading dollar sign. Install that skill on the selected host.
+
+## Reports and task status
+
+The bundled [manage-taskboard skill](plugins/joans-taskboard/native-skills/manage-taskboard/SKILL.md) asks agents to report meaningful findings, changes and blockers. Routine back-and-forth stays in the chat. The dashboard looks for a **Task update** heading in the final reply and posts the summary below it. A reply without that heading produces no report.
+
+| Status | When to use it |
+| --- | --- |
+| **In Progress** | Work is underway or the agent needs your input |
+| **Review** | Someone else needs to respond |
+| **Blocked** | An obstacle such as missing access prevents progress |
+| **Done** | You explicitly mark the task complete or ask the agent to do so |
+
+A completed PR review can stay **In Progress** while you read the findings. Move it to **Review** once you’re waiting for the author or another reviewer.
+
+## Optional workspace presets
+
+To work remotely, first configure an SSH host and project in Codex. The Mac must be able to reach the host over SSH without an interactive login, and the host needs the Codex CLI.
+
+Edit `~/Library/Application Support/JoansTaskboard/settings.json` on your Mac. Replace the example paths and hostname with your own. You can omit the entire `devbox` entry for local work.
 
 ```json
-{"dashboardTitle": "My dashboard", "greetingName": "Alex"}
+{
+  "dashboardTitle": "My dashboard",
+  "greetingName": "Alex",
+  "localCheckout": "/Users/alex/repos/project",
+  "devbox": {
+    "hostname": "devbox.example.com",
+    "checkout": "/home/alex/work/project"
+  }
+}
 ```
 
-The original project's launcher and development workflows follow below.
+**Investigate locally** selects the existing local checkout. **New devbox worktree** selects the configured remote project and a fresh worktree. Both presets leave the picker open for changes.
 
-[English](README.md) | [简体中文](README.zh-CN.md)
+Set `devbox.worktreeCheckout` to an alternate checkout of the same repository to create worktrees there at the selected project’s current commit. You can optionally set `devbox.checkoutCheck` to a trusted command and its arguments as a JSON array, and `devbox.checkoutReadyText` to the text its output must contain. This command runs on your SSH host in the alternate checkout. Keep machine-specific values in local settings.
 
-# Adam Dashboard
+## Where data lives
 
-## Start the dashboard
+The default board database and chat links live under `~/Library/Application Support/JoansTaskboard/` on the Mac. The plugin reuses `~/repos/adam-codex-board/.data/taskboard.sqlite` if it exists. An explicit `TASKBOARD_DATABASE` path takes precedence.
 
-With Codex already running with debugging enabled on port 9231, run:
+When you open a managed chat, the plugin copies its task description, comments and skill instructions to `~/.codex/joan-task-context/<thread-id>/` on the selected host. Choose a host where you’re comfortable storing that context.
 
-```bash
-git clone https://github.com/adamleex/adam-codex-board.git
-cd adam-codex-board
-npm run dashboard
+## Update the plugin
+
+For an installation tracking `main`, refresh the marketplace and reinstall the current package with these commands.
+
+```sh
+codex plugin marketplace upgrade joan-taskboard-lab
+codex plugin add joans-taskboard@joan-taskboard-lab
 ```
 
-Keep this terminal running. This command reads the saved data directory from `.data/dashboard.json` and SSH connections from `.data/remote-bridges.json`, builds the frontend, starts the local service and connects the Codex sidebar. After changing launcher code, stop the previous dashboard command with `Ctrl+C`, then run the same command again. If an existing launcher is reported, stop it in its original terminal before retrying.
+If the dashboard still shows the previous version, restart the desktop app and check the badge again. If you installed from a release tag, the marketplace stays on that tag until you change its Git ref.
 
-Use this entry point for the configured board: invoking `scripts/codex-injector.mjs` directly does not load `.data/dashboard.json` and can open a different data directory. Once the sidebar opens, check that your existing tasks are visible and that Automation can load its models and quota status.
+## Build from source
 
-The primary interface is the **Codex sidebar**. Run `npm run dashboard` to install missing dependencies, build and attach the dashboard to an existing debugging-enabled Codex instance. No browser password or separate execution worker is needed for native Codex conversations. The launcher reports an error if no eligible Codex instance is available; it does not replace a running app.
+From the repository root, use Node 24 and npm.
 
-A task's **Open task conversation** action resumes its saved native conversation, including its remote host. An unbound task prepares a new conversation in its mapped Codex project. Remote execution uses Codex's SSH project connection. The launcher also manages SSH reverse forwarding from `.data/remote-bridges.json`. Remote agents use `$HOME/.config/adam-dashboard/launcher-runtime.json` to access the same board. Connections retry after disconnecting and stop with the launcher.
-
-Configure once with `npm run dashboard -- --ssh-host HOST --host-id CODEX_HOST_ID`; thereafter use `npm run dashboard`. The default Codex debugging port is 9231 (`--cdp-port` overrides it). The local board uses port 47834. Save an existing database location with `--data-dir /absolute/path/.data`; data stays in place. Use `npm run dashboard -- --check` to check configuration and launcher ownership without starting processes. No separate dashboard service is needed on the development machine.
-
-The previous standalone server/worker experiment remains available as `npm run dashboard:standalone` for debugging only. It is not the sidebar workflow. Adam Dashboard is developed locally from [Codex Taskboard](https://github.com/chuspeeism/dashi-taskboard); upstream desktop release links below are provenance, not Adam Dashboard releases.
-
-A local-first issue board that runs in a browser and can be embedded in Codex through the standalone CDP launcher or its injection script. The same HTTP API powers the React UI and the `taskctl` CLI used by the bundled Codex Skill.
-
-![Codex Taskboard product screenshot](docs/assets/codex-taskboard.png)
-
-## Requirements
-
-- Node.js 22.5 or newer
-- macOS App and DMG builds: Xcode Command Line Tools and Rust 1.88 or newer with the `aarch64-apple-darwin` and `x86_64-apple-darwin` targets. `npm install` installs the Tauri CLI used by this project.
-- Windows NSIS builds: the Microsoft Store Codex App, Rust 1.88 or newer, and Visual Studio Build Tools with the C++ workload and Windows SDK.
-
-## Run locally
-
-```bash
-npm install
-npm run build
-npm start
-```
-
-Open <http://127.0.0.1:47823>. The SQLite database is stored at `.data/taskboard.sqlite`.
-
-For development with live frontend reload:
-
-```bash
-npm run dev
-```
-
-The Vite UI runs at <http://127.0.0.1:5173> and proxies API requests to the local service.
-
-## Use the CLI
-
-Run it from the project:
-
-```bash
-npm run taskctl -- project create \
-  --id my-project \
-  --name "My project" \
-  --workspace-path /absolute/path/to/repository
-
-npm run taskctl -- issue create \
-  --project my-project \
-  --title "Implement the next slice" \
-  --status todo \
-  --priority high \
-  --labels product,mvp
-```
-
-Use `npm link` if you want `taskctl` on your shell path. Set `CODEX_TASKBOARD_URL` to point the CLI at another local or LAN service. Cloud deployments are configured through the **loopback companion** (device-local loopback service for auth and path mapping—not a chat persona) with `taskctl cloud login`.
-
-## Install the Codex Skill
-
-Copy or symlink `skills/manage-taskboard` into the Codex skills directory, then start a new Codex task:
-
-```bash
-ln -s /absolute/path/to/codex-taskboard/skills/manage-taskboard \
-  ~/.agents/skills/manage-taskboard
-```
-
-The desktop app keeps this same directory synchronized with its bundled Skill. The Skill teaches Codex to inspect an issue, move it to `in_progress`, use optimistic versions, verify the work, and then move it to `in_review`; it moves the issue to `done` only after the user explicitly confirms acceptance or asks to mark it complete.
-
-## Embed in Codex
-
-### Manual: use a dedicated CDP port
-
-Keep the existing Codex window open. From the Taskboard repository, start a second Codex instance with a dedicated CDP port:
-
-```bash
-open -n -a /Applications/ChatGPT.app --args \
-  --remote-debugging-port=9231 \
-  --remote-allow-origins=http://127.0.0.1:9231
-```
-
-After the new Codex window appears, run the injector in another terminal:
-
-```bash
-CODEX_TASKBOARD_HOST=127.0.0.1 \
-npm run codex:inject -- --port 9231 --open
-```
-
-Keep the injector terminal running while using the embedded panel. The original Codex window remains unchanged, and the new window receives the Taskboard sidebar entry. If port `9231` is occupied, use another port in both commands.
-
-### Recommended: launch an independent Taskboard window with one command
-
-Keep existing Codex windows open and run:
-
-```bash
-CODEX_TASKBOARD_HOST=127.0.0.1 npm run codex
-```
-
-This starts the local Taskboard service when needed. It reuses an open Codex with a reachable CDP renderer, opens Taskboard in the native browser panel of an ordinary Codex without CDP, or launches the official macOS Codex app with an independent profile and loopback-only port `9231` when no Codex is open. It injects a native-looking Taskboard entry after Plugins when CDP is available and keeps watching both the service and replacement renderers. Keep this command running while using the embedded panel. The launcher does not modify `ChatGPT.app` or its `app.asar`.
-
-The source launcher writes its authenticated endpoint to `.data/launcher-runtime.json`. A `taskctl` command installed with `npm link` reads this file by default, so a normal shell and a Codex task opened from the panel use the same Taskboard service without an extra environment variable.
-
-### macOS App: open and inject without a terminal
-
-For Tauri development, run:
-
-```bash
-npm run app:dev
-```
-
-To build the local App and DMG, install the two Rust targets once, then run the build:
-
-```bash
-rustup target add aarch64-apple-darwin x86_64-apple-darwin
-npm run app:build
-```
-
-Open `src-tauri/target/universal-apple-darwin/release/bundle/macos/Codex Taskboard.app` from Finder. The DMG is in `src-tauri/target/universal-apple-darwin/release/bundle/dmg/`. If you only want the stable App, download the current DMG from [GitHub Releases](https://github.com/chuspeeism/dashi-taskboard/releases/latest).
-
-The App contains its own Node runtime, Taskboard service, built web UI, Skill, CLI wrapper, and injection script. It starts the service, reuses an open Codex with a reachable CDP renderer, opens Taskboard in the native browser panel of an ordinary Codex without CDP, or launches the official Codex app when no Codex is open. It waits for the renderer, injects the sidebar entry when CDP is available, and opens the panel without showing a terminal window. The App can be copied away from this checkout; the target Mac only needs the official Codex app and does not need this repository, a system Node installation, or a separate Codex CLI installation. Taskboard data is stored in `~/Library/Application Support/Codex Taskboard`, and launcher output is written to `~/Library/Logs/Codex Taskboard/codex-taskboard-launcher.log`.
-
-### Linux App: Ubuntu 24.04 x64 packages
-
-The first Linux desktop release supports Ubuntu 24.04 LTS on x64 only. Install the official ChatGPT desktop `.deb` first and confirm that `chatgpt` opens it. Then download either the Codex Taskboard `.deb` or `.AppImage` from [GitHub Releases](https://github.com/chuspeeism/dashi-taskboard/releases/latest). Replace `<file>` below with the downloaded filename.
-
-Install the `.deb` package:
-
-```bash
-sudo apt install ./<file>.deb
-```
-
-Or run the AppImage:
-
-```bash
-chmod +x ./<file>.AppImage
-./<file>.AppImage
-```
-
-To build both packages on Ubuntu 24.04 x64, run:
-
-```bash
+```sh
 npm ci
-npm run app:build:linux:x64
+npm ci --prefix plugins/joans-taskboard
+npm run typecheck
+npm run build --prefix plugins/joans-taskboard
 ```
 
-This first release does not support ARM64, Fedora, RPM packages, or other Linux distributions.
+The [marketplace](.agents/plugins/marketplace.json) installs the built files in [plugins/joans-taskboard/package](plugins/joans-taskboard/package). When releasing a change, bump the plugin and manifest versions, rebuild, and commit the generated package alongside the source.
 
-### Windows code signing
+## Repository provenance
 
-For official Windows releases after the application is approved: **Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).** Current Windows CI artifacts remain unsigned until that approval. See the [Code signing policy](docs/code-signing-policy.md), [Privacy policy](PRIVACY.md), and [Windows uninstall instructions](docs/windows-uninstall.md).
+[Joan’s Dashboard](https://github.com/jsalvasoler/adam-codex-board) is a fork of [Adam Dashboard by adamleex](https://github.com/adamleex/adam-codex-board). The original project provided the taskboard, task and comment storage, and Codex integration. This fork packages the board as a native desktop plugin and adds per-task chat links, local and SSH workspace selection, and agent reports on task cards.
 
-The local build uses ad-hoc code signing for direct verification. A public macOS download still needs Developer ID signing and Apple notarization.
+The [original English README at the fork point](https://github.com/adamleex/adam-codex-board/blob/82ff51940629994e55a503e0435a72b9f8bcb730/README.md) covers the original launcher, CLI and sharing workflows. Its [acknowledgements](https://github.com/adamleex/adam-codex-board/blob/82ff51940629994e55a503e0435a72b9f8bcb730/README.md#acknowledgements) credit [Lingshan21](https://github.com/Lingshan21) for contributions to project completion and priority ordering. The original [Simplified Chinese guide](README.zh-CN.md) is also available.
 
-### Windows App: tray launcher and bundled Taskboard
-
-Install the official Codex App from the Microsoft Store. To build the current-user NSIS installer on Windows x64, run:
-
-```powershell
-npm ci
-npm run app:build:windows
-```
-
-The installer is written to `src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/`. It installs a tray launcher, bundled Node runtime, local service, built web UI, Skill, `taskctl.cmd`, and injection script. Taskboard data is stored in `%APPDATA%\Codex Taskboard`; logs are stored in `%LOCALAPPDATA%\Codex Taskboard\Logs`; the Skill is copied to `%USERPROFILE%\.agents\skills\manage-taskboard`.
-
-Windows CI artifacts are intentionally unsigned and do not auto-update. Review [the code-signing policy](docs/code-signing-policy.md) before distributing a build. See [Windows uninstall](docs/windows-uninstall.md) for retained-data behavior.
-
-Codex 26.715.52143 ships a renderer CSP that blocks arbitrary HTTP iframes. The launcher therefore enables CDP CSP bypass, reloads that renderer once, installs the document-start script, and waits until the Taskboard OOPIF is actually loaded. CDP is unauthenticated to other processes on the same machine, so only run trusted local code while the launcher is active.
-
-To inject into a Codex instance that was already launched with CDP by another method, run:
-
-```bash
-npm run codex:inject -- --port 9229 --open
-```
-
-This command also stays resident so the injected tab can restart Taskboard after a service exit. Stop it with `Ctrl-C`.
-
-The script adds a Taskboard entry to the Codex sidebar and renders the iframe across Codex's complete main workspace, including the contextual titlebar area so Taskboard's own header does not leave an empty strip. That full rectangular header is placed above Electron's draggable layer and marked `no-drag`; because the native contextual actions are suppressed while Taskboard is active, its own actions use their normal edge padding without an artificial right-side gap. The native sidebar stays mounted, while the previous page selection and contextual header are temporarily suppressed; choosing another Codex page restores them.
-
-“在对话中打开” selects the corresponding native Codex project when one is available and opens an unsent native composer with an `e-taskboard` instruction and the issue's actual identifier. The installed Skill is selected implicitly from that instruction, so the composer does not add a `$manage-taskboard` mention. A conversation is attributed only after it actually processes the issue: `taskctl` reads Codex's `CODEX_THREAD_ID` and records that ID on the issue or comment mutation. Recorded IDs are clickable through Codex's native route bridge. Each issue can bind either one Git branch or one worktree; the options are scanned from the selected Codex project's repository instead of being typed by hand. The integration uses Codex's existing project, composer, and route markers; it does not patch React, replace `fetch`, load private chunks, or edit Codex data files.
-
-To use a different UI origin, set `window.__CODEX_TASKBOARD_URL__` before the user script runs.
-
-## Configuration
-
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `CODEX_TASKBOARD_HOST` | `0.0.0.0` | HTTP bind address; use `127.0.0.1` to disable LAN access |
-| `CODEX_TASKBOARD_PORT` | `47823` | Local HTTP port |
-| `CODEX_TASKBOARD_TRUSTED_ORIGINS` | unset | Comma-separated exact HTTPS origins allowed through a loopback reverse tunnel |
-| `CODEX_TASKBOARD_DATA_DIR` | `.data` | SQLite data directory |
-| `CODEX_TASKBOARD_URL` | `http://127.0.0.1:47823` | CLI API origin |
-
-`npm start` prints both the local URL and the available LAN URLs. Teammates on the same trusted network can open one of those LAN URLs and use the same taskboard service. Task, comment, and attachment changes are broadcast to every open client through server-sent events; reconnecting clients perform a full refresh so changes made while disconnected are not missed. A teammate using `taskctl` can point it at the shared service with `CODEX_TASKBOARD_URL=http://<host-ip>:47823`.
-
-LAN mode has no account authentication: anyone on the trusted local network who can reach the URL can read and write the taskboard. Public internet and cloud deployment require an authenticated deployment boundary.
-
-For a reverse tunnel that connects to the local listener, set `CODEX_TASKBOARD_TRUSTED_ORIGINS` to the tunnel's public HTTPS origin, for example `https://board.example.test`. Multiple origins are comma-separated. The variable cannot be empty, and duplicate origins (including normalized forms such as a trailing slash or default HTTPS port) are rejected at startup. Entries must otherwise be exact HTTPS origins; paths, queries, fragments, credentials, and wildcards are rejected. A reverse proxy or tunnel can preserve that public `Host`: Taskboard derives its canonical HTTPS origin and requires an exact configured match. If the browser supplies an `Origin`, that header is validated independently; the proxy must preserve it rather than fabricate one. Forwarded headers are not used for either decision. Configured public hosts and trusted origins can use ordinary Taskboard HTTP and realtime endpoints, but device-local capability routes remain unavailable even though the tunnel socket is loopback. Requests using only direct local or private-LAN hosts and origins keep their existing behavior.
-
-## Share through Cloudflare
-
-For two trusted collaborators, the taskboard can run on Cloudflare with Worker Static Assets and API routes, D1 as the authoritative business database, and a private R2 bucket for attachments. The deployment uses HTTPS Basic Authentication with a shared password and refreshes open boards after a global revision changes.
-
-Each device keeps its own project checkout mapping and continues to use a local companion for Codex, Git/worktree, Skill, and MCP capabilities. Cloud mode never falls back to or double-writes the local SQLite database.
-
-See [Cloud collaboration](docs/cloud-collaboration.md) for owner deployment, existing GitHub installation setup, password rotation, local path mapping, and the one-time local-data migration flow.
-
-## Verify
-
-```bash
-npm run check
-```
-
-This runs TypeScript checking, a production frontend build, the component tests, and the server/CLI/injection test suite.
-
-## Task Markdown
-
-Task descriptions and comments support GFM, including tables and task lists. Fenced `mermaid` blocks are rendered as read-only diagrams after the viewer loads; the diagram source remains available when rendering fails. Markdown HTML comments, such as `<!-- trace-analysis:v1 ... -->`, are hidden from the rendered document. Raw HTML is not enabled.
-
-## Acknowledgements
-
-Thanks to [Lingshan21](https://github.com/Lingshan21) for:
-
-- The parent-based project completion proposal and initial implementation in [#371](https://github.com/chuspeeism/dashi-taskboard/pull/371), which weighted top-level parent issues equally regardless of how many children each had.
-- The priority organization proposal and initial implementation in [#372](https://github.com/chuspeeism/dashi-taskboard/pull/372). The final board sorting controls were adapted to the maintainer's requirements instead of adopting the proposed priority swimlanes.
+This repository retains the [Apache License 2.0](LICENSE).
