@@ -3,9 +3,11 @@
 This fork packages the board as a desktop plugin. Add the versioned Git marketplace and install the plugin with the Codex CLI:
 
 ```sh
-codex plugin marketplace add jsalvasoler/adam-codex-board --ref taskboard-plugin-v0.8.2
+codex plugin marketplace add jsalvasoler/adam-codex-board --ref taskboard-plugin-v0.9.0
 codex plugin add joans-taskboard@joan-taskboard-lab
 ```
+
+The badge beside the dashboard title shows the installed plugin version. Optional presets in `~/Library/Application Support/JoansTaskboard/settings.json` use `localCheckout` for the local path and `devbox` with `hostname`, `checkout` and an optional `worktreeCheckout` for a separate checkout of the same repository.
 
 Open a fresh Codex chat and ask **Open Joan’s dashboard**. All tasks appear on one board. Create a task and open its chat menu. For each new chat, select a host and Codex workspace. New chats default to a fresh Git worktree at the selected checkout’s current commit. Select **Existing project folder** to work directly in the checkout. Open **Linked chats** on an issue to see its saved conversations and their forks. Choose a chat to reopen it on its original host and in its original directory. Drag a card to the insertion line within a column to save its order. A manual move from Priority or Name order saves the displayed sequence in that column. You can also right-click a card and choose **Move up**, **Move down**, or **Move to top of column**. SSH projects require an existing Codex SSH connection with a reachable host and Codex CLI on that host.
 

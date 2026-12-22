@@ -796,7 +796,8 @@ export function App() {
   >({});
   const [recentProjectIds, setRecentProjectIds] = useState(readRecentProjectIds);
   const nativeBoard = host === "native-plugin";
-  const [chatPicker, setChatPicker] = useState<{task: Task; options: ChatOptions; newChat: boolean; commentId?: string} | null>(null);
+  const pluginVersion = nativeBoard ? query.get("pluginVersion") : null;
+  const [chatPicker, setChatPicker] = useState<{task: Task; options: ChatOptions; newChat: boolean; review: boolean; commentId?: string} | null>(null);
   const initialProjectId = nativeBoard ? ALL_PROJECTS_ID : query.get("project") ?? recentProjectIds[0] ?? ALL_PROJECTS_ID;
   const [projects, setProjects] = useState<Project[]>([]);
   const [storedProjectId, setSelectedProjectId] = useState(initialProjectId);
@@ -3193,7 +3194,7 @@ export function App() {
     setAiThreads(current => [thread, ...current.filter(item => item.id !== thread.id)]);
   }
 
-  async function openTaskInThread(task: Task, action: "open" | "new" | "list" = "open", commentId?: string) {
+  async function openTaskInThread(task: Task, action: "open" | "new" | "review" | "list" = "open", commentId?: string) {
     if (host === "native-plugin") {
       if (openingThreadTaskId) return;
       setOpeningThreadTaskId(task.id);
@@ -3204,7 +3205,7 @@ export function App() {
           const {hostId, threadId} = options.chats[0];
           await window.taskboardPanel!.call("open_board_task_chat", {taskId: task.id, hostId, threadId});
         } else {
-          setChatPicker({task, options, newChat: action === "new" || (action === "open" && options.chats.length === 0), commentId});
+          setChatPicker({task, options, review: action === "review", newChat: action === "review" || action === "new" || (action === "open" && options.chats.length === 0), commentId});
         }
       } catch (error) {
         setActionError(errorMessage(error));
@@ -3642,7 +3643,10 @@ export function App() {
                   <LinearIcon name="codexSidebarExpand" />
                 </button>
               )}
-              {nativeBoard ? <span className="project-name">{headerProjectName}</span> : <div className="header-project-switcher" data-project-switcher>
+              {nativeBoard ? <>
+                <span className="project-name">{headerProjectName}</span>
+                {pluginVersion && <span className="taskboard-version" title="Installed plugin version">v{pluginVersion}</span>}
+              </> : <div className="header-project-switcher" data-project-switcher>
                 <button
                   className="header-project-button"
                   type="button"
@@ -3995,7 +3999,7 @@ export function App() {
             onOpenLegacyLocalThread={openLegacyLocalThread}
             onOpenInThread={openTaskInThread}
             onLinkedChats={nativeBoard ? task => void openTaskInThread(task, "list") : undefined}
-            onNewChat={nativeBoard ? task => void openTaskInThread(task, "new") : undefined}
+            onNewChat={nativeBoard ? (task, review) => void openTaskInThread(task, review ? "review" : "new") : undefined}
             onDiscussComment={discussTaskComment}
             onCopy={(text, message) => void copyText(text, message)}
             openingThread={openingThreadTaskId === detailTask.id}
@@ -4416,7 +4420,7 @@ export function App() {
       )}
 
       {chatPicker && <TaskChatDialog key={chatPicker.task.id} taskId={chatPicker.task.id} options={chatPicker.options} title={chatPicker.task.title}
-        newChat={chatPicker.newChat} onClose={() => setChatPicker(null)}
+        review={chatPicker.review} newChat={chatPicker.newChat} onClose={() => setChatPicker(null)}
         onOpen={(target: ChatTarget) => window.taskboardPanel!.call<void>("open_board_task_chat", {taskId:chatPicker.task.id, commentId:chatPicker.commentId, ...target})}
       />}
       {editor && (
@@ -4479,7 +4483,7 @@ export function App() {
           onCopy={(text, message) => void copyText(text, message)}
           openInThreadDisabled={!nativeBoard && taskboardMetadata?.executionMode !== "central" && developmentScanLoading}
           onOpenInThread={openTaskInThread}
-            onNewChat={nativeBoard ? task => void openTaskInThread(task, "new") : undefined}
+            onNewChat={nativeBoard ? (task, review) => void openTaskInThread(task, review ? "review" : "new") : undefined}
           onArchive={(task) => void archiveTask(task)}
         />
       )}

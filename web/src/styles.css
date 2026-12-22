@@ -366,6 +366,18 @@ kbd {
   text-overflow: ellipsis;
 }
 
+.taskboard-version {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+}
+
 .header-project-switcher {
   position: relative;
   min-width: 0;

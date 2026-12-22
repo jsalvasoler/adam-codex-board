@@ -1,3 +1,4 @@
+import manifest from "./package/.codex-plugin/plugin.json" with { type: "json" };
 import { randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
@@ -11,14 +12,14 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import { createTaskboardServer } from "../../server/app.mjs";
 import { registerTaskTools } from "./task-tools.mjs";
-import { appServer, boardFile, stateDir, taskChat, taskChatOptions, linkedTaskChats, chatProjects } from "./routing.mjs";
+import { workspaceOptions, collectReports, appServer, boardFile, stateDir, taskChat, taskChatOptions, linkedTaskChats, chatProjects } from "./routing.mjs";
 
 let settings = {};
 try { settings = JSON.parse(await readFile(join(stateDir, "settings.json"), "utf8")); }
 catch (error) { if (error.code !== "ENOENT") throw error; }
 const greetingName = settings.greetingName || userInfo().username;
 const dashboardTitle = settings.dashboardTitle || "Taskboard";
-const server = new McpServer({name:"joans-taskboard", version:"0.8.2"});
+const server = new McpServer({name:"joans-taskboard", version:manifest.version});
 const uri = "ui://joans-taskboard/board.html";
 const packageFile = relative => fileURLToPath(new URL(relative, import.meta.url));
 const token = randomUUID();
@@ -26,7 +27,9 @@ let board;
 let starting;
 
 async function openTaskChat(selection) {
-  const chat = await taskChat(selection);
+  const chat = await taskChat(selection, () => {
+    void collectReports(board.database,true).catch(error=>console.error("Task report sync:",error.message));
+  });
   await promisify(execFile)("/usr/bin/open", ["-b", "com.openai.codex", chat.url]);
   return chat;
 }
@@ -43,6 +46,8 @@ async function startBoard() {
     instanceSecret:randomUUID(),
   });
   const address = await board.listen({host:"127.0.0.1", port:0});
+  void collectReports(board.database).catch(error=>console.error("Task report sync:",error.message));
+
   return `http://127.0.0.1:${address.port}`;
 }
 
@@ -78,15 +83,39 @@ server.registerTool("chat_projects", {
 }, async ({hostId}) => ({content:[], structuredContent:await chatProjects(hostId)}));
 server.registerTool("open_board_task_chat", {
   description:"Open a saved chat or start one in the selected host and workspace.",
-  inputSchema:{taskId:id, hostId:id, threadId:id.optional(), projectId:id.optional(), cwd:id.optional(), commentId:id.optional(), useWorktree:z.boolean().optional()},
+  inputSchema:{taskId:id, hostId:id, threadId:id.optional(), projectId:id.optional(), cwd:id.optional(), commentId:id.optional(), review:z.boolean().optional(), useWorktree:z.boolean().optional()},
   _meta:appOnly,
 }, async selection => {
   await boardOrigin();
   const chat = await openTaskChat(selection);
   return {content:[{type:"text",text:"Opened task chat"}],structuredContent:{threadId:chat.threadId}};
 });
+server.registerTool("task_workspaces", {
+  description:"List dashboard hosts and presets, or list projects on one selected host.",
+  inputSchema:{taskId:id,hostId:id.optional()},annotations:{readOnlyHint:true},
+},async ({taskId,hostId})=>{
+  const result=hostId ? await chatProjects(hostId) : workspaceOptions(taskId);
+  return {content:[{type:"text",text:JSON.stringify(result)}],structuredContent:result};
+});
+server.registerTool("dispatch_task", {
+  description:"Only on explicit request. Create a linked task thread. Omit prompt and review to leave idle. Supply a prompt to run or review=true for a PR review.",
+  inputSchema:{taskId:id,hostId:id,projectId:id,cwd:id,prompt:id.optional(),review:z.boolean().optional(),useWorktree:z.boolean().optional()},
+},async selection=>{
+  await boardOrigin();
+  const chat=await openTaskChat(selection);
+  return {content:[{type:"text",text:JSON.stringify(chat)}],structuredContent:chat};
+});
+server.registerTool("get_task", {
+  description:"Read a dashboard task with comments and current version.",
+  inputSchema:{taskId:id},annotations:{readOnlyHint:true},
+},async ({taskId})=>{
+  await boardOrigin();
+  const result={task:board.database.getTask(taskId),comments:board.database.listComments(taskId)};
+  return {content:[{type:"text",text:JSON.stringify(result)}],structuredContent:result};
+});
 server.registerTool("board_data_version",{inputSchema:{},_meta:appOnly},async () => {
   await boardOrigin();
+  void collectReports(board.database).catch(error=>console.error(error.message));
   const row = board.database.database.prepare("SELECT * FROM pragma_data_version, (SELECT total_changes() AS own)").get();
   return {content:[],structuredContent:{version:row.data_version + row.own}};
 });
@@ -104,7 +133,7 @@ server.registerTool("board_json_request",{
   return {content:[],structuredContent:{status:response.status, body:await response.text()}};
 });
 registerAppResource(server,"Joan's dashboard",uri,{},async () => {
-  const query = new URLSearchParams({host:"native-plugin",lang:"en",greetingName,dashboardTitle});
+  const query = new URLSearchParams({host:"native-plugin",lang:"en",greetingName,dashboardTitle,pluginVersion:manifest.version});
   const title = dashboardTitle.replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`);
   const [script,css] = await Promise.all(["handshake.js","handshake.css"].map(file => readFile(packageFile("./"+file),"utf8")));
   const html = `<!doctype html><html lang="en"><meta charset="utf-8"><title>${title}</title>

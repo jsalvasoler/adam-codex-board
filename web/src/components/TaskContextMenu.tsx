@@ -43,7 +43,7 @@ interface TaskContextMenuProps {
   onDuplicate: (task: Task) => void;
   onCopy: (text: string, announcement: string) => void;
   openInThreadDisabled?: boolean;
-  onNewChat?: (task: Task) => void;
+  onNewChat?: (task: Task, review?: boolean) => void;
   onOpenInThread: (task: Task) => void;
   onArchive: (task: Task) => void;
 }
@@ -433,7 +433,8 @@ export function TaskContextMenu({
           onPointerEnter={closeSubmenu}
           onClick={() => closeThen(() => onOpenInThread(task))}
         />
-        {onNewChat && <MenuItem label="New chat…" onClick={() => closeThen(() => onNewChat(task))} />}
+        {onNewChat && <MenuItem label="New thread…" onClick={() => closeThen(() => onNewChat(task))} />}
+        {onNewChat && <MenuItem label="Review PR…" onClick={() => closeThen(() => onNewChat(task, true))} />}
       </div>
 
       {task.source !== "jira" && (

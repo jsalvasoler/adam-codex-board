@@ -21,13 +21,14 @@ function readSettings(file) {
 
 function connections() {
   const state = readSettings(path.join(codexHome, ".codex-global-state.json"));
-  return state["codex-managed-remote-connections"] ?? [];
+  const rows = state["codex-managed-remote-connections"] ?? [];
+  return [...new Map(rows.map(h => [h.hostId,h])).values()];
 }
 
 function loadTask(taskId, commentId) {
   const board = new DatabaseSync(boardFile, {readOnly:true});
   try {
-    const task = board.prepare(`SELECT identifier || ' · ' || title AS title, thread_id AS threadId,
+    const task = board.prepare(`SELECT description, status, identifier || ' · ' || title AS title, thread_id AS threadId,
       COALESCE(thread_codex_host_id, 'local') AS hostId, thread_workspace_path AS cwd
       FROM tasks WHERE id=?`).get(taskId);
     if (!task) throw new Error("This task could not be found.");
@@ -36,6 +37,7 @@ function loadTask(taskId, commentId) {
       if (!comment) throw new Error("The selected comment does not belong to this task.");
       task.comment = comment.body;
     }
+    task.comments = board.prepare("SELECT id, body, created_at FROM comments WHERE task_id=? ORDER BY created_at").all(taskId);
     task.commentChats = board.prepare(`SELECT thread_id AS threadId,
       COALESCE(thread_codex_host_id, 'local') AS hostId, COALESCE(thread_workspace_path, '') AS cwd
       FROM comments WHERE task_id=? AND thread_id IS NOT NULL ORDER BY created_at DESC`).all(taskId);
@@ -47,6 +49,9 @@ function chatDatabase() {
   mkdirSync(stateDir, {recursive:true, mode:0o700});
   const db = new DatabaseSync(path.join(stateDir, "chats.sqlite"));
   db.exec(`PRAGMA busy_timeout=5000;
+    CREATE TABLE IF NOT EXISTS selections (task TEXT PRIMARY KEY, host TEXT, cwd TEXT);
+    CREATE TABLE IF NOT EXISTS processed_turns (thread TEXT, turn TEXT, PRIMARY KEY(thread,turn));
+    CREATE TABLE IF NOT EXISTS report_threads (thread TEXT PRIMARY KEY, host TEXT, task TEXT);
     CREATE TABLE IF NOT EXISTS task_chats (
       task TEXT NOT NULL, host TEXT NOT NULL, cwd TEXT NOT NULL, thread TEXT NOT NULL,
       project TEXT NOT NULL, PRIMARY KEY(task,host,thread));
@@ -56,11 +61,24 @@ function chatDatabase() {
   return db;
 }
 
+export function workspaceOptions(taskId) {
+  const hosts = [{id:"local", name:"This Mac"}, ...connections().map(host => ({
+    id:host.hostId, name:[host.displayName, host.alias || host.hostname].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(" · "),
+  }))];
+  const db = chatDatabase();
+  try {
+    const preferred = db.prepare("SELECT host AS hostId,cwd FROM selections ORDER BY (task=?) DESC,rowid DESC LIMIT 1").get(taskId);
+    const {localCheckout,devbox} = readSettings(path.join(stateDir,"settings.json"));
+    const presets = [];
+    if (localCheckout) presets.push({label:"Investigate locally",hostId:"local",cwd:localCheckout,useWorktree:false});
+    const dev = devbox?.hostname && connections().find(h=>h.hostname===devbox.hostname);
+    if (dev && devbox.checkout) presets.push({label:"New devbox worktree",hostId:dev.hostId,cwd:devbox.checkout,useWorktree:true});
+    return {hosts,preferred,presets};
+  } finally { db.close(); }
+}
+
 export function taskChatOptions(taskId) {
   const task = loadTask(taskId);
-  const hosts = [{id:"local", name:"This Mac"}, ...connections().map(host => ({
-    id:host.hostId, name:host.displayName || host.alias || host.hostname,
-  }))];
   const db = chatDatabase();
   try {
     const chats = db.prepare(`SELECT thread AS threadId, host AS hostId, cwd, project AS projectId
@@ -75,7 +93,7 @@ export function taskChatOptions(taskId) {
     const metadata = new Map(lineage.map(row => [JSON.stringify([row.hostId,row.threadId]), row]));
     chats.push(...lineage);
     const seen = new Set();
-    return {hosts, chats:chats.filter(chat => {
+    return {...workspaceOptions(taskId), chats:chats.filter(chat => {
       const key = JSON.stringify([chat.hostId, chat.threadId]);
       if (seen.has(key)) return false;
       seen.add(key);
@@ -181,7 +199,9 @@ function sshArguments(hostId) {
   const host = connections().find(entry => entry.hostId === hostId);
   const ssh = host?.alias || host?.hostname;
   if (!/^[a-z0-9][a-z0-9._-]*$/i.test(ssh ?? "")) throw new Error("No configured SSH destination for this project.");
-  return ["-T","-o","BatchMode=yes","-o","ConnectTimeout=8",
+  const sockets=path.join(home,".codex","joan-board-ssh");
+  mkdirSync(sockets,{mode:0o700,recursive:true});
+  return ["-T","-o","ControlMaster=auto","-o","ControlPersist=90","-o","ControlPath="+sockets+"/%C","-o","BatchMode=yes","-o","ConnectTimeout=8",
     ...(host.sshPort ? ["-p",String(host.sshPort)] : []), ...(host.identity ? ["-i",host.identity] : []), "--",ssh];
 }
 
@@ -201,7 +221,7 @@ async function readProjects(api, hostId) {
     const page = await api.request("project/list", {cursor, limit:100});
     for (const project of page.data) {
       for (const root of project.roots) {
-        if (path.isAbsolute(root.path)) projects.push({id:project.id, name:project.name, cwd:root.path});
+        if (path.isAbsolute(root.path)) projects.push({id:project.id, name:project.name, cwd:path.normalize(root.path), primary:root === project.roots[0]});
       }
     }
     cursor = page.nextCursor;
@@ -214,7 +234,13 @@ async function readProjects(api, hostId) {
       projects.push({id:entry.id, name, cwd:entry.remotePath, desktopOnly:true});
     }
   }
-  return projects;
+  // Prefer a project's primary root over secondary links to the same checkout.
+  const unique = new Map();
+  for (const p of projects) {
+    const key = path.resolve(p.cwd);
+    if (!unique.has(key) || (p.primary && !unique.get(key).primary)) unique.set(key,p);
+  }
+  return [...unique.values()];
 }
 
 export async function chatProjects(hostId) {
@@ -237,33 +263,55 @@ async function hostCommand(hostId, args, options) {
 }
 
 async function createChatWorktree(hostId, cwd) {
+  const {devbox} = readSettings(path.join(stateDir,"settings.json"));
+  const fast = devbox?.worktreeCheckout && devbox.hostname && cwd === devbox.checkout &&
+    connections().some(h=>h.hostId===hostId && h.hostname===devbox.hostname);
   const stdout = await hostCommand(hostId, ["sh", "-ec", `
+      worktree_id=$1
+      check_result=$4
       cd "$2"
+      revision=$(git rev-parse --verify HEAD)
+      if [ -n "$3" ]; then
+        source=$PWD
+        cd "$3"
+        if [ "$#" -gt 4 ]; then
+          shift 4
+          "$@" | grep -Fq -- "$check_result" || { echo "Alternate checkout is unavailable" >&2; exit 1; }
+        fi
+        git cat-file -e "$revision" 2>/dev/null || git fetch --no-tags "$source" "$revision" >&2
+      fi
       root=$(git rev-parse --show-toplevel) && git rev-parse --verify HEAD >/dev/null || {
         echo "A new worktree needs a Git repository with a commit. Choose Existing project folder to continue here." >&2
         exit 1
       }
       prefix=$(git rev-parse --show-prefix)
-      parent="\${CODEX_HOME:-$HOME/.codex}/worktrees/$1"
+      parent="\${CODEX_HOME:-$HOME/.codex}/worktrees/$worktree_id"
       mkdir -p "$parent"
       tree="$parent/\${root##*/}"
-      git worktree add --quiet --detach "$tree" HEAD >&2 || { rmdir "$parent"; exit 1; }
+      git worktree add --quiet --detach "$tree" "$revision" >&2 || { rmdir "$parent"; exit 1; }
       printf '%s\\n' "$tree" "$tree/\${prefix%/}"
-    `, "taskboard-worktree", randomUUID(), cwd]);
+    `, "taskboard-worktree", randomUUID(), cwd, fast ? devbox.worktreeCheckout : "",
+      fast ? devbox.checkoutReadyText ?? "" : "", ...(fast ? devbox.checkoutCheck ?? [] : [])],{maxBuffer:1048576});
   const [root, directory] = stdout.trimEnd().split("\n");
-  return {root, cwd:path.normalize(directory).replace(/\/$/, "")};
+  return {root, source:fast ? devbox.worktreeCheckout : cwd, cwd:path.normalize(directory).replace(/\/$/, "")};
 }
 
-export async function taskChat({taskId, hostId, threadId, projectId, cwd, commentId, useWorktree = true}) {
+export async function taskChat({taskId, hostId, threadId, projectId, cwd, commentId, review=false, prompt, useWorktree = !review}, onTurn) {
   if (!hostId || (!threadId && !(projectId && cwd))) throw new Error("Select a host and project to start a chat.");
   if (threadId && (projectId || cwd)) throw new Error("Choose a saved chat or select a new workspace.");
   const task = loadTask(taskId, commentId);
   const api = appServer(hostId);
+  let running = false;
   try {
     if (threadId) {
       const saved = taskChatOptions(taskId).chats.find(chat => chat.threadId === threadId && chat.hostId === hostId);
       if (!saved) throw new Error("This chat is not linked to this task on the selected host.");
       const {thread} = await api.request("thread/read", {threadId});
+      cwd=thread.cwd;
+      const links=chatDatabase();
+      const managed=links.prepare("SELECT 1 FROM report_threads WHERE thread=? AND task=? AND host=?").get(threadId,taskId,hostId);
+      links.close();
+      if (managed) await prepareContext(hostId,threadId,taskId,task,commentId);
       if (saved.cwd && thread.cwd !== saved.cwd) {
         const same = await api.request("command/exec", {command:["test", saved.cwd, "-ef", thread.cwd]});
         if (same.exitCode !== 0) throw new Error("The saved chat belongs to a different workspace.");
@@ -279,26 +327,140 @@ export async function taskChat({taskId, hostId, threadId, projectId, cwd, commen
           idempotencyKey:"joan-taskboard:" + selected.id});
         projectId = result.project.id;
       }
+      const source = cwd;
       const worktree = useWorktree ? await createChatWorktree(hostId, cwd) : null;
       try {
         const {thread} = await api.startThread({cwd:worktree?.cwd ?? cwd, projectId, ephemeral:false});
         threadId = thread.id;
         cwd = thread.cwd;
       } catch (error) {
-        if (worktree) await hostCommand(hostId, ["git", "-C", cwd, "worktree", "remove", worktree.root]);
+        if (worktree) await hostCommand(hostId, ["git", "-C", worktree.source, "worktree", "remove", worktree.root]);
         throw error;
       }
-      await api.request("thread/inject_items", {threadId,items:[{type:"message",role:"user",
-        content:[{type:"input_text",text:task.comment ? task.title + "\n\n" + task.comment : task.title}]}]});
+      const folder = await prepareContext(hostId,threadId,taskId,task,commentId);
+      const reference = task.title+" · [$manage-taskboard]("+folder+"/SKILL.md) · Read the skill and adjacent task.json before work.";
+      if (!review && !prompt) await api.request("thread/inject_items", {threadId,items:[{type:"message",role:"user",
+        content:[{type:"input_text",text:reference}]}]});
       const db = chatDatabase();
       try {
         db.prepare("INSERT INTO task_chats (task, host, cwd, thread, project) VALUES (?, ?, ?, ?, ?)")
           .run(taskId, hostId, cwd, threadId, projectId);
+        db.prepare("INSERT OR REPLACE INTO selections VALUES (?,?,?)").run(taskId,hostId,source);
+        db.prepare("INSERT INTO report_threads VALUES (?,?,?)").run(threadId,hostId,taskId);
       } finally { db.close(); }
       await api.request("thread/name/set",{threadId,name:task.title});
+      if (!review && !prompt) await api.request("thread/unsubscribe",{threadId}).catch(()=>{});
+      if (review || prompt) {
+        const skill = review && readSettings(path.join(stateDir,"settings.json")).reviewSkill;
+        const reviewAction = skill ? "Use $" + skill + " to review" : "Review";
+        const text = review ? reviewAction + " the PR identified in this task. If the target is ambiguous, ask me. Do not switch branches or change existing files. "+(prompt||"") : prompt;
+        const unsubscribe=api.subscribe(event=>{
+          if (event.method==="turn/completed" && event.params.threadId===threadId) {
+            unsubscribe();
+            void api.request("thread/unsubscribe",{threadId}).catch(()=>{}).finally(()=>api.close());
+            onTurn?.();
+          }
+        });
+        await api.startTurn({threadId,input:[{type:"text",text:reference+"\n"+text}]});
+        running=true;
+        onTurn?.();
+      }
     }
     const url = new URL("codex://threads/" + encodeURIComponent(threadId));
     url.searchParams.set("hostId",hostId);
-    return {url:String(url),threadId};
-  } finally { await api.close(); }
+    return {url:String(url),threadId,cwd};
+  } finally { if (!running) await api.close(); }
+}
+
+const skillDir = new URL(existsSync(new URL("./native-skills/",import.meta.url)) ?
+  "./native-skills/manage-taskboard/" : "../skills/manage-taskboard/", import.meta.url);
+
+async function prepareContext(hostId,threadId,taskId,task,commentId) {
+  const files = {
+    "SKILL.md":readFileSync(new URL("SKILL.md",skillDir),"utf8"),
+    "task.json":JSON.stringify({taskId,title:task.title,description:task.description,status:task.status,comments:task.comments,commentId}),
+  };
+  const script = `
+from pathlib import Path
+import sys,json,os
+os.umask(0o077)
+folder=Path.home()/".codex"/"joan-task-context"/sys.argv[1]
+folder.mkdir(parents=True,exist_ok=True)
+for name,value in json.load(sys.stdin).items():
+    temp=folder/(name+".tmp")
+    temp.write_text(value)
+    temp.replace(folder/name)
+`;
+  const args=["python3","-c",script,threadId];
+  const cmd=hostId==="local"?args:["/usr/bin/ssh",...sshArguments(hostId),args.map(a=>"'"+a.replaceAll("'","'\"'\"'")+"'").join(" ")];
+  const request=execute(cmd[0],cmd.slice(1),{timeout:30000});
+  request.child.stdin.on("error",()=>{});
+  request.child.stdin.end(JSON.stringify(files));
+  await request;
+  return "~/.codex/joan-task-context/"+threadId;
+}
+
+const busyHosts = new Set();
+const lastSync = new Map();
+const statuses = new Map([["in progress","in_progress"],["review","in_review"],["blocked","blocked"],["done","done"]]);
+
+function applyTurn(database, row, turn) {
+  const links=chatDatabase();
+  try {
+    links.exec("BEGIN IMMEDIATE");
+    if (links.prepare("SELECT 1 FROM processed_turns WHERE thread=? AND turn=?").get(row.thread,turn.id)) return;
+    const task=database.getTask(row.task);
+    if (!task || task.archivedAt) return;
+    const actor={type:"agent",id:"codex-"+turn.id,name:"Codex",avatarUrl:null};
+    const final=turn.items.findLast(item=>item.type==="agentMessage" && item.phase!=="commentary");
+    const report=turn.status==="completed" && final?.text?.match(/^\*\*Task update\s*·\s*(In Progress|Review|Blocked|Done)\*\*\s*\n([\s\S]+)/im);
+    const status=report ? statuses.get(report[1].toLowerCase()) :
+      (turn.status==="inProgress" && ["todo","backlog"].includes(task.status) ? "in_progress" : task.status);
+    if (status!==task.status && !["done","canceled"].includes(task.status))
+      database.moveTask(row.task,task.version,status,undefined,undefined,undefined,actor);
+    if (report && report[2].trim() && !database.database.prepare("SELECT 1 FROM comments WHERE task_id=? AND author_id=?").get(row.task,actor.id)) {
+      const threadBinding={threadId:row.thread,codexHostId:row.host,codexProjectId:row.project,
+        codexProjectKind:row.host==="local"?"local":"remote",workspacePath:row.cwd};
+      database.createComment(row.task,{body:report[2].trim(),threadBinding,actor});
+    }
+    if (report)
+      links.prepare("INSERT INTO processed_turns VALUES (?,?)").run(row.thread,turn.id);
+    links.exec("COMMIT");
+  } finally { links.close(); }
+}
+
+export async function collectReports(database, force=false) {
+  const db=chatDatabase();
+  const rows=db.prepare(`SELECT c.* FROM report_threads r JOIN task_chats c
+    ON r.thread=c.thread AND r.host=c.host AND r.task=c.task`).all();
+  db.close();
+  await Promise.all([...new Set(rows.map(r=>r.host))].map(async host=>{
+    if (busyHosts.has(host) || (!force && Date.now()-(lastSync.get(host)||0)<10000)) return;
+    busyHosts.add(host); lastSync.set(host,Date.now());
+    const api=appServer(host);
+    try {
+      const changes=[];
+      for (const row of rows.filter(r=>r.host===host)) {
+        if (!database.database.isOpen) return;
+        const task=database.getTask(row.task);
+        if (!task || task.archivedAt || ["done","canceled"].includes(task.status)) continue;
+        try {
+          const result=await api.request("thread/turns/list",{threadId:row.thread,sortDirection:"desc",limit:20});
+          for (const turn of result.data) {
+            if (turn.status==="inProgress" || turn.items.some(i=>i.type==="agentMessage" && i.text?.includes("Task update")))
+              changes.push({row,turn});
+          }
+        } catch (error) { console.error("Cannot sync linked thread",row.thread,error.message); }
+      }
+      if (!database.database.isOpen) return;
+      changes.sort((a,b)=>(a.turn.completedAt??Infinity)-(b.turn.completedAt??Infinity));
+      const seen=chatDatabase();
+      try {
+        const done=seen.prepare("SELECT 1 FROM processed_turns WHERE thread=? AND turn=?");
+        for (const {row,turn} of changes) {
+          if (!done.get(row.thread,turn.id)) applyTurn(database,row,turn);
+        }
+      } finally {seen.close();}
+    } finally {busyHosts.delete(host);await api.close();}
+  }));
 }

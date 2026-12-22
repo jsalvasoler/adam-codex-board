@@ -138,7 +138,7 @@ interface TaskDetailProps {
   onOpenThread: (binding: CodexThreadBinding) => void;
   onOpenLegacyLocalThread: (threadId: string) => void;
   onLinkedChats?: (task: Task) => void;
-  onNewChat?: (task: Task) => void;
+  onNewChat?: (task: Task, review?: boolean) => void;
   onOpenInThread: (task: Task) => void;
   onDiscussComment: (task: Task, commentId: string) => Promise<void>;
   onCopy: (text: string, announcement: string) => void;
@@ -1712,7 +1712,8 @@ export function TaskDetail({
               </button>
               {onLinkedChats && <button type="button" className="detail-copy-action" disabled={openingThread}
                 onClick={() => onLinkedChats(currentTask)}>Linked chats</button>}
-              {onNewChat && <button type="button" className="detail-copy-action" disabled={openingThread} onClick={() => onNewChat(currentTask)}>New chat…</button>}
+              {onNewChat && <button type="button" className="detail-copy-action" disabled={openingThread} onClick={() => onNewChat(currentTask)}>New thread…</button>}
+              {onNewChat && <button type="button" className="detail-copy-action" disabled={openingThread} onClick={() => onNewChat(currentTask, true)}>Review PR…</button>}
               {currentTask.externalUrl && (
                 <a
                   className="detail-copy-action detail-external-action"
