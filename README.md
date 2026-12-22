@@ -15,6 +15,12 @@ codex plugin add joans-taskboard@joan-taskboard-lab
 
 Open a fresh Codex chat and ask **“Open Joan’s dashboard.”** The badge beside the dashboard title shows the running version.
 
+## Remote work while disconnected
+
+Connect the SSH host in Codex Desktop first. The dashboard uses the persistent Codex daemon on that host for remote chats, including Review PR and prompted dispatch. Once the daemon accepts a turn, you can disconnect your laptop. Keep the remote machine and daemon running. Approvals, questions and tools that depend on the laptop can still pause work.
+
+Reopen the dashboard after reconnecting to collect missed task reports. If the daemon is unavailable, reconnect the host in Codex Desktop and retry. The dashboard never falls back to a temporary SSH session. Local chats still depend on your Mac.
+
 ## Start with one task
 
 1. **Create a card.** Describe the goal and add relevant links, constraints or examples. You can also ask Codex to create it.

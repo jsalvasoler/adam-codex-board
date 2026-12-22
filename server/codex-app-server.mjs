@@ -1,3 +1,5 @@
+import { Duplex } from "node:stream";
+import WebSocket from "ws";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 
@@ -17,9 +19,10 @@ export class CodexAppServerError extends Error {
 }
 
 export class CodexAppServer {
-  constructor({ executable, commandPrefix = [], processEnv = process.env, requestTimeoutMs } = {}) {
+  constructor({ executable, commandPrefix = [], daemonProxy = false, processEnv = process.env, requestTimeoutMs } = {}) {
     this.executable = executable;
     this.commandPrefix = commandPrefix;
+    this.daemonProxy = daemonProxy;
     this.processEnv = withoutTaskboardLauncherEnvironment(processEnv);
     this.requestTimeoutMs = requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
     this.child = null;
@@ -95,16 +98,46 @@ export class CodexAppServer {
     if (this.child && this.child.exitCode === null && this.child.signalCode === null) return this.child;
 
     const starting = new Promise((resolve, reject) => {
-      const command = executableCommand(this.executable, [...this.commandPrefix, "app-server", "--stdio"]);
+      const command = executableCommand(this.executable, [...this.commandPrefix, "app-server", this.daemonProxy ? "proxy" : "--stdio"]);
       const child = spawn(command.executable, command.args, {
         env: this.processEnv,
         stdio: ["pipe", "pipe", "pipe"],
       });
       this.child = child;
       const output = { stdoutBuffer: "", stderr: "" };
-      child.stdout.setEncoding("utf8");
       child.stderr.setEncoding("utf8");
-      child.stdout.on("data", (chunk) => this.#handleStdout(child, output, chunk));
+      let ready = child;
+      if (this.daemonProxy) {
+        const stream = Duplex.from({ readable: child.stdout, writable: child.stdin });
+        // The SSH proxy carries WebSocket frames over its pipes. No TCP listener is opened.
+        const socket = new WebSocket("ws://localhost/", {
+          createConnection: () => stream,
+          perMessageDeflate: false,
+          maxPayload: MAX_STDOUT_BUFFER,
+        });
+        child.socket = socket;
+        const timer = setTimeout(() => {
+          const error = new CodexAppServerError("Daemon handshake timed out");
+          this.#handleExit(child, error);
+          reject(error);
+        }, this.requestTimeoutMs);
+        socket.once("open", () => clearTimeout(timer));
+        socket.once("close", () => clearTimeout(timer));
+        socket.on("message", data => this.#handleStdout(child, output, data.toString() + "\n"));
+        socket.on("error", error => {
+          this.#handleExit(child, error);
+          reject(error);
+        });
+        socket.once("close", () => {
+          const error = new CodexAppServerError("Daemon proxy closed");
+          this.#handleExit(child, error);
+          reject(error);
+        });
+        ready = socket;
+      } else {
+        child.stdout.setEncoding("utf8");
+        child.stdout.on("data", (chunk) => this.#handleStdout(child, output, chunk));
+      }
       child.stderr.on("data", (chunk) => {
         output.stderr = `${output.stderr}${chunk}`.slice(-STDERR_LIMIT);
       });
@@ -122,8 +155,9 @@ export class CodexAppServer {
           { code, signal },
         );
         this.#handleExit(child, error);
+        reject(error);
       });
-      child.once("spawn", () => {
+      ready.once(this.daemonProxy ? "open" : "spawn", () => {
         this.#sendRequest(child, "initialize", {
           clientInfo: {
             name: "codex-taskboard",
@@ -139,11 +173,22 @@ export class CodexAppServer {
           resolve(child);
         }, reject);
       });
+    }).catch(error => {
+      if (!this.daemonProxy) throw error;
+      throw new CodexAppServerError(
+        "Cannot connect to the persistent Codex daemon. Check SSH and connect to this host in Codex Desktop, then retry. " + error.message,
+        { cause: error },
+      );
     }).finally(() => {
       if (this.starting === starting) this.starting = null;
     });
     this.starting = starting;
     return starting;
+  }
+
+  #write(child, data, callback) {
+    if (child.socket) child.socket.send(data.trimEnd(), callback);
+    else child.stdin.write(data, callback);
   }
 
   #sendRequest(child, method, params) {
@@ -159,14 +204,14 @@ export class CodexAppServer {
       }, this.requestTimeoutMs);
       timer.unref();
       this.pending.set(id, { child, method, resolve, reject, timer });
-      child.stdin.write(`${JSON.stringify({ id, method, params })}\n`, (error) => {
+      this.#write(child, `${JSON.stringify({ id, method, params })}\n`, (error) => {
         if (error) this.#handleExit(child, error);
       });
     });
   }
 
   #sendNotification(child, method) {
-    child.stdin.write(`${JSON.stringify({ method })}\n`, (error) => {
+    this.#write(child, `${JSON.stringify({ method })}\n`, (error) => {
       if (error) this.#handleExit(child, error);
     });
   }
@@ -211,7 +256,7 @@ export class CodexAppServer {
     }
     if (typeof message?.method !== "string") return;
     if (Object.hasOwn(message, "id")) {
-      child.stdin.write(`${JSON.stringify({
+      this.#write(child, `${JSON.stringify({
         id: message.id,
         error: { code: -32601, message: `Unsupported server request '${message.method}'` },
       })}\n`, (error) => {
@@ -235,6 +280,7 @@ export class CodexAppServer {
   #handleExit(child, error) {
     if (this.terminatedChildren.has(child)) return;
     this.terminatedChildren.add(child);
+    child.socket?.terminate();
     if (this.child === child) {
       this.child = null;
       this.starting = null;

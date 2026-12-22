@@ -241,7 +241,7 @@ export async function linkedTaskChats(taskId) {
     discoverHostForks(taskId, hostId, chats.filter(chat => chat.hostId === hostId))));
   const partialErrors = results.flatMap((result, i) => {
     const name = hosts.find(host => host.id === hostIds[i])?.name || hostIds[i];
-    if (result.status === "rejected") return [`Could not refresh chats on ${name}.`];
+    if (result.status === "rejected") return [`Could not refresh chats on ${name}. ${result.reason.message}`];
     return result.value ? [`Some chat records on ${name} could not be read.`] : [];
   });
   return {...taskChatOptions(taskId), partialErrors};
@@ -262,7 +262,7 @@ export function appServer(hostId) {
     const bundled = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex";
     return new CodexAppServer({executable:existsSync(bundled) ? bundled : "codex"});
   }
-  return new CodexAppServer({executable:"/usr/bin/ssh", commandPrefix:[...sshArguments(hostId),
+  return new CodexAppServer({executable:"/usr/bin/ssh", daemonProxy:true, commandPrefix:[...sshArguments(hostId),
     'if test -x "$HOME/.codex/packages/standalone/current/bin/codex"; then c="$HOME/.codex/packages/standalone/current/bin/codex"; else c=codex; fi; exec "$c"']});
 }
 
@@ -515,7 +515,10 @@ export async function collectReports(database, force=false) {
             if (turn.status==="inProgress" || turn.items.some(i=>i.type==="agentMessage" && i.text?.includes("Task update")))
               changes.push({row,turn});
           }
-        } catch (error) { console.error("Cannot sync linked thread",row.thread,error.message); }
+        } catch (error) {
+          console.error("Cannot sync linked thread",row.thread,error.message);
+          if (!api.child) break;
+        }
       }
       if (!database.database.isOpen) return;
       changes.sort((a,b)=>(a.turn.completedAt??Infinity)-(b.turn.completedAt??Infinity));

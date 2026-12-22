@@ -1,6 +1,6 @@
 {
   "name": "joans-taskboard",
-  "version": "0.9.4",
+  "version": "0.9.5",
   "description": "One taskboard with saved Codex chats across local and SSH workspaces.",
   "mcpServers": "./.mcp.json",
   "interface": {

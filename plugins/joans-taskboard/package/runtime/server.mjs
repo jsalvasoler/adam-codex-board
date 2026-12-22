@@ -29043,7 +29043,7 @@ var require_receiver = __commonJS({
 var require_sender = __commonJS({
   "../../node_modules/ws/lib/sender.js"(exports, module) {
     "use strict";
-    var { Duplex } = __require("stream");
+    var { Duplex: Duplex2 } = __require("stream");
     var { randomFillSync } = __require("crypto");
     var {
       types: { isUint8Array }
@@ -29924,7 +29924,7 @@ var require_websocket = __commonJS({
     var net = __require("net");
     var tls = __require("tls");
     var { randomBytes: randomBytes2, createHash: createHash2 } = __require("crypto");
-    var { Duplex, Readable: Readable2 } = __require("stream");
+    var { Duplex: Duplex2, Readable: Readable2 } = __require("stream");
     var { URL: URL2 } = __require("url");
     var PerMessageDeflate2 = require_permessage_deflate();
     var Receiver2 = require_receiver();
@@ -30815,7 +30815,7 @@ var require_stream = __commonJS({
   "../../node_modules/ws/lib/stream.js"(exports, module) {
     "use strict";
     var WebSocket2 = require_websocket();
-    var { Duplex } = __require("stream");
+    var { Duplex: Duplex2 } = __require("stream");
     function emitClose(stream) {
       stream.emit("close");
     }
@@ -30833,7 +30833,7 @@ var require_stream = __commonJS({
     }
     function createWebSocketStream2(ws, options) {
       let terminateOnDestroy = true;
-      const duplex = new Duplex({
+      const duplex = new Duplex2({
         ...options,
         autoDestroy: false,
         emitClose: false,
@@ -30959,7 +30959,7 @@ var require_websocket_server = __commonJS({
     "use strict";
     var EventEmitter = __require("events");
     var http = __require("http");
-    var { Duplex } = __require("stream");
+    var { Duplex: Duplex2 } = __require("stream");
     var { createHash: createHash2 } = __require("crypto");
     var extension2 = require_extension();
     var PerMessageDeflate2 = require_permessage_deflate();
@@ -31357,7 +31357,7 @@ var require_websocket_server = __commonJS({
 // package/.codex-plugin/plugin.json
 var plugin_default = {
   name: "joans-taskboard",
-  version: "0.9.4",
+  version: "0.9.5",
   description: "One taskboard with saved Codex chats across local and SSH workspaces.",
   mcpServers: "./.mcp.json",
   interface: {
@@ -41668,6 +41668,7 @@ var import_sender = __toESM(require_sender(), 1);
 var import_subprotocol = __toESM(require_subprotocol(), 1);
 var import_websocket = __toESM(require_websocket(), 1);
 var import_websocket_server = __toESM(require_websocket_server(), 1);
+var wrapper_default = import_websocket.default;
 
 // ../../shared/codex-executable.mjs
 import { accessSync, constants } from "node:fs";
@@ -43368,6 +43369,7 @@ async function discoverAppServerAiCatalog({ appServer: appServer2, workspacePath
 }
 
 // ../../server/codex-app-server.mjs
+import { Duplex } from "node:stream";
 import { spawn as spawn2 } from "node:child_process";
 import { randomUUID as randomUUID2 } from "node:crypto";
 var DEFAULT_REQUEST_TIMEOUT_MS = 3e4;
@@ -43381,9 +43383,10 @@ var CodexAppServerError = class extends Error {
   }
 };
 var CodexAppServer = class {
-  constructor({ executable, commandPrefix = [], processEnv = process.env, requestTimeoutMs } = {}) {
+  constructor({ executable, commandPrefix = [], daemonProxy = false, processEnv = process.env, requestTimeoutMs } = {}) {
     this.executable = executable;
     this.commandPrefix = commandPrefix;
+    this.daemonProxy = daemonProxy;
     this.processEnv = withoutTaskboardLauncherEnvironment(processEnv);
     this.requestTimeoutMs = requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
     this.child = null;
@@ -43448,16 +43451,45 @@ var CodexAppServer = class {
     if (this.starting) return this.starting;
     if (this.child && this.child.exitCode === null && this.child.signalCode === null) return this.child;
     const starting2 = new Promise((resolve, reject) => {
-      const command = executableCommand(this.executable, [...this.commandPrefix, "app-server", "--stdio"]);
+      const command = executableCommand(this.executable, [...this.commandPrefix, "app-server", this.daemonProxy ? "proxy" : "--stdio"]);
       const child = spawn2(command.executable, command.args, {
         env: this.processEnv,
         stdio: ["pipe", "pipe", "pipe"]
       });
       this.child = child;
       const output2 = { stdoutBuffer: "", stderr: "" };
-      child.stdout.setEncoding("utf8");
       child.stderr.setEncoding("utf8");
-      child.stdout.on("data", (chunk) => this.#handleStdout(child, output2, chunk));
+      let ready = child;
+      if (this.daemonProxy) {
+        const stream = Duplex.from({ readable: child.stdout, writable: child.stdin });
+        const socket = new wrapper_default("ws://localhost/", {
+          createConnection: () => stream,
+          perMessageDeflate: false,
+          maxPayload: MAX_STDOUT_BUFFER
+        });
+        child.socket = socket;
+        const timer = setTimeout(() => {
+          const error62 = new CodexAppServerError("Daemon handshake timed out");
+          this.#handleExit(child, error62);
+          reject(error62);
+        }, this.requestTimeoutMs);
+        socket.once("open", () => clearTimeout(timer));
+        socket.once("close", () => clearTimeout(timer));
+        socket.on("message", (data) => this.#handleStdout(child, output2, data.toString() + "\n"));
+        socket.on("error", (error62) => {
+          this.#handleExit(child, error62);
+          reject(error62);
+        });
+        socket.once("close", () => {
+          const error62 = new CodexAppServerError("Daemon proxy closed");
+          this.#handleExit(child, error62);
+          reject(error62);
+        });
+        ready = socket;
+      } else {
+        child.stdout.setEncoding("utf8");
+        child.stdout.on("data", (chunk) => this.#handleStdout(child, output2, chunk));
+      }
       child.stderr.on("data", (chunk) => {
         output2.stderr = `${output2.stderr}${chunk}`.slice(-STDERR_LIMIT);
       });
@@ -43475,8 +43507,9 @@ var CodexAppServer = class {
           { code, signal }
         );
         this.#handleExit(child, error62);
+        reject(error62);
       });
-      child.once("spawn", () => {
+      ready.once(this.daemonProxy ? "open" : "spawn", () => {
         this.#sendRequest(child, "initialize", {
           clientInfo: {
             name: "codex-taskboard",
@@ -43492,11 +43525,21 @@ var CodexAppServer = class {
           resolve(child);
         }, reject);
       });
+    }).catch((error62) => {
+      if (!this.daemonProxy) throw error62;
+      throw new CodexAppServerError(
+        "Cannot connect to the persistent Codex daemon. Check SSH and connect to this host in Codex Desktop, then retry. " + error62.message,
+        { cause: error62 }
+      );
     }).finally(() => {
       if (this.starting === starting2) this.starting = null;
     });
     this.starting = starting2;
     return starting2;
+  }
+  #write(child, data, callback) {
+    if (child.socket) child.socket.send(data.trimEnd(), callback);
+    else child.stdin.write(data, callback);
   }
   #sendRequest(child, method, params) {
     if (!child || child !== this.child || child.exitCode !== null || child.signalCode !== null) {
@@ -43511,14 +43554,14 @@ var CodexAppServer = class {
       }, this.requestTimeoutMs);
       timer.unref();
       this.pending.set(id2, { child, method, resolve, reject, timer });
-      child.stdin.write(`${JSON.stringify({ id: id2, method, params })}
+      this.#write(child, `${JSON.stringify({ id: id2, method, params })}
 `, (error62) => {
         if (error62) this.#handleExit(child, error62);
       });
     });
   }
   #sendNotification(child, method) {
-    child.stdin.write(`${JSON.stringify({ method })}
+    this.#write(child, `${JSON.stringify({ method })}
 `, (error62) => {
       if (error62) this.#handleExit(child, error62);
     });
@@ -43562,7 +43605,7 @@ var CodexAppServer = class {
     }
     if (typeof message?.method !== "string") return;
     if (Object.hasOwn(message, "id")) {
-      child.stdin.write(`${JSON.stringify({
+      this.#write(child, `${JSON.stringify({
         id: message.id,
         error: { code: -32601, message: `Unsupported server request '${message.method}'` }
       })}
@@ -43585,6 +43628,7 @@ var CodexAppServer = class {
   #handleExit(child, error62) {
     if (this.terminatedChildren.has(child)) return;
     this.terminatedChildren.add(child);
+    child.socket?.terminate();
     if (this.child === child) {
       this.child = null;
       this.starting = null;
@@ -53173,7 +53217,7 @@ async function linkedTaskChats(taskId) {
   const results = await Promise.allSettled(hostIds.map((hostId) => discoverHostForks(taskId, hostId, chats.filter((chat) => chat.hostId === hostId))));
   const partialErrors = results.flatMap((result, i) => {
     const name = hosts.find((host) => host.id === hostIds[i])?.name || hostIds[i];
-    if (result.status === "rejected") return [`Could not refresh chats on ${name}.`];
+    if (result.status === "rejected") return [`Could not refresh chats on ${name}. ${result.reason.message}`];
     return result.value ? [`Some chat records on ${name} could not be read.`] : [];
   });
   return { ...taskChatOptions(taskId), partialErrors };
@@ -53207,7 +53251,7 @@ function appServer(hostId) {
     const bundled = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex";
     return new CodexAppServer({ executable: existsSync(bundled) ? bundled : "codex" });
   }
-  return new CodexAppServer({ executable: "/usr/bin/ssh", commandPrefix: [
+  return new CodexAppServer({ executable: "/usr/bin/ssh", daemonProxy: true, commandPrefix: [
     ...sshArguments(hostId),
     'if test -x "$HOME/.codex/packages/standalone/current/bin/codex"; then c="$HOME/.codex/packages/standalone/current/bin/codex"; else c=codex; fi; exec "$c"'
   ] });
@@ -53483,6 +53527,7 @@ async function collectReports(database, force = false) {
           }
         } catch (error62) {
           console.error("Cannot sync linked thread", row.thread, error62.message);
+          if (!api.child) break;
         }
       }
       if (!database.database.isOpen) return;
