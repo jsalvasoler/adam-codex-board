@@ -102,6 +102,46 @@ export function taskChatOptions(taskId) {
   } finally { db.close(); }
 }
 
+function chatName(thread) {
+  const agent = thread.source?.subAgent?.thread_spawn;
+  const nickname = thread.agentNickname || agent?.agent_nickname;
+  const role = thread.agentRole || agent?.agent_path?.split("/").pop();
+  return thread.name?.trim() || (nickname && [nickname,role].filter(Boolean).join(" · "));
+}
+
+function rememberChatName(db,taskId,hostId,thread) {
+  const name = chatName(thread);
+  const preview = thread.preview?.trim().slice(0,120);
+  if (!name && !preview) return;
+  db.prepare(`INSERT INTO task_chat_lineage (task,host,thread,parent,title,cwd)
+    VALUES (?,?,?,?,?,?) ON CONFLICT(task,host,thread) DO UPDATE SET
+    title=COALESCE(?,title,excluded.title), parent=COALESCE(excluded.parent,parent)`)
+    .run(taskId,hostId,thread.id,thread.forkedFromId ?? null,name || preview,thread.cwd,name || null);
+}
+
+// Return linked names before the much slower search for unlinked forks.
+export async function refreshChatNames(taskId) {
+  const {chats} = taskChatOptions(taskId);
+  await Promise.all([...new Set(chats.map(c=>c.hostId))].map(async hostId=>{
+    const api=appServer(hostId);
+    try {
+      const linked=chats.filter(c=>c.hostId===hostId);
+      for (let i=0;i<linked.length;i+=8) {
+        const results=await Promise.allSettled(linked.slice(i,i+8).map(({threadId})=>
+          api.request("thread/read",{threadId,includeTurns:false})));
+        const db=chatDatabase();
+        try {
+          for (const result of results) {
+            if (result.status==="fulfilled") rememberChatName(db,taskId,hostId,result.value.thread);
+          }
+        } finally {db.close();}
+        if (results.every(r=>r.status==="rejected") && !api.child) break;
+      }
+    } finally {await api.close();}
+  }));
+  return taskChatOptions(taskId);
+}
+
 // Indexed thread/list rows may omit ancestry. thread/read returns the persisted
 // fork source. It is immutable, so reuse each successful lookup on later refreshes.
 const forkParents = new Map();
@@ -152,7 +192,8 @@ async function discoverHostForks(taskId, hostId, roots) {
         }
         try {
           const result = await api.request("thread/read", {threadId:thread.id, includeTurns:false});
-          const {id, cwd, name, forkedFromId, preview} = result.thread;
+          const {id, cwd, forkedFromId, preview} = result.thread;
+          const name = chatName(result.thread);
           const row = {thread:{id, cwd, name, preview:preview?.slice(0,120)}, parent:forkedFromId};
           index.set(id, row);
           forkParents.set(key, row);
@@ -172,11 +213,11 @@ async function discoverHostForks(taskId, hostId, roots) {
   try {
     const save = db.prepare(`INSERT INTO task_chat_lineage (task, host, thread, parent, title, cwd)
       VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(task,host,thread) DO UPDATE
-      SET parent=COALESCE(excluded.parent,parent), title=excluded.title, cwd=excluded.cwd`);
+      SET parent=COALESCE(excluded.parent,parent), title=COALESCE(title,excluded.title), cwd=excluded.cwd`);
     for (const id of pending) {
       for (const child of children.get(id) ?? []) pending.add(child);
       const row = index.get(id);
-      if (row) save.run(taskId, hostId, id, row.parent ?? null, row.thread.name || row.thread.preview?.slice(0,120) || null, row.thread.cwd);
+      if (row) save.run(taskId, hostId, id, row.parent ?? null, chatName(row.thread) || row.thread.preview?.slice(0,120) || null, row.thread.cwd);
     }
   } finally { db.close(); }
   return unreadable;
@@ -201,7 +242,7 @@ function sshArguments(hostId) {
   if (!/^[a-z0-9][a-z0-9._-]*$/i.test(ssh ?? "")) throw new Error("No configured SSH destination for this project.");
   const sockets=path.join(home,".codex","joan-board-ssh");
   mkdirSync(sockets,{mode:0o700,recursive:true});
-  return ["-T","-o","ControlMaster=auto","-o","ControlPersist=90","-o","ControlPath="+sockets+"/%C","-o","BatchMode=yes","-o","ConnectTimeout=8",
+  return ["-T","-o","ControlMaster=auto","-o","ControlPersist=90","-o","ControlPath="+sockets+"/%C","-o","BatchMode=yes","-o","ConnectTimeout=20",
     ...(host.sshPort ? ["-p",String(host.sshPort)] : []), ...(host.identity ? ["-i",host.identity] : []), "--",ssh];
 }
 
@@ -310,7 +351,7 @@ export async function taskChat({taskId, hostId, threadId, projectId, cwd, commen
       cwd=thread.cwd;
       const links=chatDatabase();
       const managed=links.prepare("SELECT 1 FROM report_threads WHERE thread=? AND task=? AND host=?").get(threadId,taskId,hostId);
-      links.close();
+      try { rememberChatName(links,taskId,hostId,thread); } finally { links.close(); }
       if (managed) await prepareContext(hostId,threadId,taskId,task,commentId);
       if (saved.cwd && thread.cwd !== saved.cwd) {
         const same = await api.request("command/exec", {command:["test", saved.cwd, "-ef", thread.cwd]});
@@ -345,6 +386,7 @@ export async function taskChat({taskId, hostId, threadId, projectId, cwd, commen
       try {
         db.prepare("INSERT INTO task_chats (task, host, cwd, thread, project) VALUES (?, ?, ?, ?, ?)")
           .run(taskId, hostId, cwd, threadId, projectId);
+        rememberChatName(db,taskId,hostId,{id:threadId,cwd,name:task.title});
         db.prepare("INSERT OR REPLACE INTO selections VALUES (?,?,?)").run(taskId,hostId,source);
         db.prepare("INSERT INTO report_threads VALUES (?,?,?)").run(threadId,hostId,taskId);
       } finally { db.close(); }

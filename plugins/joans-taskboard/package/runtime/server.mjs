@@ -31357,7 +31357,7 @@ var require_websocket_server = __commonJS({
 // package/.codex-plugin/plugin.json
 var plugin_default = {
   name: "joans-taskboard",
-  version: "0.9.0",
+  version: "0.9.1",
   description: "One taskboard with saved Codex chats across local and SSH workspaces.",
   mcpServers: "./.mcp.json",
   interface: {
@@ -53035,6 +53035,44 @@ function taskChatOptions(taskId) {
     db.close();
   }
 }
+function chatName(thread) {
+  const agent = thread.source?.subAgent?.thread_spawn;
+  const nickname = thread.agentNickname || agent?.agent_nickname;
+  const role = thread.agentRole || agent?.agent_path?.split("/").pop();
+  return thread.name?.trim() || nickname && [nickname, role].filter(Boolean).join(" \xB7 ");
+}
+function rememberChatName(db, taskId, hostId, thread) {
+  const name = chatName(thread);
+  const preview = thread.preview?.trim().slice(0, 120);
+  if (!name && !preview) return;
+  db.prepare(`INSERT INTO task_chat_lineage (task,host,thread,parent,title,cwd)
+    VALUES (?,?,?,?,?,?) ON CONFLICT(task,host,thread) DO UPDATE SET
+    title=COALESCE(?,title,excluded.title), parent=COALESCE(excluded.parent,parent)`).run(taskId, hostId, thread.id, thread.forkedFromId ?? null, name || preview, thread.cwd, name || null);
+}
+async function refreshChatNames(taskId) {
+  const { chats } = taskChatOptions(taskId);
+  await Promise.all([...new Set(chats.map((c) => c.hostId))].map(async (hostId) => {
+    const api = appServer(hostId);
+    try {
+      const linked = chats.filter((c) => c.hostId === hostId);
+      for (let i = 0; i < linked.length; i += 8) {
+        const results = await Promise.allSettled(linked.slice(i, i + 8).map(({ threadId }) => api.request("thread/read", { threadId, includeTurns: false })));
+        const db = chatDatabase();
+        try {
+          for (const result of results) {
+            if (result.status === "fulfilled") rememberChatName(db, taskId, hostId, result.value.thread);
+          }
+        } finally {
+          db.close();
+        }
+        if (results.every((r2) => r2.status === "rejected") && !api.child) break;
+      }
+    } finally {
+      await api.close();
+    }
+  }));
+  return taskChatOptions(taskId);
+}
 var forkParents = /* @__PURE__ */ new Map();
 async function discoverHostForks(taskId, hostId, roots) {
   const api = appServer(hostId);
@@ -53083,7 +53121,8 @@ async function discoverHostForks(taskId, hostId, roots) {
         }
         try {
           const result = await api.request("thread/read", { threadId: thread.id, includeTurns: false });
-          const { id: id2, cwd, name, forkedFromId, preview } = result.thread;
+          const { id: id2, cwd, forkedFromId, preview } = result.thread;
+          const name = chatName(result.thread);
           const row = { thread: { id: id2, cwd, name, preview: preview?.slice(0, 120) }, parent: forkedFromId };
           index.set(id2, row);
           forkParents.set(key, row);
@@ -53106,11 +53145,11 @@ async function discoverHostForks(taskId, hostId, roots) {
   try {
     const save = db.prepare(`INSERT INTO task_chat_lineage (task, host, thread, parent, title, cwd)
       VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(task,host,thread) DO UPDATE
-      SET parent=COALESCE(excluded.parent,parent), title=excluded.title, cwd=excluded.cwd`);
+      SET parent=COALESCE(excluded.parent,parent), title=COALESCE(title,excluded.title), cwd=excluded.cwd`);
     for (const id2 of pending) {
       for (const child of children.get(id2) ?? []) pending.add(child);
       const row = index.get(id2);
-      if (row) save.run(taskId, hostId, id2, row.parent ?? null, row.thread.name || row.thread.preview?.slice(0, 120) || null, row.thread.cwd);
+      if (row) save.run(taskId, hostId, id2, row.parent ?? null, chatName(row.thread) || row.thread.preview?.slice(0, 120) || null, row.thread.cwd);
     }
   } finally {
     db.close();
@@ -53145,7 +53184,7 @@ function sshArguments(hostId) {
     "-o",
     "BatchMode=yes",
     "-o",
-    "ConnectTimeout=8",
+    "ConnectTimeout=20",
     ...host.sshPort ? ["-p", String(host.sshPort)] : [],
     ...host.identity ? ["-i", host.identity] : [],
     "--",
@@ -53262,7 +53301,11 @@ async function taskChat({ taskId, hostId, threadId, projectId, cwd, commentId, r
       cwd = thread.cwd;
       const links = chatDatabase();
       const managed = links.prepare("SELECT 1 FROM report_threads WHERE thread=? AND task=? AND host=?").get(threadId, taskId, hostId);
-      links.close();
+      try {
+        rememberChatName(links, taskId, hostId, thread);
+      } finally {
+        links.close();
+      }
       if (managed) await prepareContext(hostId, threadId, taskId, task, commentId);
       if (saved.cwd && thread.cwd !== saved.cwd) {
         const same = await api.request("command/exec", { command: ["test", saved.cwd, "-ef", thread.cwd] });
@@ -53302,6 +53345,7 @@ async function taskChat({ taskId, hostId, threadId, projectId, cwd, commentId, r
       const db = chatDatabase();
       try {
         db.prepare("INSERT INTO task_chats (task, host, cwd, thread, project) VALUES (?, ?, ?, ?, ?)").run(taskId, hostId, cwd, threadId, projectId);
+        rememberChatName(db, taskId, hostId, { id: threadId, cwd, name: task.title });
         db.prepare("INSERT OR REPLACE INTO selections VALUES (?,?,?)").run(taskId, hostId, source);
         db.prepare("INSERT INTO report_threads VALUES (?,?,?)").run(threadId, hostId, taskId);
       } finally {
@@ -53499,11 +53543,11 @@ server.registerTool("copy_to_clipboard", {
 });
 var id = external_exports.string().min(1);
 server.registerTool("task_chat_options", {
-  inputSchema: { taskId: id, discoverForks: external_exports.boolean().optional() },
+  inputSchema: { taskId: id, refreshNames: external_exports.boolean().optional(), discoverForks: external_exports.boolean().optional() },
   _meta: appOnly
-}, async ({ taskId, discoverForks }) => {
+}, async ({ taskId, refreshNames, discoverForks }) => {
   await boardOrigin();
-  return { content: [], structuredContent: discoverForks ? await linkedTaskChats(taskId) : taskChatOptions(taskId) };
+  return { content: [], structuredContent: refreshNames ? await refreshChatNames(taskId) : discoverForks ? await linkedTaskChats(taskId) : taskChatOptions(taskId) };
 });
 server.registerTool("chat_projects", {
   inputSchema: { hostId: id },

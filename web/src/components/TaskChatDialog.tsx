@@ -34,6 +34,9 @@ export function TaskChatDialog({ taskId, options: initialOptions, title, review,
       pending = true;
       setRefreshing(true);
       try {
+        const named = await window.taskboardPanel!.call<ChatOptions>("task_chat_options", {taskId, refreshNames:true});
+        if (!active) return;
+        setOptions(named);
         const latest = await window.taskboardPanel!.call<ChatOptions>("task_chat_options", {taskId, discoverForks:true});
         if (active) { setOptions(latest); setRefreshError(""); }
       } catch (e) {
@@ -120,9 +123,9 @@ export function TaskChatDialog({ taskId, options: initialOptions, title, review,
           const host = options.hosts.find(entry => entry.id === chat.hostId);
           return <button key={chat.hostId + chat.threadId} type="button" className="linked-chat-row"
             title={chat.cwd} disabled={opening} onClick={() => void open({hostId:chat.hostId, threadId:chat.threadId})}>
-            <strong>{chat.title || `Chat ${chat.threadId.slice(-8)}`}</strong>
+            <strong>{chat.title || (refreshing ? "Loading chat name…" : "Chat name unavailable")}</strong>
             <span>{host?.name || chat.hostId} · {chat.threadId.slice(-8)}</span>
-            {chat.parentThreadId && <span>Fork of {parent && parent.title || chat.parentThreadId.slice(-8)}</span>}
+            {chat.parentThreadId && <span>From {parent && parent.title || chat.parentThreadId.slice(-8)}</span>}
           </button>;
         })}
       </div>
