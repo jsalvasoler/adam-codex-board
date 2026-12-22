@@ -31357,7 +31357,7 @@ var require_websocket_server = __commonJS({
 // package/.codex-plugin/plugin.json
 var plugin_default = {
   name: "joans-taskboard",
-  version: "0.9.2",
+  version: "0.9.3",
   description: "One taskboard with saved Codex chats across local and SSH workspaces.",
   mcpServers: "./.mcp.json",
   interface: {
