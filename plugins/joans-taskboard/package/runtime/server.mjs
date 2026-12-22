@@ -31357,7 +31357,7 @@ var require_websocket_server = __commonJS({
 // package/.codex-plugin/plugin.json
 var plugin_default = {
   name: "joans-taskboard",
-  version: "0.9.1",
+  version: "0.9.2",
   description: "One taskboard with saved Codex chats across local and SSH workspaces.",
   mcpServers: "./.mcp.json",
   interface: {
@@ -52986,6 +52986,8 @@ function chatDatabase() {
     CREATE TABLE IF NOT EXISTS task_chats (
       task TEXT NOT NULL, host TEXT NOT NULL, cwd TEXT NOT NULL, thread TEXT NOT NULL,
       project TEXT NOT NULL, PRIMARY KEY(task,host,thread));
+    CREATE TABLE IF NOT EXISTS chat_subagents (
+      host TEXT NOT NULL, thread TEXT NOT NULL, PRIMARY KEY(host,thread));
     CREATE TABLE IF NOT EXISTS task_chat_lineage (
       task TEXT NOT NULL, host TEXT NOT NULL, thread TEXT NOT NULL,
       parent TEXT, title TEXT, cwd TEXT NOT NULL, PRIMARY KEY(task,host,thread))`);
@@ -53009,7 +53011,7 @@ function workspaceOptions(taskId) {
     db.close();
   }
 }
-function taskChatOptions(taskId) {
+function taskChatOptions(taskId, { includeSubagents = false } = {}) {
   const task = loadTask(taskId);
   const db = chatDatabase();
   try {
@@ -53024,10 +53026,11 @@ function taskChatOptions(taskId) {
       FROM task_chat_lineage WHERE task=? ORDER BY rowid`).all(taskId);
     const metadata = new Map(lineage.map((row) => [JSON.stringify([row.hostId, row.threadId]), row]));
     chats.push(...lineage);
+    const hidden = db.prepare("SELECT 1 FROM chat_subagents WHERE host=? AND thread=?");
     const seen = /* @__PURE__ */ new Set();
     return { ...workspaceOptions(taskId), chats: chats.filter((chat) => {
       const key = JSON.stringify([chat.hostId, chat.threadId]);
-      if (seen.has(key)) return false;
+      if (seen.has(key) || !includeSubagents && hidden.get(chat.hostId, chat.threadId)) return false;
       seen.add(key);
       return true;
     }).map((chat) => ({ ...metadata.get(JSON.stringify([chat.hostId, chat.threadId])), ...chat })) };
@@ -53035,14 +53038,15 @@ function taskChatOptions(taskId) {
     db.close();
   }
 }
-function chatName(thread) {
-  const agent = thread.source?.subAgent?.thread_spawn;
-  const nickname = thread.agentNickname || agent?.agent_nickname;
-  const role = thread.agentRole || agent?.agent_path?.split("/").pop();
-  return thread.name?.trim() || nickname && [nickname, role].filter(Boolean).join(" \xB7 ");
+function isSubagent(thread) {
+  return Boolean(thread.parentThreadId || thread.source?.subAgent || thread.source === "subAgent");
+}
+function hideSubagent(db, hostId, threadId) {
+  db.prepare("INSERT OR IGNORE INTO chat_subagents(host,thread) VALUES (?,?)").run(hostId, threadId);
 }
 function rememberChatName(db, taskId, hostId, thread) {
-  const name = chatName(thread);
+  if (isSubagent(thread)) return hideSubagent(db, hostId, thread.id);
+  const name = thread.name?.trim();
   const preview = thread.preview?.trim().slice(0, 120);
   if (!name && !preview) return;
   db.prepare(`INSERT INTO task_chat_lineage (task,host,thread,parent,title,cwd)
@@ -53116,14 +53120,17 @@ async function discoverHostForks(taskId, hostId, roots) {
         const key = JSON.stringify([hostId, thread.id]);
         const cached2 = forkParents.get(key);
         if (cached2) {
-          index.set(thread.id, { thread: thread.cwd ? thread : cached2.thread, parent: cached2.parent });
+          index.set(thread.id, cached2);
           return;
         }
         try {
           const result = await api.request("thread/read", { threadId: thread.id, includeTurns: false });
           const { id: id2, cwd, forkedFromId, preview } = result.thread;
-          const name = chatName(result.thread);
-          const row = { thread: { id: id2, cwd, name, preview: preview?.slice(0, 120) }, parent: forkedFromId };
+          const row = {
+            thread: { id: id2, cwd, name: result.thread.name, preview: preview?.slice(0, 120) },
+            parent: forkedFromId,
+            subagent: isSubagent(result.thread)
+          };
           index.set(id2, row);
           forkParents.set(key, row);
         } catch {
@@ -53149,7 +53156,11 @@ async function discoverHostForks(taskId, hostId, roots) {
     for (const id2 of pending) {
       for (const child of children.get(id2) ?? []) pending.add(child);
       const row = index.get(id2);
-      if (row) save.run(taskId, hostId, id2, row.parent ?? null, chatName(row.thread) || row.thread.preview?.slice(0, 120) || null, row.thread.cwd);
+      if (row?.subagent) {
+        hideSubagent(db, hostId, id2);
+        continue;
+      }
+      if (row) save.run(taskId, hostId, id2, row.parent ?? null, row.thread.name?.trim() || row.thread.preview?.slice(0, 120) || null, row.thread.cwd);
     }
   } finally {
     db.close();
@@ -53295,7 +53306,7 @@ async function taskChat({ taskId, hostId, threadId, projectId, cwd, commentId, r
   let running = false;
   try {
     if (threadId) {
-      const saved = taskChatOptions(taskId).chats.find((chat) => chat.threadId === threadId && chat.hostId === hostId);
+      const saved = taskChatOptions(taskId, { includeSubagents: true }).chats.find((chat) => chat.threadId === threadId && chat.hostId === hostId);
       if (!saved) throw new Error("This chat is not linked to this task on the selected host.");
       const { thread } = await api.request("thread/read", { threadId });
       cwd = thread.cwd;

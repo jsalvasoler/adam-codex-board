@@ -55,6 +55,8 @@ function chatDatabase() {
     CREATE TABLE IF NOT EXISTS task_chats (
       task TEXT NOT NULL, host TEXT NOT NULL, cwd TEXT NOT NULL, thread TEXT NOT NULL,
       project TEXT NOT NULL, PRIMARY KEY(task,host,thread));
+    CREATE TABLE IF NOT EXISTS chat_subagents (
+      host TEXT NOT NULL, thread TEXT NOT NULL, PRIMARY KEY(host,thread));
     CREATE TABLE IF NOT EXISTS task_chat_lineage (
       task TEXT NOT NULL, host TEXT NOT NULL, thread TEXT NOT NULL,
       parent TEXT, title TEXT, cwd TEXT NOT NULL, PRIMARY KEY(task,host,thread))`);
@@ -77,7 +79,7 @@ export function workspaceOptions(taskId) {
   } finally { db.close(); }
 }
 
-export function taskChatOptions(taskId) {
+export function taskChatOptions(taskId, {includeSubagents=false}={}) {
   const task = loadTask(taskId);
   const db = chatDatabase();
   try {
@@ -92,25 +94,30 @@ export function taskChatOptions(taskId) {
       FROM task_chat_lineage WHERE task=? ORDER BY rowid`).all(taskId);
     const metadata = new Map(lineage.map(row => [JSON.stringify([row.hostId,row.threadId]), row]));
     chats.push(...lineage);
+    const hidden = db.prepare("SELECT 1 FROM chat_subagents WHERE host=? AND thread=?");
     const seen = new Set();
     return {...workspaceOptions(taskId), chats:chats.filter(chat => {
       const key = JSON.stringify([chat.hostId, chat.threadId]);
-      if (seen.has(key)) return false;
+      if (seen.has(key) || (!includeSubagents && hidden.get(chat.hostId,chat.threadId))) return false;
       seen.add(key);
       return true;
     }).map(chat => ({...metadata.get(JSON.stringify([chat.hostId, chat.threadId])), ...chat}))};
   } finally { db.close(); }
 }
 
-function chatName(thread) {
-  const agent = thread.source?.subAgent?.thread_spawn;
-  const nickname = thread.agentNickname || agent?.agent_nickname;
-  const role = thread.agentRole || agent?.agent_path?.split("/").pop();
-  return thread.name?.trim() || (nickname && [nickname,role].filter(Boolean).join(" · "));
+// Codex also sets forkedFromId on spawned agents. Only parentThreadId and
+// the subAgent source distinguish them from regular user-created forks.
+function isSubagent(thread) {
+  return Boolean(thread.parentThreadId || thread.source?.subAgent || thread.source === "subAgent");
+}
+
+function hideSubagent(db,hostId,threadId) {
+  db.prepare("INSERT OR IGNORE INTO chat_subagents(host,thread) VALUES (?,?)").run(hostId,threadId);
 }
 
 function rememberChatName(db,taskId,hostId,thread) {
-  const name = chatName(thread);
+  if (isSubagent(thread)) return hideSubagent(db,hostId,thread.id);
+  const name = thread.name?.trim();
   const preview = thread.preview?.trim().slice(0,120);
   if (!name && !preview) return;
   db.prepare(`INSERT INTO task_chat_lineage (task,host,thread,parent,title,cwd)
@@ -187,14 +194,14 @@ async function discoverHostForks(taskId, hostId, roots) {
         const key = JSON.stringify([hostId, thread.id]);
         const cached = forkParents.get(key);
         if (cached) {
-          index.set(thread.id, {thread:thread.cwd ? thread : cached.thread, parent:cached.parent});
+          index.set(thread.id, cached);
           return;
         }
         try {
           const result = await api.request("thread/read", {threadId:thread.id, includeTurns:false});
           const {id, cwd, forkedFromId, preview} = result.thread;
-          const name = chatName(result.thread);
-          const row = {thread:{id, cwd, name, preview:preview?.slice(0,120)}, parent:forkedFromId};
+          const row = {thread:{id, cwd, name:result.thread.name, preview:preview?.slice(0,120)},
+            parent:forkedFromId, subagent:isSubagent(result.thread)};
           index.set(id, row);
           forkParents.set(key, row);
         } catch { unreadable = true; }
@@ -217,7 +224,11 @@ async function discoverHostForks(taskId, hostId, roots) {
     for (const id of pending) {
       for (const child of children.get(id) ?? []) pending.add(child);
       const row = index.get(id);
-      if (row) save.run(taskId, hostId, id, row.parent ?? null, chatName(row.thread) || row.thread.preview?.slice(0,120) || null, row.thread.cwd);
+      if (row?.subagent) {
+        hideSubagent(db,hostId,id);
+        continue;
+      }
+      if (row) save.run(taskId, hostId, id, row.parent ?? null, row.thread.name?.trim() || row.thread.preview?.slice(0,120) || null, row.thread.cwd);
     }
   } finally { db.close(); }
   return unreadable;
@@ -345,7 +356,7 @@ export async function taskChat({taskId, hostId, threadId, projectId, cwd, commen
   let running = false;
   try {
     if (threadId) {
-      const saved = taskChatOptions(taskId).chats.find(chat => chat.threadId === threadId && chat.hostId === hostId);
+      const saved = taskChatOptions(taskId,{includeSubagents:true}).chats.find(chat => chat.threadId === threadId && chat.hostId === hostId);
       if (!saved) throw new Error("This chat is not linked to this task on the selected host.");
       const {thread} = await api.request("thread/read", {threadId});
       cwd=thread.cwd;
