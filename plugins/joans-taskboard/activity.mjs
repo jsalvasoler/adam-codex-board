@@ -1,3 +1,5 @@
+import { backgroundMarker } from "./task-context.mjs";
+
 // A task link, an active turn and permission to publish are independent.
 const busy = new Set();
 const lastSync = new Map();
@@ -36,8 +38,10 @@ function reportPreference(turn) {
   for (const item of turn.items) {
     if (item.type!=="userMessage") continue;
     for (const part of item.content ?? []) {
-      if (part.type!=="text") continue;
-      const text=part.text.replace(/^.*\[\$manage-taskboard\].*Read the skill and adjacent task\.json before work\.\s*/,"").trim();
+      if (part.type!=="text" || part.text.startsWith(backgroundMarker)) continue;
+      const text=part.text
+        .replace(/^\[\$manage-taskboard\]\([^\n]*\/SKILL\.md\) · Read the skill\.[^\n]*\n/,"")
+        .replace(/^.*\[\$manage-taskboard\].*Read the skill and adjacent task\.json before work\.\s*/,"").trim();
       if (/^(?:\/report cancel|cancel (?:the )?task report|do not (?:report|post) (?:back )?to the task)[.!]?$/i.test(text)) preference=false;
       else if (/^\/report(?:\s|$)/i.test(text) ||
         /^(?:please )?(?:post|publish|add|send) (?:this|that|these findings|the findings|(?:a |the )?(?:summary|report|results?)) (?:as a comment )?(?:to|on|in) (?:the |this )?(?:task|card|board)[.!]?$/i.test(text) ||

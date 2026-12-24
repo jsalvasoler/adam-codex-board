@@ -88,7 +88,8 @@ server.registerTool("chat_projects", {
   inputSchema:{hostId:id}, _meta:appOnly,
 }, async ({hostId}) => ({content:[], structuredContent:await chatProjects(hostId)}));
 server.registerTool("set_chat_options", {
-  inputSchema:{taskId:id,hostId:id,threadId:id,readTurnId:id.optional(),adopt:z.boolean().optional(),reportBack:z.boolean().optional()},
+  inputSchema:{taskId:id,hostId:id,threadId:id,readTurnId:id.optional(),adopt:z.boolean().optional(),reportBack:z.boolean().optional(),
+    commentId:id.nullable().optional(),refreshContext:z.boolean().optional()},
   _meta:appOnly,
 },async selection=>{
   await boardOrigin();
@@ -96,7 +97,7 @@ server.registerTool("set_chat_options", {
 });
 server.registerTool("open_board_task_chat", {
   description:"Open a saved chat or start one in the selected host and workspace.",
-  inputSchema:{taskId:id, hostId:id, threadId:id.optional(), readTurnId:id.optional(), projectId:id.optional(), cwd:id.optional(), commentId:id.optional(), review:z.boolean().optional(), useWorktree:z.boolean().optional(),reportBack:z.boolean().optional()},
+  inputSchema:{taskId:id, hostId:id, threadId:id.optional(), readTurnId:id.optional(), projectId:id.optional(), cwd:id.optional(), commentId:id.nullable().optional(), review:z.boolean().optional(), useWorktree:z.boolean().optional(),reportBack:z.boolean().optional()},
   _meta:appOnly,
 }, async selection => {
   await boardOrigin();
@@ -112,7 +113,7 @@ server.registerTool("task_workspaces", {
 });
 server.registerTool("dispatch_task", {
   description:"Only on explicit request. Create a linked task thread. Omit prompt and review to leave idle. Supply a prompt to run or review=true for a PR review. Use reportBack=true only when asked to publish one final task comment. Default chat only.",
-  inputSchema:{taskId:id,hostId:id,projectId:id,cwd:id,prompt:id.optional(),review:z.boolean().optional(),useWorktree:z.boolean().optional(),reportBack:z.boolean().optional()},
+  inputSchema:{taskId:id,hostId:id,projectId:id,cwd:id,commentId:id.optional(),prompt:id.optional(),review:z.boolean().optional(),useWorktree:z.boolean().optional(),reportBack:z.boolean().optional()},
 },async selection=>{
   await boardOrigin();
   const chat=await openTaskChat(selection);

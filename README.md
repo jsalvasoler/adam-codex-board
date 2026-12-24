@@ -65,6 +65,18 @@ You can also manage the board by prompt. Try these in Codex.
 
 > Move the task to Done and add a comment linking the fix.
 
+## Gather context by prompt
+
+> Gather context for this card from the linked discussion. Preview the decision, rationale and open questions.
+
+> Create a task from these notes, or refresh its brief if the source is already linked. Keep my wording.
+
+The bundled skill uses the supplied material and approved links to draft a **Task brief** in the description. A preview stays in chat. A direct request to create or update saves the brief without another confirmation. It separates proposals from decisions, cites dated evidence and flags unknowns. Gathering leaves the discussion intact and starts no work. Task reports remain opt-in.
+
+**New thread** includes the task background inline and waits for your first prompt. The selected host receives the description, comments with authors and timestamps, selected comment, report preference and skill instructions. Snapshots over 16 KiB use the full `task.json` on that host instead of embedding the discussion in the chat. Earlier chat transcripts and linked pages are excluded.
+
+After a card edit, reopen the chat through the board when the agent is idle. Each chat keeps its own selected comment. If another client holds the chat open, the board updates the file and retries inline delivery on the next writable reopen. Opening a chat directly from the Codex sidebar skips this refresh.
+
 ## Choose where work runs
 
 | Action | Default workspace | What happens when you confirm |

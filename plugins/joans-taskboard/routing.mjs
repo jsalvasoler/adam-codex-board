@@ -1,3 +1,4 @@
+import { buildTaskContext, buildTaskReference, buildTaskTurn } from "./task-context.mjs";
 import { collectActivity, observeTurnEvent, readActivity, pendingTurn } from "./activity.mjs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -27,19 +28,19 @@ function connections() {
   return [...new Map(rows.map(h => [h.hostId,h])).values()];
 }
 
-function loadTask(taskId, commentId) {
+export function loadTask(taskId, commentId, allowDeleted=false) {
   const board = new DatabaseSync(boardFile, {readOnly:true});
   try {
-    const task = board.prepare(`SELECT description, status, identifier || ' · ' || title AS title, thread_id AS threadId,
+    const task = board.prepare(`SELECT description, status, creator_name AS author, creator_type AS authorType, created_at, updated_at, identifier || ' · ' || title AS title, thread_id AS threadId,
       COALESCE(thread_codex_host_id, 'local') AS hostId, thread_workspace_path AS cwd
       FROM tasks WHERE id=?`).get(taskId);
     if (!task) throw new Error("This task could not be found.");
-    if (commentId) {
-      const comment = board.prepare("SELECT body FROM comments WHERE id=? AND task_id=?").get(commentId,taskId);
-      if (!comment) throw new Error("The selected comment does not belong to this task.");
-      task.comment = comment.body;
+    task.comments = board.prepare(`SELECT id, body, author_name AS author, author_type AS authorType, created_at, updated_at
+      FROM comments WHERE task_id=? ORDER BY created_at,id`).all(taskId);
+    if (commentId != null && !task.comments.some(comment=>comment.id===commentId)) {
+      if (!allowDeleted) throw new Error("The selected comment does not belong to this task.");
+      task.commentDeleted = true;
     }
-    task.comments = board.prepare("SELECT id, body, created_at FROM comments WHERE task_id=? ORDER BY created_at").all(taskId);
     task.commentChats = board.prepare(`SELECT thread_id AS threadId,
       COALESCE(thread_codex_host_id, 'local') AS hostId, COALESCE(thread_workspace_path, '') AS cwd
       FROM comments WHERE task_id=? AND thread_id IS NOT NULL ORDER BY created_at DESC`).all(taskId);
@@ -57,6 +58,9 @@ function chatDatabase() {
       report_back INTEGER DEFAULT 0, preference_at INTEGER DEFAULT 0,
       state TEXT DEFAULT 'idle', unread INTEGER DEFAULT 0, result_turn TEXT, preview TEXT,
       async_question INTEGER DEFAULT 0, updated INTEGER, read_revision TEXT, checked INTEGER DEFAULT 0,
+      PRIMARY KEY(task,host,thread));
+    CREATE TABLE IF NOT EXISTS chat_context (
+      task TEXT, host TEXT, thread TEXT, comment_id TEXT, revision TEXT,
       PRIMARY KEY(task,host,thread));
     CREATE TABLE IF NOT EXISTS selections (task TEXT PRIMARY KEY, host TEXT, cwd TEXT);
     CREATE TABLE IF NOT EXISTS processed_turns (thread TEXT, turn TEXT, PRIMARY KEY(thread,turn));
@@ -126,6 +130,7 @@ export function taskChatOptions(taskId, {includeSubagents=false}={}) {
     const seen = new Set();
     const activities=readActivity(db)[taskId] ?? [];
     const managed=db.prepare("SELECT 1 FROM report_threads WHERE task=? AND host=? AND thread=?");
+    const selection=db.prepare("SELECT comment_id FROM chat_context WHERE task=? AND host=? AND thread=?");
     return {...workspaceOptions(taskId), chats:chats.filter(chat => {
       const key = JSON.stringify([chat.hostId, chat.threadId]);
       if (seen.has(key) || (!includeSubagents && hidden.get(chat.hostId,chat.threadId))) return false;
@@ -134,6 +139,7 @@ export function taskChatOptions(taskId, {includeSubagents=false}={}) {
     }).map(chat => {
       const activity=activities.find(a=>a.hostId===chat.hostId && a.threadId===chat.threadId);
       return {...metadata.get(JSON.stringify([chat.hostId, chat.threadId])), ...chat,activity,
+        commentId:selection.get(taskId,chat.hostId,chat.threadId)?.comment_id,
         managed:Boolean(managed.get(taskId,chat.hostId,chat.threadId)),reportBack:activity?.reportBack ?? false};
     })};
   } finally { db.close(); }
@@ -391,8 +397,8 @@ export async function taskChat({taskId, hostId, threadId, projectId, cwd, commen
   try {
     const key = launchKey({taskId,hostId,cwd,useWorktree,commentId,review,prompt,reportBack});
     const pending = pendingLaunch(links,{taskId,hostId,threadId,key});
-    commentId ??= pending?.commentId ?? undefined;
-    const task = loadTask(taskId, commentId);
+    const preservePending=commentId===undefined && Boolean(pending);
+    if (preservePending) commentId=pending.commentId;
     if (threadId && !pending) {
       const saved = taskChatOptions(taskId,{includeSubagents:true}).chats.find(chat => chat.threadId === threadId && chat.hostId === hostId);
       if (!saved) throw new Error("This chat is not linked to this task on the selected host.");
@@ -404,8 +410,9 @@ export async function taskChat({taskId, hostId, threadId, projectId, cwd, commen
         const same = await api.request("command/exec", {command:["test", saved.cwd, "-ef", thread.cwd]});
         if (same.exitCode !== 0) throw new Error("The saved chat belongs to a different workspace.");
       }
-      if (managed) await prepareContext(hostId,threadId,taskId,task,commentId);
+      if (managed) await refreshManagedContext(api,links,taskId,hostId,thread,commentId);
     } else {
+      const task = loadTask(taskId,commentId,preservePending);
       const skillText = taskSkill();
       const source = pending?.source ?? cwd;
       let allocate = !pending;
@@ -457,30 +464,33 @@ export async function taskChat({taskId, hostId, threadId, projectId, cwd, commen
           initializeManagedChat(launch);
           updateLaunch(links,launch,"ready","allocated");
         }
-        const folder = await prepareContext(hostId,threadId,taskId,task,commentId,skillText);
-        const reference = task.title+" · [$manage-taskboard]("+folder+"/SKILL.md) · Read the skill and adjacent task.json before work.";
-        if (!alreadyStarted && !review && !prompt) {
-          await api.request("thread/inject_items", {threadId,items:[{type:"message",role:"user",
-            content:[{type:"input_text",text:reference}]}]});
-          await api.request("thread/unsubscribe",{threadId}).catch(()=>{});
-        } else if (!alreadyStarted) {
-          const skill = review && readSettings(path.join(stateDir,"settings.json")).reviewSkill;
-          const reviewAction = skill ? "Use $" + skill + " to review" : "Review";
-          const text = review ? reviewAction + " the PR identified in this task. If the target is ambiguous, ask me. Do not switch branches or change existing files. "+(prompt||"") : prompt;
-          const unsubscribe=api.subscribe(event=>{
-            observeTurnEvent(hostId,threadId,event);
-            if (event.method==="turn/completed" && event.params.threadId===threadId) {
-              unsubscribe();
-              void api.request("thread/unsubscribe",{threadId}).catch(()=>{}).finally(()=>api.close());
-              onTurn?.();
-            }
-          });
-          // A lost response can mean the agent is already working. Never replay that turn.
-          updateLaunch(links,launch,"submitting","ready");
-          submitting = true;
-          await api.startTurn({threadId,input:[{type:"text",text:reference+"\n"+text}]});
-          running=true;
-          onTurn?.();
+        if (!alreadyStarted) {
+          const {folder,context} = await prepareContext(hostId,threadId,taskId,task,commentId,skillText);
+          if (!review && !prompt) {
+            await api.request("thread/inject_items", {threadId,items:[{type:"message",role:"user",
+              content:[{type:"input_text",text:buildTaskReference(folder,context)}]}]});
+            confirmContext(taskId,hostId,threadId,context.revision);
+            await api.request("thread/unsubscribe",{threadId}).catch(()=>{});
+          } else {
+            const skill = review && readSettings(path.join(stateDir,"settings.json")).reviewSkill;
+            const reviewAction = skill ? "Use $" + skill + " to review" : "Review";
+            const text = review ? reviewAction + " the PR identified in this task. If the target is ambiguous, ask me. Do not switch branches or change existing files. "+(prompt||"") : prompt;
+            const unsubscribe=api.subscribe(event=>{
+              observeTurnEvent(hostId,threadId,event);
+              if (event.method==="turn/completed" && event.params.threadId===threadId) {
+                unsubscribe();
+                void api.request("thread/unsubscribe",{threadId}).catch(()=>{}).finally(()=>api.close());
+                onTurn?.();
+              }
+            });
+            // A lost response can mean the agent is already working. Never replay that turn.
+            updateLaunch(links,launch,"submitting","ready");
+            submitting = true;
+            await api.startTurn({threadId,...buildTaskTurn(folder,context,text)});
+            running=true;
+            confirmContext(taskId,hostId,threadId,context.revision);
+            onTurn?.();
+          }
         }
         updateLaunch(links,launch,null);
       } catch (error) {
@@ -515,11 +525,71 @@ function taskSkill() {
   return base.trimEnd()+"\n\n"+extra.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/,"").trimStart();
 }
 
-async function prepareContext(hostId,threadId,taskId,task,commentId,skillText=taskSkill(),requested=reportRequested(taskId,hostId,threadId)) {
-  const files = {
-    "SKILL.md":skillText,
-    "task.json":JSON.stringify({taskId,reportBack:requested,title:task.title,description:task.description,status:task.status,comments:task.comments,commentId}),
+function confirmContext(taskId,hostId,threadId,revision) {
+  const links=chatDatabase();
+  try {
+    links.prepare("UPDATE chat_context SET revision=? WHERE task=? AND host=? AND thread=?")
+      .run(revision,taskId,hostId,threadId);
+  } finally { links.close(); }
+}
+
+async function selectedContext(db,taskId,hostId,threadId,commentId) {
+  const saved=db.prepare("SELECT comment_id,revision FROM chat_context WHERE task=? AND host=? AND thread=?")
+    .get(taskId,hostId,threadId);
+  const preserve=commentId===undefined;
+  if (preserve && !saved) {
+    // Older versions kept the user's selection only in the destination snapshot.
+    const script=`
+from pathlib import Path
+import json,sys
+snapshot=Path.home()/".codex"/"joan-task-context"/sys.argv[1]/"task.json"
+data=json.loads(snapshot.read_text()) if snapshot.exists() else {}
+print(json.dumps(data.get("commentId") if data.get("taskId")==sys.argv[2] else None))
+`;
+    const previous=JSON.parse(await hostCommand(hostId,["python3","-c",script,threadId,taskId]));
+    if (typeof previous==="string") commentId=previous;
+  } else if (preserve) commentId=saved.comment_id;
+  return {task:loadTask(taskId,commentId,preserve),commentId,revision:saved?.revision};
+}
+
+async function refreshManagedContext(api,db,taskId,hostId,thread,commentId,explicit=false,reportBack) {
+  const threadId=thread.id;
+  const defer=()=>{
+    if (explicit || commentId!==undefined) throw new Error("Wait for the current turn to finish before refreshing task context.");
   };
+  if (thread.status?.type==="active") return defer();
+  // A local app-server can see a turn owned by Desktop as unfinished but not active.
+  const {data}=await api.request("thread/turns/list",{threadId,limit:1,sortDirection:"desc",deferImages:true});
+  if (pendingTurn(data[0])) return defer();
+  const saved=await selectedContext(db,taskId,hostId,threadId,commentId);
+  const context=buildTaskContext(taskId,saved.task,saved.commentId,reportBack ?? reportRequested(taskId,hostId,threadId));
+  let inject=saved.revision!==context.revision;
+  if (inject) {
+    try {
+      const resumed=await api.resumeThread({threadId,excludeTurns:true});
+      if (resumed.thread.status?.type==="active") return defer();
+    } catch (error) {
+      // Desktop may already own the idle local thread. Its skill reads the updated file.
+      // Leave the revision unconfirmed so the next writable reopen updates the reference.
+      if (!error.message.includes("already has an active writer")) throw error;
+      inject=false;
+    }
+  }
+  const {folder}=await writeContext(hostId,threadId,context,taskSkill());
+  if (!inject) return;
+  const text=buildTaskReference(folder,context);
+  await api.request("thread/inject_items",{threadId,items:[{type:"message",role:"user",
+    content:[{type:"input_text",text}]}]});
+  confirmContext(taskId,hostId,threadId,context.revision);
+}
+
+async function prepareContext(hostId,threadId,taskId,task,commentId,skillText=taskSkill(),requested=reportRequested(taskId,hostId,threadId)) {
+  return writeContext(hostId,threadId,buildTaskContext(taskId,task,commentId,requested),skillText);
+}
+
+async function writeContext(hostId,threadId,context,skillText) {
+  const {taskId,commentId}=context;
+  const files = {"SKILL.md":skillText, "task.json":JSON.stringify(context)};
   const script = `
 from pathlib import Path
 import sys,json,os
@@ -537,7 +607,13 @@ for name,value in json.load(sys.stdin).items():
   request.child.stdin.on("error",()=>{});
   request.child.stdin.end(JSON.stringify(files));
   await request;
-  return "~/.codex/joan-task-context/"+threadId;
+  const db=chatDatabase();
+  try {
+    db.prepare(`INSERT INTO chat_context(task,host,thread,comment_id) VALUES (?,?,?,?)
+      ON CONFLICT(task,host,thread) DO UPDATE SET comment_id=excluded.comment_id`)
+      .run(taskId,hostId,threadId,commentId ?? null);
+  } finally { db.close(); }
+  return {folder:"~/.codex/joan-task-context/"+threadId,context};
 }
 
 export function boardActivity() {
@@ -549,7 +625,7 @@ export function collectReports(database,force=false) {
   return collectActivity(database,force,chatDatabase,appServer);
 }
 
-export async function setChatOptions({taskId,hostId,threadId,adopt,reportBack,readTurnId}) {
+export async function setChatOptions({taskId,hostId,threadId,adopt,reportBack,readTurnId,commentId,refreshContext}) {
   const chat=taskChatOptions(taskId).chats.find(c=>c.hostId===hostId && c.threadId===threadId);
   if (!chat) throw new Error("This chat is not linked to the task.");
   const args=[taskId,hostId,threadId];
@@ -559,6 +635,15 @@ export async function setChatOptions({taskId,hostId,threadId,adopt,reportBack,re
     if (readTurnId) {
       db.prepare("UPDATE chat_activity SET unread=0 WHERE task=? AND host=? AND thread=? AND result_turn=?")
         .run(...args,readTurnId);
+    }
+    const refresh=refreshContext || commentId!==undefined;
+    if (refresh) {
+      if (!chat.managed && !adopt) throw new Error("Adopt this chat before refreshing task context.");
+      if (chat.managed) {
+        api=appServer(hostId);
+        const {thread}=await api.request("thread/read",{threadId});
+        await refreshManagedContext(api,db,taskId,hostId,thread,commentId,true,reportBack);
+      }
     }
     if (adopt && !chat.managed) {
       api=appServer(hostId);
@@ -572,23 +657,27 @@ export async function setChatOptions({taskId,hostId,threadId,adopt,reportBack,re
       if (!project) throw new Error("Connect this chat’s project in Codex before adopting it.");
       const existing=db.prepare("SELECT task FROM report_threads WHERE thread=?").get(threadId);
       if (existing && existing.task!==taskId) throw new Error("This thread is already managed by another task.");
-      const folder=await prepareContext(hostId,threadId,taskId,loadTask(taskId),undefined,taskSkill(),Boolean(reportBack));
+      const {folder,context}=await prepareContext(hostId,threadId,taskId,loadTask(taskId,commentId),commentId,taskSkill(),Boolean(reportBack));
       await api.resumeThread({threadId});
       await api.request("thread/inject_items",{threadId,items:[{type:"message",role:"user",content:[
-        {type:"input_text",text:"Use this task context for future work: [$manage-taskboard]("+folder+"/SKILL.md) · Read the skill and adjacent task.json before work."}]}]});
+        {type:"input_text",text:buildTaskReference(folder,context)}]}]});
       db.exec("BEGIN IMMEDIATE");
       db.prepare("INSERT OR IGNORE INTO task_chats(task,host,thread,cwd,project) VALUES (?,?,?,?,?)").run(...args,thread.cwd,project);
       db.prepare("INSERT INTO report_threads(task,host,thread) VALUES (?,?,?)").run(...args);
       db.prepare(`INSERT OR REPLACE INTO chat_activity(task,host,thread,initialized,checkpoint,report_back)
         VALUES (?,?,?,1,?,?)`).run(...args,data[0]?.id ?? null,Number(Boolean(reportBack)));
       db.exec("COMMIT");
+      confirmContext(taskId,hostId,threadId,context.revision);
     } else if (reportBack!==undefined) {
       if (!chat.managed) throw new Error("Adopt this chat before requesting a report.");
       if (reportBack) {
-        api=appServer(hostId);
+        api ??= appServer(hostId);
         const {data}=await api.request("thread/turns/list",{threadId,limit:1,sortDirection:"desc"});
         const head=data[0];
-        await prepareContext(hostId,threadId,taskId,loadTask(taskId),undefined,taskSkill(),true);
+        if (!refresh) {
+          const saved=await selectedContext(db,taskId,hostId,threadId);
+          await prepareContext(hostId,threadId,taskId,saved.task,saved.commentId,taskSkill(),true);
+        }
         // An existing completed reply must never become eligible when arming a new request.
         if (head && !pendingTurn(head) && !chat.activity?.reportBack) {
           db.prepare(`INSERT INTO chat_activity(task,host,thread,initialized,checkpoint) VALUES (?,?,?,1,?)
@@ -599,7 +688,10 @@ export async function setChatOptions({taskId,hostId,threadId,adopt,reportBack,re
         VALUES (?,?,?,1,?,?) ON CONFLICT(task,host,thread) DO UPDATE SET report_back=excluded.report_back,
         preference_at=excluded.preference_at,initialized=1`).run(...args,Number(reportBack),Date.now());
       // Cancellation takes effect locally even when the host cannot be reached.
-      if (!reportBack) await prepareContext(hostId,threadId,taskId,loadTask(taskId));
+      if (!reportBack && !refresh) {
+        const saved=await selectedContext(db,taskId,hostId,threadId);
+        await prepareContext(hostId,threadId,taskId,saved.task,saved.commentId);
+      }
     }
   } finally {db.close();await api?.close();}
   return taskChatOptions(taskId);
