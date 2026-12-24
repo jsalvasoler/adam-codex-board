@@ -15,11 +15,40 @@ codex plugin add joans-taskboard@joan-taskboard-lab
 
 Open a fresh Codex chat and ask **“Open Joan’s dashboard.”** The badge beside the dashboard title shows the running version.
 
+## One-time setup for personal workflows
+
+The bundled [manage-taskboard skill](plugins/joans-taskboard/native-skills/manage-taskboard/SKILL.md) covers board tools, dispatch and the report format. Keep personal rules in a private skill so plugin updates leave them intact.
+
+1. Keep `my-workflow/SKILL.md` in a private repo. Put `name: my-workflow` and a `description` in YAML front matter, then write the instructions below it. Install or symlink the folder to `~/.codex/skills/my-workflow` on your Mac (or under `$CODEX_HOME/skills`).
+2. Create `~/Library/Application Support/JoansTaskboard/` if needed. Merge the fields you want into `settings.json` there. Replace the sample values and omit unused keys. Optional `dashboardTitle` and `greetingName` customize the header. Skill names omit the leading dollar sign.
+
+```json
+{
+  "additionalSkill": "my-workflow",
+  "reviewSkill": "my-pr-review",
+  "localCheckout": "/Users/alex/repos/project",
+  "devbox": {
+    "hostname": "devbox.example.com",
+    "checkout": "/home/alex/work/project"
+  }
+}
+```
+
+**Verify** by opening a new chat from a card and asking the agent to summarize one private rule. Reopen managed chats **through the board** after edits to refresh the instructions. No rebuild is needed.
+
+| Setting | Where it runs |
+| --- | --- |
+| `additionalSkill` | The Mac appends the Markdown body to the managed chat’s instructions and sends them to the selected host. Only include text you trust that host to store. Install any scripts or supporting files separately. |
+| `reviewSkill` | Review PR names this skill in its first prompt. Install it on every host you use for reviews. |
+| `localCheckout` and `devbox` | Use exact project paths and the SSH hostname configured in Codex. These enable **Investigate locally** and **New devbox worktree**. |
+
+To start a linked thread by prompt, ask the agent to use `task_workspaces` and `dispatch_task`. Omit the prompt to open an idle thread. Creating a worktree directly with Git skips the dashboard’s workspace settings and task link.
+
 ## Remote work while disconnected
 
 Connect the SSH host in Codex Desktop first. The dashboard uses the persistent Codex daemon on that host for remote chats, including Review PR and prompted dispatch. Once the daemon accepts a turn, you can disconnect your laptop. Keep the remote machine and daemon running. Approvals, questions and tools that depend on the laptop can still pause work.
 
-Reopen the dashboard after reconnecting to collect missed task reports. If the daemon is unavailable, reconnect the host in Codex Desktop and retry. The dashboard never falls back to a temporary SSH session. Local chats still depend on your Mac.
+Reopen the dashboard after reconnecting to collect missed reports. Version 0.9.5 checks the latest 20 turns per managed chat on active tasks. If the daemon is unavailable, reconnect the host in Codex Desktop and retry. The dashboard never falls back to a temporary SSH session. Local chats still depend on your Mac.
 
 ## Start with one task
 
@@ -46,11 +75,13 @@ You can also manage the board by prompt. Try these in Codex.
 
 You can change the workspace before starting a thread or review. The picker remembers the last host and project for each task. A new task starts with your most recent selection across the board.
 
-A new worktree starts from committed files. Choose **Existing project folder** if the agent needs to see uncommitted changes. For **Review PR**, put the PR URL in the task and make sure the selected host can access the repository. To use a particular review skill, set `reviewSkill` in your local settings to its name without the leading dollar sign. Install that skill on the selected host.
+A new worktree starts from committed files. Choose **Existing project folder** if the agent needs to see uncommitted changes. For **Review PR**, put the PR URL in the task and make sure the selected host can access the repository.
+
+Set `devbox.worktreeCheckout` to an alternate checkout of the same repository to create worktrees there at the selected project’s current commit. You can optionally set `devbox.checkoutCheck` to a trusted command and its arguments as a JSON array, and `devbox.checkoutReadyText` to the text its output must contain. This command runs on your SSH host in the alternate checkout. Keep machine-specific values in local settings.
 
 ## Reports and task status
 
-The bundled [manage-taskboard skill](plugins/joans-taskboard/native-skills/manage-taskboard/SKILL.md) asks agents to report meaningful findings, changes and blockers. Routine back-and-forth stays in the chat. The dashboard looks for a **Task update** heading in the final reply and posts the summary below it. A reply without that heading produces no report.
+In chats created by the board, the bundled skill asks agents to report meaningful findings, changes and blockers. Routine back-and-forth stays in the chat. The dashboard looks for a **Task update** heading in the final reply and posts the summary below it. A reply without that heading produces no report. Discovered forks appear in Linked chats but do not automatically report to the card.
 
 | Status | When to use it |
 | --- | --- |
@@ -60,30 +91,6 @@ The bundled [manage-taskboard skill](plugins/joans-taskboard/native-skills/manag
 | **Done** | You explicitly mark the task complete or ask the agent to do so |
 
 A completed PR review can stay **In Progress** while you read the findings. Move it to **Review** once you’re waiting for the author or another reviewer.
-
-## Optional workspace presets
-
-To work remotely, first configure an SSH host and project in Codex. The Mac must be able to reach the host over SSH without an interactive login, and the host needs the Codex CLI.
-
-Edit `~/Library/Application Support/JoansTaskboard/settings.json` on your Mac. Replace the example paths and hostname with your own. You can omit the entire `devbox` entry for local work.
-
-```json
-{
-  "dashboardTitle": "My dashboard",
-  "greetingName": "Alex",
-  "localCheckout": "/Users/alex/repos/project",
-  "devbox": {
-    "hostname": "devbox.example.com",
-    "checkout": "/home/alex/work/project"
-  }
-}
-```
-
-**Investigate locally** selects the existing local checkout. **New devbox worktree** selects the configured remote project and a fresh worktree. Both presets leave the picker open for changes.
-
-Set `additionalSkill` to the name of a skill installed in `~/.codex/skills/` on your Mac to personalize managed chats. When you create or reopen a chat through the board, the plugin appends the Markdown body of that skill’s `SKILL.md` to the task instructions on the selected host, including SSH hosts. Use only instructions you want to share with those hosts. Supporting files stay on the Mac.
-
-Set `devbox.worktreeCheckout` to an alternate checkout of the same repository to create worktrees there at the selected project’s current commit. You can optionally set `devbox.checkoutCheck` to a trusted command and its arguments as a JSON array, and `devbox.checkoutReadyText` to the text its output must contain. This command runs on your SSH host in the alternate checkout. Keep machine-specific values in local settings.
 
 ## Where data lives
 
