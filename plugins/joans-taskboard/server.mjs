@@ -166,10 +166,14 @@ server.registerTool("board_json_request",{
   }});
   return {content:[],structuredContent:{status:response.status, body:await response.text()}};
 });
+// Keep the panel paired with this server even after an in-place upgrade.
+const panel = await Promise.all(["handshake.js","handshake.css"].map(file =>
+  readFile(packageFile("./"+file),"utf8"))).catch(() => null);
 registerAppResource(server,"Joan's dashboard",uri,{},async () => {
   const query = new URLSearchParams({host:"native-plugin",lang:"en",greetingName,dashboardTitle,pluginVersion:manifest.version});
   const title = dashboardTitle.replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`);
-  const [script,css] = await Promise.all(["handshake.js","handshake.css"].map(file => readFile(packageFile("./"+file),"utf8")));
+  if (!panel) throw new Error("Dashboard assets unavailable. Restart Codex or reinstall the dashboard.");
+  const [script,css] = panel;
   const html = `<!doctype html><html lang="en"><meta charset="utf-8"><title>${title}</title>
     <style>${css.replace(/<\/style/gi,"<\\/style")}</style><body><div id="root" data-query="${query.toString().replaceAll("&","&amp;")}">Opening dashboard…</div>
     <script type="module">${script.replace(/<\/script/gi,"<\\/script")}</script></body></html>`;

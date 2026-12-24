@@ -106,6 +106,8 @@ Set `devbox.worktreeCheckout` to an alternate checkout of the same repository to
 
 **Agent working** counts running chats. A blue dot means a new result is ready. Open that chat or select **Mark as read**. **Needs input** stays visible for an outstanding question or approval when Codex exposes it. A disconnected host shows **Status unknown**. These signals are independent of the task column.
 
+Reports show the author and originating thread, for example **Codex · Check the migration**. Select the named conversation to reopen that thread. If its title is unavailable, the short thread ID and host identify it.
+
 Replies stay in the chat by default. To publish one linked comment, choose **Report back when finished** on a new or managed chat, dispatch with `reportBack: true`, or ask **“Post these findings to the task”**. For a longer assignment, end your prompt with **“and report back to the task when finished”**. Uncheck the option to cancel.
 
 The board requires both a request and a final **Task update** summary. It publishes only the summary, then returns to chat only. Steering and questions leave the request pending. A newer manual status change takes priority.

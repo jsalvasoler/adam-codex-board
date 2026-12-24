@@ -238,6 +238,17 @@ function ProcessingStatusRow({
   );
 }
 
+// Report authors use per-turn IDs for deduplication in storage.
+export function visibleParticipants(actors: ActorIdentity[]) {
+  let hasCodex = false;
+  return actors.filter(actor => {
+    if (actor.type !== "agent" || !actor.id.startsWith("codex-")) return true;
+    if (hasCodex) return false;
+    hasCodex = true;
+    return true;
+  });
+}
+
 function ParticipantAvatars({ participants }: { participants: ActorIdentity[] }) {
   if (participants.length === 0) return null;
   return (
@@ -245,9 +256,10 @@ function ParticipantAvatars({ participants }: { participants: ActorIdentity[] })
       className="task-participants"
       aria-label={`Participants: ${participants.map((participant) => participant.name).join(", ")}`}
     >
-      {participants.map((participant) => (
+      {participants.map((participant, index) => (
         <ActorAvatar
           actor={participant}
+          title={index === 0 ? `Assignee: ${participant.name}` : participant.name}
           className="task-participant-avatar"
           key={`${participant.type}:${participant.id}`}
         />
@@ -357,9 +369,10 @@ function AssigneeControl({
   const displayIdentifier = task.externalKey ?? task.identifier;
   const currentUserKey = actorKey(currentUser);
   const assignee = actorKey(task.assignee) === currentUserKey ? currentUser : task.assignee;
-  const participants = persistedParticipants.map((participant) => (
-    actorKey(participant) === currentUserKey ? currentUser : participant
-  ));
+  const participants = visibleParticipants([assignee, ...persistedParticipants
+    .filter(actor => actorKey(actor) !== actorKey(assignee))
+    .map(actor => actorKey(actor) === currentUserKey ? currentUser : actor)]);
+  const summary = `Assignee: ${assignee.name}. Participants: ${participants.map(actor => actor.name).join(", ")}`;
   const options = [assignee, currentUser, CODEX_AGENT_ACTOR]
     .filter((actor, index, actors) => (
       actors.findIndex((candidate) => actorKey(candidate) === actorKey(actor)) === index
@@ -377,8 +390,8 @@ function AssigneeControl({
       className="task-participants-control card-property-control"
       triggerClassName="task-assignee-trigger"
       triggerContent={<ParticipantAvatars participants={participants} />}
-      ariaLabel={`${displayIdentifier} assignee`}
-      title={`Assignee: ${assignee.name}`}
+      ariaLabel={`${displayIdentifier} ${summary}`}
+      title={summary}
       onOpenChange={onOpenChange}
       onChange={(value) => {
         const selected = options.find((actor) => actorKey(actor) === value);

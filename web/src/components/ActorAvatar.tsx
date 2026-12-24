@@ -1,18 +1,23 @@
+import { useState } from "react";
 import codexAgentLogo from "../assets/codex-agent-logo.png";
 import type { ActorIdentity } from "../types";
 
 export function ActorAvatar({
   actor,
   className = "",
+  title = actor.name,
 }: {
   actor: ActorIdentity;
   className?: string;
+  title?: string;
 }) {
+  const [failed, setFailed] = useState<string>();
+  const photo = actor.avatarUrl?.trim();
   return (
     <span
       className={`actor-avatar actor-avatar-${actor.type}${className ? ` ${className}` : ""}`}
       aria-hidden="true"
-      title={actor.name}
+      title={title}
     >
       {actor.type === "agent" ? (
         <img
@@ -20,14 +25,16 @@ export function ActorAvatar({
           src={codexAgentLogo}
           alt=""
         />
-      ) : actor.avatarUrl ? (
+      ) : photo && photo !== failed ? (
         <img
           className="actor-avatar-image"
-          src={actor.avatarUrl}
+          src={photo}
+          key={photo}
+          onError={() => setFailed(photo)}
           alt=""
           referrerPolicy="no-referrer"
         />
-      ) : actor.name.slice(0, 1)}
+      ) : Array.from(actor.name.trim())[0] || "?"}
     </span>
   );
 }

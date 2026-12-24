@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ChatOptions, LinkedChat } from "./TaskChatDialog";
-import { TaskThreads } from "./TaskThreads";
+import { TaskThreads, reportTitle } from "./TaskThreads";
 
 const first: LinkedChat = {
   title:"Compare results", threadId:"one", hostId:"local", cwd:"/repo/main", managed:true, reportBack:false,
@@ -75,4 +75,13 @@ it("keeps reporting, adoption and read actions scoped to one thread",async()=>{
   fireEvent.click(screen.getByText("Manage chat"));
   await waitFor(()=>expect(props.onActivityChange).toHaveBeenCalledTimes(3));
   expect(call).toHaveBeenLastCalledWith("set_chat_options",{taskId:"card",threadId:"two",hostId:"local",adopt:true});
+});
+
+it("identifies report sources across hosts, duplicate names, renames and missing metadata",()=>{
+  const {options}=setup([first,fork,remote]);
+  expect(reportTitle(options,"local","one")).toBe("Compare results · Local · one");
+  expect(reportTitle(options,"other","one")).toBe("Compare results · Remote");
+  options.chats[0]={...first,title:"Updated title"};
+  expect(reportTitle(options,"local","one")).toBe("Updated title");
+  expect(reportTitle(options,"local","unavailable")).toBe("Thread vailable · Local");
 });

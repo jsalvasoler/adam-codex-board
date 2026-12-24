@@ -1,5 +1,6 @@
 import { locale } from "../i18n";
-import { TaskThreads } from "./TaskThreads";
+import type { ChatOptions } from "./TaskChatDialog";
+import { TaskThreads, reportTitle } from "./TaskThreads";
 import type { ChatActivity, TaskCardPresentation } from "../taskConversations";
 import { ChatActivityButton } from "./ChatActivity";
 import { agentPlatformLabel, sessionResumeCommand } from "../agentSessions";
@@ -340,11 +341,13 @@ function ActivityChangeIcon({ field, before, after }: {
 }
 
 function ConversationLink({
+  name,
   threadId,
   agentPlatform,
   onOpen,
   onCopy,
 }: {
+  name?: string;
   threadId: string;
   agentPlatform?: AgentPlatform;
   onOpen?: () => void;
@@ -352,6 +355,7 @@ function ConversationLink({
 }) {
   const platform = agentPlatform ?? "codex";
   const label = agentPlatformLabel(platform);
+  const action = name ? `View conversation · ${name}` : "View conversation";
   const command = sessionResumeCommand(platform, threadId);
   return (
     <div className="issue-conversation-actions">
@@ -365,11 +369,11 @@ function ConversationLink({
         <button
           className="issue-conversation-link"
           type="button"
-          title="View conversation"
+          title={action}
           onClick={onOpen}
         >
           <ConversationIcon color="currentColor" size={16} />
-          <strong>{"View conversation"}</strong>
+          <strong>{action}</strong>
         </button>
       )}
       <button
@@ -433,7 +437,8 @@ export function TaskDetail({
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
   }, []);
-  const threads = onNewChat && <TaskThreads taskId={currentTask.id} revision={threadRevision}
+  const [index, setIndex] = useState<{taskId: string; options: ChatOptions}>();
+  const threads = onNewChat && <TaskThreads onOptions={setIndex} taskId={currentTask.id} revision={threadRevision}
     activity={linkedActivity?.chats} onActivityChange={onActivityChange} opening={openingThread}
     onNew={review => onNewChat(currentTask, review)} />;
   const [title, setTitle] = useState(task.title);
@@ -1405,6 +1410,10 @@ export function TaskDetail({
                     );
                   }
                   const comment = item.comment;
+                  const source = comment.authorType === "agent" && comment.threadBinding
+                    ? reportTitle(index?.taskId === currentTask.id ? index.options : undefined,
+                        comment.threadBinding.codexHostId, comment.threadBinding.threadId)
+                    : undefined;
                   const commentBody = appendUnreferencedAttachments(comment.body, comment.attachments);
                   const commentActor: ActorIdentity = comment.authorType === currentUser.type
                     && comment.authorId === currentUser.id
@@ -1427,7 +1436,7 @@ export function TaskDetail({
                           className="comment-avatar"
                           actor={commentActor}
                         />
-                        <strong>{commentActor.name}</strong>
+                        <strong title={source}>{commentActor.name}{source && ` · ${source}`}</strong>
                         <time title={exactTime(comment.createdAt, locale)}>{relativeTime(comment.createdAt, locale)}</time>
                         {comment.version > 1 && (
                           <span
@@ -1579,6 +1588,7 @@ export function TaskDetail({
                           )}
                           {(comment.threadBinding || comment.legacyLocalThreadId) && (
                             <ConversationLink
+                              name={source}
                               threadId={comment.threadBinding?.threadId ?? comment.legacyLocalThreadId!}
                               onOpen={() => comment.threadBinding
                                 ? onOpenThread(comment.threadBinding)

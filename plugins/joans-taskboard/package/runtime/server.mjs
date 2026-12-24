@@ -31665,7 +31665,12 @@ var label = "com.joans-taskboard.github-reviews";
 async function installWorker(dir) {
   const target = join2(dir, "review-worker.mjs");
   const source = new URL("./review-worker.mjs", import.meta.url);
-  await copyFile(source, target + "." + process.pid);
+  try {
+    await copyFile(source, target + "." + process.pid);
+  } catch (error62) {
+    if (error62.code === "ENOENT") throw new Error("Review worker unavailable. Restart Codex to load the latest dashboard.");
+    throw error62;
+  }
   await rename(target + "." + process.pid, target);
   return target;
 }
@@ -31676,6 +31681,7 @@ async function scheduleReviews(dir, file2, enable, name = label) {
   const plist = join2(agentDir, name + ".plist");
   const domain2 = "gui/" + process.getuid();
   const control = (...args2) => execute2("/bin/launchctl", args2, { timeout: 15e3 });
+  const worker = enable ? await installWorker(dir) : null;
   if (existsSync(plist)) {
     await control("bootout", domain2 + "/" + name).catch((error62) => {
       if (!/No such process|Could not find service/.test(error62.stderr)) throw error62;
@@ -31684,7 +31690,7 @@ async function scheduleReviews(dir, file2, enable, name = label) {
   }
   if (!enable) return;
   await mkdir(agentDir, { recursive: true });
-  const args = [process.execPath, await installWorker(dir), dir, file2];
+  const args = [process.execPath, worker, dir, file2];
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
 <key>Label</key><string>${escape2(name)}</string>
@@ -31707,7 +31713,7 @@ import { existsSync as existsSync3 } from "node:fs";
 // package/.codex-plugin/plugin.json
 var plugin_default = {
   name: "joans-taskboard",
-  version: "0.14.0",
+  version: "0.15.0",
   description: "One taskboard with saved Codex chats across local and SSH workspaces.",
   mcpServers: "./.mcp.json",
   interface: {
@@ -31728,7 +31734,7 @@ init_external();
 init_external();
 
 // server.mjs
-import { dirname, join as join3 } from "node:path";
+import { dirname, join as join4 } from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
 import { promisify as promisify6 } from "node:util";
 
@@ -53255,6 +53261,37 @@ function registerTaskTools(server2, boardUrl, userName) {
   }, ({ taskId: taskId2, ...comment }) => request(taskPath(taskId2) + "/comments", "POST", comment));
 }
 
+// skill-reader.mjs
+import { readFileSync } from "node:fs";
+import { join as join3 } from "node:path";
+function createSkillReader(file2, codexHome2) {
+  let base;
+  try {
+    base = readFileSync(file2, "utf8");
+  } catch {
+    base = "";
+  }
+  return function readSkill2(additionalSkill) {
+    if (!base.trim()) {
+      throw new Error("Dashboard instructions unavailable. Restart Codex to load the latest plugin or reinstall the dashboard.");
+    }
+    if (!additionalSkill) return base;
+    if (typeof additionalSkill !== "string" || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(additionalSkill)) {
+      throw new Error("Set additionalSkill to an installed skill name.");
+    }
+    let extra;
+    try {
+      extra = readFileSync(join3(codexHome2, "skills", additionalSkill, "SKILL.md"), "utf8");
+    } catch {
+      extra = "";
+    }
+    if (!extra.trim()) {
+      throw new Error("Cannot read the configured personal skill. Restore it or update additionalSkill in dashboard settings.");
+    }
+    return base.trimEnd() + "\n\n" + extra.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, "").trimStart();
+  };
+}
+
 // task-context.mjs
 import { createHash as createHash3 } from "node:crypto";
 var inlineBytes = 16 * 1024;
@@ -53539,7 +53576,7 @@ import { execFile as execFile5 } from "node:child_process";
 import { promisify as promisify5 } from "node:util";
 import { randomUUID as randomUUID6 } from "node:crypto";
 import { DatabaseSync as DatabaseSync3 } from "node:sqlite";
-import { existsSync as existsSync2, mkdirSync as mkdirSync3, readFileSync } from "node:fs";
+import { existsSync as existsSync2, mkdirSync as mkdirSync3, readFileSync as readFileSync2 } from "node:fs";
 import { homedir as homedir2 } from "node:os";
 import path11 from "node:path";
 
@@ -53602,7 +53639,7 @@ var stateDir = process.env.TASKBOARD_STATE_DIR ?? path11.join(home, "Library/App
 var boardFile = process.env.TASKBOARD_DATABASE ?? (existsSync2(existingBoard) ? existingBoard : path11.join(stateDir, "taskboard.sqlite"));
 function readSettings(file2) {
   try {
-    return JSON.parse(readFileSync(file2, "utf8"));
+    return JSON.parse(readFileSync2(file2, "utf8"));
   } catch (error62) {
     if (error62.code === "ENOENT") return {};
     throw error62;
@@ -54126,15 +54163,9 @@ async function taskChat({ taskId, hostId, threadId, projectId, cwd, commentId, r
   }
 }
 var skillDir = new URL(existsSync2(new URL("./native-skills/", import.meta.url)) ? "./native-skills/manage-taskboard/" : "../skills/manage-taskboard/", import.meta.url);
+var readSkill = createSkillReader(new URL("SKILL.md", skillDir), codexHome);
 function taskSkill() {
-  const base = readFileSync(new URL("SKILL.md", skillDir), "utf8");
-  const { additionalSkill } = readSettings(path11.join(stateDir, "settings.json"));
-  if (!additionalSkill) return base;
-  if (typeof additionalSkill !== "string" || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(additionalSkill)) {
-    throw new Error("Set additionalSkill to an installed skill name.");
-  }
-  const extra = readFileSync(path11.join(codexHome, "skills", additionalSkill, "SKILL.md"), "utf8");
-  return base.trimEnd() + "\n\n" + extra.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, "").trimStart();
+  return readSkill(readSettings(path11.join(stateDir, "settings.json")).additionalSkill);
 }
 function confirmContext(taskId, hostId, threadId, revision) {
   const links = chatDatabase();
@@ -54310,7 +54341,7 @@ async function setChatOptions({ taskId, hostId, threadId, adopt, reportBack, rea
 // server.mjs
 var settings = {};
 try {
-  settings = JSON.parse(await readFile5(join3(stateDir, "settings.json"), "utf8"));
+  settings = JSON.parse(await readFile5(join4(stateDir, "settings.json"), "utf8"));
 } catch (error62) {
   if (error62.code !== "ENOENT") throw error62;
 }
@@ -54346,7 +54377,7 @@ async function startBoard() {
     instanceToken: token,
     instanceSecret: randomUUID7()
   });
-  if (existsSync3(join3(stateDir, "review-worker.mjs")) && import.meta.url.endsWith("/runtime/server.mjs")) {
+  if (existsSync3(join4(stateDir, "review-worker.mjs")) && import.meta.url.endsWith("/runtime/server.mjs")) {
     await installWorker(stateDir).catch((error62) => console.error("Review worker update:", error62.message));
   }
   const address = await board.listen({ host: "127.0.0.1", port: 0 });
@@ -54477,10 +54508,12 @@ server.registerTool("board_json_request", {
   } });
   return { content: [], structuredContent: { status: response.status, body: await response.text() } };
 });
+var panel = await Promise.all(["handshake.js", "handshake.css"].map((file2) => readFile5(packageFile("./" + file2), "utf8"))).catch(() => null);
 N3(server, "Joan's dashboard", uri, {}, async () => {
   const query2 = new URLSearchParams({ host: "native-plugin", lang: "en", greetingName, dashboardTitle, pluginVersion: plugin_default.version });
   const title = dashboardTitle.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
-  const [script, css] = await Promise.all(["handshake.js", "handshake.css"].map((file2) => readFile5(packageFile("./" + file2), "utf8")));
+  if (!panel) throw new Error("Dashboard assets unavailable. Restart Codex or reinstall the dashboard.");
+  const [script, css] = panel;
   const html = `<!doctype html><html lang="en"><meta charset="utf-8"><title>${title}</title>
     <style>${css.replace(/<\/style/gi, "<\\/style")}</style><body><div id="root" data-query="${query2.toString().replaceAll("&", "&amp;")}">Opening dashboard\u2026</div>
     <script type="module">${script.replace(/<\/script/gi, "<\\/script")}</script></body></html>`;

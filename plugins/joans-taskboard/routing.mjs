@@ -1,3 +1,4 @@
+import { createSkillReader } from "./skill-reader.mjs";
 import { buildTaskContext, buildTaskReference, buildTaskTurn } from "./task-context.mjs";
 import { collectActivity, observeTurnEvent, readActivity, pendingTurn } from "./activity.mjs";
 import { execFile } from "node:child_process";
@@ -514,15 +515,10 @@ export async function taskChat({taskId, hostId, threadId, projectId, cwd, commen
 const skillDir = new URL(existsSync(new URL("./native-skills/",import.meta.url)) ?
   "./native-skills/manage-taskboard/" : "../skills/manage-taskboard/", import.meta.url);
 
+const readSkill = createSkillReader(new URL("SKILL.md",skillDir),codexHome);
+
 function taskSkill() {
-  const base = readFileSync(new URL("SKILL.md",skillDir),"utf8");
-  const {additionalSkill} = readSettings(path.join(stateDir,"settings.json"));
-  if (!additionalSkill) return base;
-  if (typeof additionalSkill !== "string" || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(additionalSkill)) {
-    throw new Error("Set additionalSkill to an installed skill name.");
-  }
-  const extra = readFileSync(path.join(codexHome,"skills",additionalSkill,"SKILL.md"),"utf8");
-  return base.trimEnd()+"\n\n"+extra.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/,"").trimStart();
+  return readSkill(readSettings(path.join(stateDir,"settings.json")).additionalSkill);
 }
 
 function confirmContext(taskId,hostId,threadId,revision) {

@@ -10,7 +10,20 @@ const message = (error: unknown) => error instanceof Error ? error.message : Str
 
 type Change = { reportBack?: boolean; adopt?: boolean; readTurnId?: string };
 
-export function TaskThreads({ taskId, revision, activity, onActivityChange, onNew, opening }: {
+export function reportTitle(options: ChatOptions | undefined, hostId: string, threadId: string) {
+  const host = options?.hosts.find(h => h.id === hostId)?.name || hostId;
+  const chats = options?.chats ?? [];
+  const chat = chats.find(c => c.hostId === hostId && c.threadId === threadId);
+  const title = chat && nameOf(chat);
+  if (!title || title === "Untitled thread") return `Thread ${threadId.slice(-8)} · ${host}`;
+  const matches = chats.filter(c => nameOf(c) === title);
+  if (matches.length === 1) return title;
+  const sameHost = matches.filter(c => c.hostId === hostId);
+  return sameHost.length > 1 ? `${title} · ${host} · ${threadId.slice(-8)}` : `${title} · ${host}`;
+}
+
+export function TaskThreads({ onOptions, taskId, revision, activity, onActivityChange, onNew, opening }: {
+  onOptions?: (data: {taskId: string; options: ChatOptions}) => void;
   taskId: string;
   revision: number;
   activity?: ChatActivity[];
@@ -32,6 +45,7 @@ export function TaskThreads({ taskId, revision, activity, onActivityChange, onNe
     const fetch = (args = {}) => window.taskboardPanel!.call<ChatOptions>("task_chat_options", {taskId, ...args});
     function show(next: ChatOptions) {
       if (!active) return;
+      onOptions?.({taskId, options:next});
       // Preserve row positions during refreshes, even if a fork becomes managed.
       setOptions(previous => {
         if (!previous) return next;
@@ -74,7 +88,7 @@ export function TaskThreads({ taskId, revision, activity, onActivityChange, onNe
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", check);
     };
-  }, [taskId, revision, retry]);
+  }, [taskId, revision, retry, onOptions]);
 
   async function act(chat: LinkedChat, change?: Change) {
     setBusy(true);
