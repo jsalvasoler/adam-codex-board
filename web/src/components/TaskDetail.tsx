@@ -1,3 +1,5 @@
+import type { TaskCardPresentation } from "../taskConversations";
+import { ChatActivityButton } from "./ChatActivity";
 import { agentPlatformLabel, sessionResumeCommand } from "../agentSessions";
 import {
   appendUnreferencedAttachments,
@@ -137,6 +139,7 @@ interface TaskDetailProps {
   ) => Promise<RelationMutationResult>;
   onOpenThread: (binding: CodexThreadBinding) => void;
   onOpenLegacyLocalThread: (threadId: string) => void;
+  linkedActivity?: TaskCardPresentation["linkedActivity"];
   onLinkedChats?: (task: Task) => void;
   onNewChat?: (task: Task, review?: boolean) => void;
   onOpenInThread: (task: Task) => void;
@@ -421,6 +424,7 @@ export function TaskDetail({
   onRemoveRelation,
   onOpenThread,
   onOpenLegacyLocalThread,
+  linkedActivity,
   onLinkedChats,
   onNewChat,
   onOpenInThread,
@@ -1710,6 +1714,7 @@ export function TaskDetail({
                   ? text("正在打开…", "Opening…")
                   : text("打开任务会话", "Open task conversation")}</span>
               </button>
+              <ChatActivityButton activity={linkedActivity} detail />
               {onLinkedChats && <button type="button" className="detail-copy-action" disabled={openingThread}
                 onClick={() => onLinkedChats(currentTask)}>Linked chats</button>}
               {onNewChat && <button type="button" className="detail-copy-action" disabled={openingThread} onClick={() => onNewChat(currentTask)}>New thread…</button>}

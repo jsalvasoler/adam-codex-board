@@ -2,7 +2,7 @@
 
 A macOS plugin for managing tasks and Codex conversations on one board. A task holds the description, comments and results. Each linked chat gives you a place to investigate, write code or review a pull request.
 
-For example, you can investigate a bug in your local checkout, start a fix in a separate worktree on a devbox, then read both reports on the same card. Open either report to return to the conversation on its original host.
+For example, you can investigate a bug in your local checkout, start a fix in a separate worktree on a devbox, then see both chats’ activity on the same card. Request a report when you want a durable summary. Open either report to return to the conversation on its original host.
 
 ## Install
 
@@ -48,14 +48,14 @@ To start a linked thread by prompt, ask the agent to use `task_workspaces` and `
 
 Connect the SSH host in Codex Desktop first. The dashboard uses the persistent Codex daemon on that host for remote chats, including Review PR and prompted dispatch. Once the daemon accepts a turn, you can disconnect your laptop. Keep the remote machine and daemon running. Approvals, questions and tools that depend on the laptop can still pause work.
 
-Reopen the dashboard after reconnecting to collect missed reports. Version 0.9.5 checks the latest 20 turns per managed chat on active tasks. If the daemon is unavailable, reconnect the host in Codex Desktop and retry. The dashboard never falls back to a temporary SSH session. Local chats still depend on your Mac.
+Reopen the dashboard after reconnecting to collect missed reports. The board follows each managed chat back to its last synced turn on active tasks. If the daemon is unavailable, reconnect the host in Codex Desktop and retry. The dashboard never falls back to a temporary SSH session. Local chats still depend on your Mac.
 
 ## Start with one task
 
 1. **Create a card.** Describe the goal and add relevant links, constraints or examples. You can also ask Codex to create it.
 2. **Choose New thread.** Pick the host, project and working directory. Confirm to open a linked chat with the task context ready. The agent waits for your first prompt.
 3. **Give the agent a specific job.** For example, ask it to trace a bug and identify the first commit that introduced it. You can steer the investigation in the chat.
-4. **Read the result on the card.** The dashboard turns a marked summary from the agent’s final reply into a linked comment. Use **Linked chats** to reopen a conversation or its forks. The list hides spawned subagents.
+4. **Watch the card.** Select an activity indicator to see linked chats, with requests for input and unread results first. Reopen the conversation to read the reply. Spawned subagents stay hidden.
 
 You can also manage the board by prompt. Try these in Codex.
 
@@ -79,9 +79,19 @@ A new worktree starts from committed files. Choose **Existing project folder** i
 
 Set `devbox.worktreeCheckout` to an alternate checkout of the same repository to create worktrees there at the selected project’s current commit. You can optionally set `devbox.checkoutCheck` to a trusted command and its arguments as a JSON array, and `devbox.checkoutReadyText` to the text its output must contain. This command runs on your SSH host in the alternate checkout. Keep machine-specific values in local settings.
 
-## Reports and task status
+## Activity and reports
 
-In chats created by the board, the bundled skill asks agents to report meaningful findings, changes and blockers. Routine back-and-forth stays in the chat. The dashboard looks for a **Task update** heading in the final reply and posts the summary below it. A reply without that heading produces no report. Discovered forks appear in Linked chats but do not automatically report to the card.
+**Agent working** counts running chats. A blue dot means a new result is ready. Open that chat or select **Mark as read**. **Needs input** stays visible for an outstanding question or approval when Codex exposes it. A disconnected host shows **Status unknown**. These signals are independent of the task column.
+
+Replies stay in the chat by default. To publish one linked comment, choose **Report back when finished** on a new or managed chat, dispatch with `reportBack: true`, or ask **“Post these findings to the task”**. For a longer assignment, end your prompt with **“and report back to the task when finished”**. Uncheck the option to cancel.
+
+The board requires both a request and a final **Task update** summary. It publishes only the summary, then returns to chat only. Steering and questions leave the request pending. A newer manual status change takes priority.
+
+In **Linked chats**, choose **Manage chat** to attach context to a linked-only fork. Existing history is skipped. When upgrading, reopen existing managed chats through the board to refresh their instructions. The first sync treats existing history as read.
+
+If setup fails after a thread is saved, retry with the same settings or reopen it through **Linked chats**. If the first prompt may have been accepted, check the thread before sending it again.
+
+## Task status
 
 | Status | When to use it |
 | --- | --- |

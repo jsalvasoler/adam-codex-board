@@ -12,7 +12,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import { createTaskboardServer } from "../../server/app.mjs";
 import { registerTaskTools } from "./task-tools.mjs";
-import { workspaceOptions, collectReports, appServer, boardFile, stateDir, taskChat, taskChatOptions, refreshChatNames, linkedTaskChats, chatProjects } from "./routing.mjs";
+import { boardActivity, setChatOptions, workspaceOptions, collectReports, appServer, boardFile, stateDir, taskChat, taskChatOptions, refreshChatNames, linkedTaskChats, chatProjects } from "./routing.mjs";
 
 let settings = {};
 try { settings = JSON.parse(await readFile(join(stateDir, "settings.json"), "utf8")); }
@@ -30,7 +30,13 @@ async function openTaskChat(selection) {
   const chat = await taskChat(selection, () => {
     void collectReports(board.database,true).catch(error=>console.error("Task report sync:",error.message));
   });
-  await promisify(execFile)("/usr/bin/open", ["-b", "com.openai.codex", chat.url]);
+  try {
+    await promisify(execFile)("/usr/bin/open", ["-b", "com.openai.codex", chat.url]);
+  } catch (error) {
+    throw new Error("Chat saved, but Codex could not open it. Use Linked chats to reopen it without dispatching again.",{cause:error});
+  }
+  if (selection.threadId && selection.readTurnId)
+    await setChatOptions({taskId:selection.taskId,hostId:selection.hostId,threadId:selection.threadId,readTurnId:selection.readTurnId});
   return chat;
 }
 
@@ -81,9 +87,16 @@ server.registerTool("task_chat_options", {
 server.registerTool("chat_projects", {
   inputSchema:{hostId:id}, _meta:appOnly,
 }, async ({hostId}) => ({content:[], structuredContent:await chatProjects(hostId)}));
+server.registerTool("set_chat_options", {
+  inputSchema:{taskId:id,hostId:id,threadId:id,readTurnId:id.optional(),adopt:z.boolean().optional(),reportBack:z.boolean().optional()},
+  _meta:appOnly,
+},async selection=>{
+  await boardOrigin();
+  return {content:[],structuredContent:await setChatOptions(selection)};
+});
 server.registerTool("open_board_task_chat", {
   description:"Open a saved chat or start one in the selected host and workspace.",
-  inputSchema:{taskId:id, hostId:id, threadId:id.optional(), projectId:id.optional(), cwd:id.optional(), commentId:id.optional(), review:z.boolean().optional(), useWorktree:z.boolean().optional()},
+  inputSchema:{taskId:id, hostId:id, threadId:id.optional(), readTurnId:id.optional(), projectId:id.optional(), cwd:id.optional(), commentId:id.optional(), review:z.boolean().optional(), useWorktree:z.boolean().optional(),reportBack:z.boolean().optional()},
   _meta:appOnly,
 }, async selection => {
   await boardOrigin();
@@ -98,8 +111,8 @@ server.registerTool("task_workspaces", {
   return {content:[{type:"text",text:JSON.stringify(result)}],structuredContent:result};
 });
 server.registerTool("dispatch_task", {
-  description:"Only on explicit request. Create a linked task thread. Omit prompt and review to leave idle. Supply a prompt to run or review=true for a PR review.",
-  inputSchema:{taskId:id,hostId:id,projectId:id,cwd:id,prompt:id.optional(),review:z.boolean().optional(),useWorktree:z.boolean().optional()},
+  description:"Only on explicit request. Create a linked task thread. Omit prompt and review to leave idle. Supply a prompt to run or review=true for a PR review. Use reportBack=true only when asked to publish one final task comment. Default chat only.",
+  inputSchema:{taskId:id,hostId:id,projectId:id,cwd:id,prompt:id.optional(),review:z.boolean().optional(),useWorktree:z.boolean().optional(),reportBack:z.boolean().optional()},
 },async selection=>{
   await boardOrigin();
   const chat=await openTaskChat(selection);
@@ -117,7 +130,7 @@ server.registerTool("board_data_version",{inputSchema:{},_meta:appOnly},async ()
   await boardOrigin();
   void collectReports(board.database).catch(error=>console.error(error.message));
   const row = board.database.database.prepare("SELECT * FROM pragma_data_version, (SELECT total_changes() AS own)").get();
-  return {content:[],structuredContent:{version:row.data_version + row.own}};
+  return {content:[],structuredContent:{version:row.data_version + row.own,activity:boardActivity()}};
 });
 server.registerTool("board_json_request",{
   inputSchema:{path:z.string(),method:z.enum(["GET","POST","PATCH","DELETE","PUT"]),body:z.string().optional()},

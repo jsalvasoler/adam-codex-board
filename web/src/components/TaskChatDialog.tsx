@@ -1,18 +1,33 @@
 import { useEffect, useRef, useState } from "react";
+import type { ChatActivity } from "../taskConversations";
+import { ActivityLabels, activityRank } from "./ChatActivity";
+
+interface LinkedChat {
+  threadId: string;
+  hostId: string;
+  cwd: string;
+  title?: string;
+  parentThreadId?: string;
+  managed: boolean;
+  reportBack: boolean;
+  activity?: ChatActivity;
+}
 
 export interface ChatOptions {
   preferred?: { hostId: string; cwd: string };
   presets: {label:string; hostId:string; cwd:string; useWorktree:boolean}[];
   hosts: { id: string; name: string }[];
   partialErrors?: string[];
-  chats: { threadId: string; hostId: string; cwd: string; title?: string; parentThreadId?: string }[];
+  chats: LinkedChat[];
 }
 interface Project { id: string; name: string; cwd: string }
-export type ChatTarget = { hostId: string; threadId: string } | { hostId: string; projectId: string; cwd: string; useWorktree: boolean; review?: boolean };
+export type ChatTarget = { hostId: string; threadId: string; readTurnId?: string } | { hostId: string; projectId: string; cwd: string; useWorktree: boolean; review?: boolean; reportBack: boolean };
 
-export function TaskChatDialog({ taskId, options: initialOptions, title, review, newChat, onOpen, onClose }: {
+export function TaskChatDialog({ taskId, options: initialOptions, activity, onActivityChange, title, review, newChat, onOpen, onClose }: {
   taskId: string;
   options: ChatOptions;
+  activity?: ChatActivity[];
+  onActivityChange: (chats: ChatActivity[]) => void;
   title: string;
   review: boolean;
   newChat: boolean;
@@ -22,6 +37,7 @@ export function TaskChatDialog({ taskId, options: initialOptions, title, review,
   const dialog = useRef<HTMLDialogElement>(null);
   const [creating, setCreating] = useState(newChat);
   const [options, setOptions] = useState(initialOptions);
+  const [reportBack, setReportBack] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState("");
   const refresh = useRef<() => void>(() => {});
@@ -82,6 +98,25 @@ export function TaskChatDialog({ taskId, options: initialOptions, title, review,
     try { await onOpen(target); onClose(); }
     catch (e) { setError(e instanceof Error ? e.message : String(e)); setOpening(false); }
   }
+  async function update(chat: LinkedChat, change: {reportBack?: boolean; adopt?: boolean; readTurnId?: string}) {
+    setError("");
+    setOpening(true);
+    try {
+      const updated = await window.taskboardPanel!.call<ChatOptions>("set_chat_options", {
+        taskId, hostId:chat.hostId, threadId:chat.threadId, ...change,
+      });
+      setOptions(updated);
+      onActivityChange(updated.chats.flatMap(entry => entry.activity ? [entry.activity] : []));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally { setOpening(false); }
+  }
+  const chats = options.chats.map(chat => {
+    const current = activity?.find(item => item.hostId === chat.hostId && item.threadId === chat.threadId);
+    return current ? {...chat, activity: current, managed: current.managed ?? chat.managed,
+      reportBack: current.reportBack ?? chat.reportBack} : chat;
+  }).sort((a, b) => activityRank(a.activity) - activityRank(b.activity));
+
   const workspaceKey = (p: Project) => JSON.stringify([p.id, p.cwd]);
   const project = projects.find(p => projectKey ? workspaceKey(p) === projectKey : p.cwd === wanted);
   const missingHost = hostId && !options.hosts.some(h => h.id === hostId);
@@ -114,19 +149,41 @@ export function TaskChatDialog({ taskId, options: initialOptions, title, review,
         <option value="new">New Git worktree</option>
         <option value="existing">Existing project folder</option>
       </select></label>
+      <label className="chat-report-choice">
+        <input type="checkbox" checked={reportBack} disabled={opening} onChange={event => setReportBack(event.target.checked)} />
+        Report back when finished
+      </label>
+      <p className="chat-report-help">{reportBack ? "Post one summary on this task, then return to chat only." : "Replies stay in the chat. You can request a summary later."}</p>
       {hostId && !loading && !error && !projects.length && <p>No Codex projects on this host.</p>}
     </> : <>
       <div className="linked-chat-list">
-        {options.chats.map(chat => {
+        {chats.map(chat => {
           const parent = chat.parentThreadId && options.chats.find(other =>
             other.hostId === chat.hostId && other.threadId === chat.parentThreadId);
           const host = options.hosts.find(entry => entry.id === chat.hostId);
-          return <button key={chat.hostId + chat.threadId} type="button" className="linked-chat-row"
-            title={chat.cwd} disabled={opening} onClick={() => void open({hostId:chat.hostId, threadId:chat.threadId})}>
-            <strong>{chat.title || (refreshing ? "Loading chat name…" : "Chat name unavailable")}</strong>
-            <span>{host?.name || chat.hostId} · {chat.threadId.slice(-8)}</span>
-            {chat.parentThreadId && <span>From {parent && parent.title || chat.parentThreadId.slice(-8)}</span>}
-          </button>;
+          const readTurnId = chat.activity?.unread ? chat.activity.turnId : undefined;
+          const name = chat.title || chat.activity?.title || (refreshing ? "Loading chat name…" : "Chat name unavailable");
+          return <div key={chat.hostId + chat.threadId} className="linked-chat-row" role="group" aria-label={name}>
+            <button type="button" className="linked-chat-open" title={chat.cwd} disabled={opening}
+              onClick={() => void open({hostId:chat.hostId, threadId:chat.threadId, readTurnId})}>
+              <strong>{name}</strong>
+              <span>{chat.managed ? "Managed" : "Linked only"} · {host?.name || chat.hostId} · {chat.threadId.slice(-8)}</span>
+              {chat.parentThreadId && <span>From {parent && parent.title || chat.parentThreadId.slice(-8)}</span>}
+              {chat.activity && activityRank(chat.activity) < 4 &&
+                <span className="chat-activity-labels"><ActivityLabels chats={[chat.activity]} /></span>}
+              {chat.activity?.preview && <span className="linked-chat-preview">{chat.activity.preview}</span>}
+            </button>
+            <div className="linked-chat-actions">
+              {chat.managed ? <label className="chat-report-choice" title="Post a single summary on this task">
+                <input type="checkbox" checked={chat.reportBack} disabled={opening}
+                  onChange={event => void update(chat, {reportBack: event.target.checked})} />
+                Report back when finished
+              </label> : <button type="button" disabled={opening} onClick={() => void update(chat, {adopt:true})}
+                title="Attach task context and enable optional reports for this chat">Manage chat</button>}
+              {readTurnId && <button type="button" className="mark-chat-read" disabled={opening}
+                onClick={() => void update(chat, {readTurnId})}>Mark as read</button>}
+            </div>
+          </div>;
         })}
       </div>
       {!options.chats.length && <p role="status">{refreshing ? "Checking linked chats…" : "No linked chats yet."}</p>}
@@ -137,7 +194,7 @@ export function TaskChatDialog({ taskId, options: initialOptions, title, review,
     <footer><button type="button" className="button" onClick={onClose} disabled={opening}>{creating ? "Cancel" : "Close"}</button>
       {!creating && <button type="button" className="button" disabled={refreshing || opening} onClick={() => refresh.current()}>{refreshing ? "Refreshing…" : "Refresh"}</button>}
       {creating ? <button type="button" className="button primary" disabled={!project || opening}
-        onClick={() => project && void open({hostId,projectId:project.id,cwd:project.cwd,useWorktree,review})}>{opening ? "Opening…" : review ? "Start review" : "Create thread"}</button>
+        onClick={() => project && void open({hostId,projectId:project.id,cwd:project.cwd,useWorktree,review,reportBack})}>{opening ? "Opening…" : review ? "Start review" : "Create thread"}</button>
         : <button type="button" className="button primary" disabled={opening} onClick={() => setCreating(true)}>New chat…</button>}
     </footer>
   </dialog>;

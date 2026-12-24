@@ -1,3 +1,4 @@
+import { ChatActivityButton } from "./ChatActivity";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
@@ -434,7 +435,7 @@ export function TaskCard({
     name: task.creatorName,
     avatarUrl: task.creatorAvatarUrl,
   };
-  const processingCard = task.status === "in_progress";
+  const processingCard = task.status === "in_progress" && !presentation.linkedActivity;
   const supportsConversation = task.status === "in_progress"
     || task.status === "in_review"
     || task.status === "blocked"
@@ -601,6 +602,7 @@ export function TaskCard({
         </div>
       )}
 
+      <ChatActivityButton activity={presentation.linkedActivity} />
       {processingCard && (
         <>
           <ProcessingProgress presentation={presentation} />

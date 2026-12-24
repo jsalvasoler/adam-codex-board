@@ -32,9 +32,9 @@ var __export = (target, all) => {
 };
 var __copyProps = (to, from, except, desc) => {
   if (from && typeof from === "object" || typeof from === "function") {
-    for (let key of __getOwnPropNames(from))
-      if (!__hasOwnProp.call(to, key) && key !== except)
-        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    for (let key2 of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key2) && key2 !== except)
+        __defProp(to, key2, { get: () => from[key2], enumerable: !(desc = __getOwnPropDesc(from, key2)) || desc.enumerable });
   }
   return to;
 };
@@ -175,9 +175,9 @@ function floatSafeRemainder(val, step) {
     return 0;
   return ratio - roundedRatio;
 }
-function defineLazy(object3, key, getter) {
+function defineLazy(object3, key2, getter) {
   let value = void 0;
-  Object.defineProperty(object3, key, {
+  Object.defineProperty(object3, key2, {
     get() {
       if (value === EVALUATING) {
         return void 0;
@@ -189,7 +189,7 @@ function defineLazy(object3, key, getter) {
       return value;
     },
     set(v2) {
-      Object.defineProperty(object3, key, {
+      Object.defineProperty(object3, key2, {
         value: v2
         // configurable: true,
       });
@@ -215,47 +215,47 @@ function rawShape(def) {
 function sourceShape(schema) {
   return rawShape(schema._zod.def) ?? schema._zod.def.shape;
 }
-function deferProp(target, key, getter) {
-  Object.defineProperty(target, key, {
+function deferProp(target, key2, getter) {
+  Object.defineProperty(target, key2, {
     get() {
       const value = getter();
-      assignProp(this, key, value);
+      assignProp(this, key2, value);
       return value;
     },
     enumerable: true,
     configurable: true
   });
 }
-function putProp(target, key, value) {
-  if (key in target)
-    assignProp(target, key, value);
+function putProp(target, key2, value) {
+  if (key2 in target)
+    assignProp(target, key2, value);
   else
-    target[key] = value;
+    target[key2] = value;
 }
 function mirrorShape(target, source, keys, wrap) {
   const raw = sourceShape(source);
-  for (const key of keys) {
-    const desc = Object.getOwnPropertyDescriptor(raw, key);
+  for (const key2 of keys) {
+    const desc = Object.getOwnPropertyDescriptor(raw, key2);
     if (!desc.enumerable)
       continue;
     if (desc.get) {
-      deferProp(target, key, () => {
-        const value = source._zod.def.shape[key];
-        return wrap ? wrap(value, key) : value;
+      deferProp(target, key2, () => {
+        const value = source._zod.def.shape[key2];
+        return wrap ? wrap(value, key2) : value;
       });
     } else
-      putProp(target, key, wrap ? wrap(desc.value, key) : desc.value);
+      putProp(target, key2, wrap ? wrap(desc.value, key2) : desc.value);
   }
 }
 function mirrorProps(target, source) {
-  for (const key of Reflect.ownKeys(source)) {
-    const desc = Object.getOwnPropertyDescriptor(source, key);
+  for (const key2 of Reflect.ownKeys(source)) {
+    const desc = Object.getOwnPropertyDescriptor(source, key2);
     if (!desc.enumerable)
       continue;
     if (desc.get)
-      deferProp(target, key, () => source[key]);
+      deferProp(target, key2, () => source[key2]);
     else
-      putProp(target, key, desc.value);
+      putProp(target, key2, desc.value);
   }
 }
 function mergeDefs(...defs) {
@@ -272,11 +272,11 @@ function cloneDef(schema) {
 function getElementAtPath(obj, path12) {
   if (!path12)
     return obj;
-  return path12.reduce((acc, key) => acc?.[key], obj);
+  return path12.reduce((acc, key2) => acc?.[key2], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
-  const promises = keys.map((key) => promisesObj[key]);
+  const promises = keys.map((key2) => promisesObj[key2]);
   return Promise.all(promises).then((results) => {
     const resolvedObj = {};
     for (let i = 0; i < keys.length; i++) {
@@ -331,8 +331,8 @@ function shallowClone(o) {
 }
 function numKeys(data) {
   let keyCount = 0;
-  for (const key in data) {
-    if (Object.prototype.hasOwnProperty.call(data, key)) {
+  for (const key2 in data) {
+    if (Object.prototype.hasOwnProperty.call(data, key2)) {
       keyCount++;
     }
   }
@@ -422,12 +422,12 @@ function pick(schema, mask) {
 function maskedKeys(schema, mask) {
   const raw = sourceShape(schema);
   const keys = [];
-  for (const key of Reflect.ownKeys(mask)) {
-    if (!Object.getOwnPropertyDescriptor(raw, key)?.enumerable) {
-      throw new Error(`Unrecognized key: "${String(key)}"`);
+  for (const key2 of Reflect.ownKeys(mask)) {
+    if (!Object.getOwnPropertyDescriptor(raw, key2)?.enumerable) {
+      throw new Error(`Unrecognized key: "${String(key2)}"`);
     }
-    if (mask[key])
-      keys.push(key);
+    if (mask[key2])
+      keys.push(key2);
   }
   return keys;
 }
@@ -440,7 +440,7 @@ function omit(schema, mask) {
   }
   const omitted = new Set(maskedKeys(schema, mask));
   const newShape = {};
-  mirrorShape(newShape, schema, Reflect.ownKeys(sourceShape(schema)).filter((key) => !omitted.has(key)));
+  mirrorShape(newShape, schema, Reflect.ownKeys(sourceShape(schema)).filter((key2) => !omitted.has(key2)));
   return clone(schema, mergeDefs(currDef, { shape: newShape, checks: [] }));
 }
 function extend(schema, shape) {
@@ -451,8 +451,8 @@ function extend(schema, shape) {
   const hasChecks = checks && checks.length > 0;
   if (hasChecks) {
     const existingShape = sourceShape(schema);
-    for (const key of Reflect.ownKeys(shape)) {
-      if (Object.getOwnPropertyDescriptor(existingShape, key) !== void 0) {
+    for (const key2 of Reflect.ownKeys(shape)) {
+      if (Object.getOwnPropertyDescriptor(existingShape, key2) !== void 0) {
         throw new Error("Cannot overwrite keys on object schemas containing refinements. Use `.safeExtend()` instead.");
       }
     }
@@ -499,15 +499,15 @@ function partial(Class2, schema, mask, name = "partial") {
   }
   const selected = mask ? new Set(maskedKeys(schema, mask)) : void 0;
   const newShape = {};
-  mirrorShape(newShape, schema, Reflect.ownKeys(sourceShape(schema)), Class2 && ((value, key) => selected && !selected.has(key) ? value : new Class2({ type: "optional", innerType: value })));
+  mirrorShape(newShape, schema, Reflect.ownKeys(sourceShape(schema)), Class2 && ((value, key2) => selected && !selected.has(key2) ? value : new Class2({ type: "optional", innerType: value })));
   return clone(schema, mergeDefs(schema._zod.def, { shape: newShape, checks: [] }));
 }
 function required(Class2, schema, mask) {
   const selected = mask ? new Set(maskedKeys(schema, mask)) : void 0;
   const newShape = {};
-  mirrorShape(newShape, schema, Reflect.ownKeys(sourceShape(schema)), (value, key) => (
+  mirrorShape(newShape, schema, Reflect.ownKeys(sourceShape(schema)), (value, key2) => (
     // overwrite with non-optional
-    selected && !selected.has(key) ? value : new Class2({ type: "nonoptional", innerType: value })
+    selected && !selected.has(key2) ? value : new Class2({ type: "nonoptional", innerType: value })
   ));
   return clone(schema, mergeDefs(schema._zod.def, { shape: newShape }));
 }
@@ -689,46 +689,46 @@ function uint8ArrayToHex(bytes) {
   return Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 function members(proto, table) {
-  for (const key in table) {
-    const desc = Object.getOwnPropertyDescriptor(table, key);
+  for (const key2 in table) {
+    const desc = Object.getOwnPropertyDescriptor(table, key2);
     if (desc.get)
-      Object.defineProperty(proto, key, { ...desc, enumerable: false });
+      Object.defineProperty(proto, key2, { ...desc, enumerable: false });
     else
-      defineBound(proto, key, desc.value);
+      defineBound(proto, key2, desc.value);
   }
 }
-function own(inst, key, value, enumerable = true) {
-  Object.defineProperty(inst, key, { configurable: true, writable: true, enumerable, value });
+function own(inst, key2, value, enumerable = true) {
+  Object.defineProperty(inst, key2, { configurable: true, writable: true, enumerable, value });
   return value;
 }
-function hide(inst, key, value) {
-  return own(inst, key, value, false);
+function hide(inst, key2, value) {
+  return own(inst, key2, value, false);
 }
 // @__NO_SIDE_EFFECTS__
 function derived(computes, table) {
-  for (const key in computes) {
-    const compute = computes[key];
-    Object.defineProperty(table, key, {
+  for (const key2 in computes) {
+    const compute = computes[key2];
+    Object.defineProperty(table, key2, {
       configurable: true,
       enumerable: true,
       get() {
-        return own(this, key, compute(this));
+        return own(this, key2, compute(this));
       },
       set(value) {
-        own(this, key, value);
+        own(this, key2, value);
       }
     });
   }
   return table;
 }
-function defineBound(proto, key, fn) {
-  Object.defineProperty(proto, key, {
+function defineBound(proto, key2, fn) {
+  Object.defineProperty(proto, key2, {
     configurable: true,
     get() {
-      return this == null ? fn : own(this, key, fn.bind(this));
+      return this == null ? fn : own(this, key2, fn.bind(this));
     },
     set(value) {
-      own(this, key, value);
+      own(this, key2, value);
     }
   });
 }
@@ -736,53 +736,53 @@ function claim(inst, sentinel) {
   const proto = Object.getPrototypeOf(inst);
   return sentinel in proto ? void 0 : proto;
 }
-function defineLazyInternal(inst, key, compute) {
+function defineLazyInternal(inst, key2, compute) {
   const proto = Object.getPrototypeOf(inst._zod);
-  if (key in proto && installing !== inst._zod) {
+  if (key2 in proto && installing !== inst._zod) {
     installing = void 0;
     return;
   }
   installing = inst._zod;
-  Object.defineProperty(proto, key, {
+  Object.defineProperty(proto, key2, {
     configurable: true,
     get() {
-      Object.defineProperty(this, key, breaker);
+      Object.defineProperty(this, key2, breaker);
       const outer = broke;
       broke = false;
       try {
         const value = compute(this);
         if (broke)
-          delete this[key];
+          delete this[key2];
         else
-          Object.defineProperty(this, key, { configurable: true, writable: true, value });
+          Object.defineProperty(this, key2, { configurable: true, writable: true, value });
         broke = broke || outer;
         return value;
       } catch (err) {
-        delete this[key];
+        delete this[key2];
         broke = broke || outer;
         throw err;
       }
     },
     set(value) {
-      Object.defineProperty(this, key, { configurable: true, writable: true, value });
+      Object.defineProperty(this, key2, { configurable: true, writable: true, value });
     }
   });
 }
-function installLazyProp(inst, key, make, enumerable) {
-  const proto = claim(inst, key);
+function installLazyProp(inst, key2, make, enumerable) {
+  const proto = claim(inst, key2);
   if (!proto)
     return;
-  Object.defineProperty(proto, key, {
+  Object.defineProperty(proto, key2, {
     configurable: true,
     get() {
       const desc = { configurable: true, writable: true, enumerable, value: void 0 };
-      Object.defineProperty(this, key, desc);
+      Object.defineProperty(this, key2, desc);
       desc.value = make(this);
-      Object.defineProperty(this, key, desc);
+      Object.defineProperty(this, key2, desc);
       return desc.value;
     },
     set(value) {
-      Object.defineProperty(this, key, { configurable: true, writable: true, enumerable, value });
+      Object.defineProperty(this, key2, { configurable: true, writable: true, enumerable, value });
     }
   });
 }
@@ -1044,15 +1044,15 @@ function _getMessage() {
 function _setMessage(value) {
   this._zod.message = value;
 }
-function node(obj, key, make) {
-  if (!Object.prototype.hasOwnProperty.call(obj, key)) {
-    if (key === "__proto__") {
-      Object.defineProperty(obj, key, { value: make(), writable: true, enumerable: true, configurable: true });
+function node(obj, key2, make) {
+  if (!Object.prototype.hasOwnProperty.call(obj, key2)) {
+    if (key2 === "__proto__") {
+      Object.defineProperty(obj, key2, { value: make(), writable: true, enumerable: true, configurable: true });
     } else {
-      obj[key] = make();
+      obj[key2] = make();
     }
   }
-  return obj[key];
+  return obj[key2];
 }
 function flattenError(error62, mapper = (issue2) => issue2.message) {
   const fieldErrors = {};
@@ -2023,16 +2023,16 @@ var init_checks = __esm({
           payload.issues.push({ expected: "object", code: "invalid_type", input: payload.value, inst });
           return void 0;
         }
-        entries ?? (entries = Reflect.ownKeys(def.shape).map((key) => [key, def.shape[key]]));
+        entries ?? (entries = Reflect.ownKeys(def.shape).map((key2) => [key2, def.shape[key2]]));
         const input2 = payload.value;
         let proms;
-        for (const [key, schema] of entries) {
-          const result = schema._zod.run({ value: input2[key], issues: [] }, {});
+        for (const [key2, schema] of entries) {
+          const result = schema._zod.run({ value: input2[key2], issues: [] }, {});
           if (result instanceof Promise) {
             proms ?? (proms = []);
-            proms.push(result.then((result2) => handleCheckPropertyResult(result2, payload, key)));
+            proms.push(result.then((result2) => handleCheckPropertyResult(result2, payload, key2)));
           } else {
-            handleCheckPropertyResult(result, payload, key);
+            handleCheckPropertyResult(result, payload, key2);
           }
         }
         if (proms)
@@ -2307,8 +2307,8 @@ function handleArrayResult(result, final, index) {
   }
   final.value[index] = result.value;
 }
-function handlePropertyResult(result, final, key, input2, optin, optout) {
-  const isPresent = key in input2;
+function handlePropertyResult(result, final, key2, input2, optin, optout) {
+  const isPresent = key2 in input2;
   const isOptionalOut = optout === "optional";
   if (!isPresent && isOptionalOut && optin === "optional") {
     return;
@@ -2317,7 +2317,7 @@ function handlePropertyResult(result, final, key, input2, optin, optout) {
     if (optin !== void 0 && isOptionalOut && !isPresent) {
       return;
     }
-    final.issues.push(...prefixIssues(key, result.issues));
+    final.issues.push(...prefixIssues(key2, result.issues));
   }
   if (!isPresent && optin === void 0) {
     if (!result.issues.length) {
@@ -2325,17 +2325,17 @@ function handlePropertyResult(result, final, key, input2, optin, optout) {
         code: "invalid_type",
         expected: "nonoptional",
         input: void 0,
-        path: [key]
+        path: [key2]
       });
     }
     return;
   }
   if (result.value === void 0) {
     if (isPresent || optin === "defaulted" && !isOptionalOut) {
-      final.value[key] = void 0;
+      final.value[key2] = void 0;
     }
   } else {
-    final.value[key] = result.value;
+    final.value[key2] = result.value;
   }
 }
 function normalizeDef(def) {
@@ -2367,28 +2367,28 @@ function handleCatchall(proms, input2, payload, ctx, def, inst, abortEarly) {
   const optin = _catchall.optin;
   const optout = _catchall.optout;
   let seen = 0;
-  for (const key in input2) {
+  for (const key2 in input2) {
     if (abortEarly && payload.issues.length !== seen) {
       if (aborted(payload, seen))
         break;
       seen = payload.issues.length;
     }
-    if (keySet.has(key))
+    if (keySet.has(key2))
       continue;
-    if (key === "__proto__") {
+    if (key2 === "__proto__") {
       if (t === "never")
-        unrecognized.push(key);
+        unrecognized.push(key2);
       continue;
     }
     if (t === "never") {
-      unrecognized.push(key);
+      unrecognized.push(key2);
       continue;
     }
-    const r2 = _catchall.run({ value: input2[key], issues: [] }, ctx);
+    const r2 = _catchall.run({ value: input2[key2], issues: [] }, ctx);
     if (r2 instanceof Promise) {
-      proms.push(r2.then((r3) => handlePropertyResult(r3, payload, key, input2, optin, optout)));
+      proms.push(r2.then((r3) => handlePropertyResult(r3, payload, key2, input2, optin, optout)));
     } else {
-      handlePropertyResult(r2, payload, key, input2, optin, optout);
+      handlePropertyResult(r2, payload, key2, input2, optin, optout);
     }
   }
   if (unrecognized.length) {
@@ -2495,21 +2495,21 @@ function mergeValues(a, b) {
   }
   if (isPlainObject(a) && isPlainObject(b)) {
     const bKeys = Object.keys(b);
-    const sharedKeys = Object.keys(a).filter((key) => bKeys.indexOf(key) !== -1);
+    const sharedKeys = Object.keys(a).filter((key2) => bKeys.indexOf(key2) !== -1);
     const newObj = { ...a, ...b };
     if (Object.prototype.hasOwnProperty.call(newObj, "__proto__"))
       delete newObj.__proto__;
-    for (const key of sharedKeys) {
-      if (key === "__proto__")
+    for (const key2 of sharedKeys) {
+      if (key2 === "__proto__")
         continue;
-      const sharedValue = mergeValues(a[key], b[key]);
+      const sharedValue = mergeValues(a[key2], b[key2]);
       if (!sharedValue.valid) {
         return {
           valid: false,
-          mergeErrorPath: [key, ...sharedValue.mergeErrorPath]
+          mergeErrorPath: [key2, ...sharedValue.mergeErrorPath]
         };
       }
-      newObj[key] = sharedValue.data;
+      newObj[key2] = sharedValue.data;
     }
     return { valid: true, data: newObj };
   }
@@ -2585,9 +2585,9 @@ function handleIntersectionResults(result, left, right) {
   result.value = merged.data;
   return result;
 }
-function getTupleOptStart(items, key) {
+function getTupleOptStart(items, key2) {
   for (let i = items.length - 1; i >= 0; i--) {
-    const omittable = key === "optin" ? items[i]._zod.optin !== void 0 : items[i]._zod.optout === "optional";
+    const omittable = key2 === "optin" ? items[i]._zod.optin !== void 0 : items[i]._zod.optout === "optional";
     if (!omittable)
       return i + 1;
   }
@@ -2625,10 +2625,10 @@ function handleTupleResults(itemResults, final, items, input2, optoutStart) {
   }
   return final;
 }
-function handleMapResult(keyResult, valueResult, final, key, input2, inst, ctx) {
+function handleMapResult(keyResult, valueResult, final, key2, input2, inst, ctx) {
   if (keyResult.issues.length) {
-    if (propertyKeyTypes.has(typeof key)) {
-      final.issues.push(...prefixIssues(key, keyResult.issues));
+    if (propertyKeyTypes.has(typeof key2)) {
+      final.issues.push(...prefixIssues(key2, keyResult.issues));
     } else {
       final.issues.push({
         code: "invalid_key",
@@ -2640,15 +2640,15 @@ function handleMapResult(keyResult, valueResult, final, key, input2, inst, ctx) 
     }
   }
   if (valueResult.issues.length) {
-    if (propertyKeyTypes.has(typeof key)) {
-      final.issues.push(...prefixIssues(key, valueResult.issues));
+    if (propertyKeyTypes.has(typeof key2)) {
+      final.issues.push(...prefixIssues(key2, valueResult.issues));
     } else {
       final.issues.push({
         origin: "map",
         code: "invalid_element",
         input: input2,
         inst,
-        key,
+        key: key2,
         issues: valueResult.issues.map((iss) => finalizeIssue(iss, ctx, config()))
       });
     }
@@ -3469,16 +3469,16 @@ var init_schemas = __esm({
       defineLazyInternal(inst, "propValues", (zod) => {
         const shape = zod.def.shape;
         const propValues = {};
-        for (const key in shape) {
-          const field = shape[key]._zod;
+        for (const key2 in shape) {
+          const field = shape[key2]._zod;
           if (field.values) {
-            if (!Object.prototype.hasOwnProperty.call(propValues, key)) {
-              assignProp(propValues, key, /* @__PURE__ */ new Set());
+            if (!Object.prototype.hasOwnProperty.call(propValues, key2)) {
+              assignProp(propValues, key2, /* @__PURE__ */ new Set());
             }
             for (const v2 of field.values)
-              propValues[key].add(v2);
+              propValues[key2].add(v2);
             if (field.optin !== void 0)
-              propValues[key].add(void 0);
+              propValues[key2].add(void 0);
           }
         }
         return propValues;
@@ -3505,22 +3505,22 @@ var init_schemas = __esm({
         const shape = value.shape;
         const abortEarly = ctx?.abortEarly;
         let seen = payload.issues.length;
-        for (const key of value.allKeys) {
+        for (const key2 of value.allKeys) {
           if (abortEarly && payload.issues.length !== seen) {
             if (aborted(payload, seen))
               break;
             seen = payload.issues.length;
           }
-          if (key === "__proto__")
+          if (key2 === "__proto__")
             continue;
-          const el = shape[key];
+          const el = shape[key2];
           const optin = el._zod.optin;
           const optout = el._zod.optout;
-          const r2 = el._zod.run({ value: input2[key], issues: [] }, ctx);
+          const r2 = el._zod.run({ value: input2[key2], issues: [] }, ctx);
           if (r2 instanceof Promise) {
-            proms.push(r2.then((r3) => handlePropertyResult(r3, payload, key, input2, optin, optout)));
+            proms.push(r2.then((r3) => handlePropertyResult(r3, payload, key2, input2, optin, optout)));
           } else {
-            handlePropertyResult(r2, payload, key, input2, optin, optout);
+            handlePropertyResult(r2, payload, key2, input2, optin, optout);
           }
         }
         if (!catchall) {
@@ -3554,17 +3554,17 @@ var init_schemas = __esm({
         doc.write(`const input = payload.value;`);
         const ids = /* @__PURE__ */ Object.create(null);
         let counter = 0;
-        for (const key of normalized.allKeys) {
-          ids[key] = `key_${counter++}`;
+        for (const key2 of normalized.allKeys) {
+          ids[key2] = `key_${counter++}`;
         }
         doc.write(memo2 ? `const newResult = memo.alloc(inst, payload, {}, ctx);` : `const newResult = {};`);
-        for (const key of normalized.allKeys) {
-          if (key === "__proto__")
+        for (const key2 of normalized.allKeys) {
+          if (key2 === "__proto__")
             continue;
-          const id2 = ids[key];
-          const k2 = typeof key === "symbol" ? `syms[${syms.indexOf(key)}]` : esc(key);
+          const id2 = ids[key2];
+          const k2 = typeof key2 === "symbol" ? `syms[${syms.indexOf(key2)}]` : esc(key2);
           const isPresent = `${k2} in input`;
-          const schema = shape[key];
+          const schema = shape[key2];
           const optin = schema?._zod?.optin;
           const isOptionalIn = optin !== void 0;
           const isOptionalOut = schema?._zod?.optout === "optional";
@@ -3913,12 +3913,12 @@ var init_schemas = __esm({
         if (values && !def.partial) {
           payload.value = memo2 ? memo2.alloc(inst, payload, {}, ctx) : {};
           const recordKeys = /* @__PURE__ */ new Set();
-          for (const key of values) {
-            if (typeof key === "string" || typeof key === "number" || typeof key === "symbol") {
-              recordKeys.add(typeof key === "number" ? key.toString() : key);
-              if (key === "__proto__")
+          for (const key2 of values) {
+            if (typeof key2 === "string" || typeof key2 === "number" || typeof key2 === "symbol") {
+              recordKeys.add(typeof key2 === "number" ? key2.toString() : key2);
+              if (key2 === "__proto__")
                 continue;
-              const keyResult = def.keyType._zod.run({ value: key, issues: [] }, ctx);
+              const keyResult = def.keyType._zod.run({ value: key2, issues: [] }, ctx);
               if (keyResult instanceof Promise) {
                 throw new Error("Async schemas not supported in object keys currently");
               }
@@ -3927,8 +3927,8 @@ var init_schemas = __esm({
                   code: "invalid_key",
                   origin: "record",
                   issues: keyResult.issues.map((iss) => finalizeIssue(iss, ctx, config())),
-                  input: key,
-                  path: [key],
+                  input: key2,
+                  path: [key2],
                   inst
                 });
                 continue;
@@ -3936,32 +3936,32 @@ var init_schemas = __esm({
               const outKey = keyResult.value;
               if (outKey === "__proto__")
                 continue;
-              const result = def.valueType._zod.run({ value: input2[key], issues: [] }, ctx);
+              const result = def.valueType._zod.run({ value: input2[key2], issues: [] }, ctx);
               if (result instanceof Promise) {
                 proms.push(result.then((result2) => {
                   if (result2.issues.length) {
-                    payload.issues.push(...prefixIssues(key, result2.issues));
+                    payload.issues.push(...prefixIssues(key2, result2.issues));
                   }
                   payload.value[outKey] = result2.value;
                 }));
               } else {
                 if (result.issues.length) {
-                  payload.issues.push(...prefixIssues(key, result.issues));
+                  payload.issues.push(...prefixIssues(key2, result.issues));
                 }
                 payload.value[outKey] = result.value;
               }
             }
           }
           let unrecognized;
-          for (const key in input2) {
-            if (!recordKeys.has(key)) {
+          for (const key2 in input2) {
+            if (!recordKeys.has(key2)) {
               if (def.mode === "loose") {
-                if (key === "__proto__")
+                if (key2 === "__proto__")
                   continue;
-                payload.value[key] = input2[key];
+                payload.value[key2] = input2[key2];
               } else {
                 unrecognized = unrecognized ?? [];
-                unrecognized.push(key);
+                unrecognized.push(key2);
               }
             }
           }
@@ -3977,18 +3977,18 @@ var init_schemas = __esm({
         } else {
           payload.value = memo2 ? memo2.alloc(inst, payload, {}, ctx) : {};
           let unrecognized;
-          for (const key of Reflect.ownKeys(input2)) {
-            if (key === "__proto__")
+          for (const key2 of Reflect.ownKeys(input2)) {
+            if (key2 === "__proto__")
               continue;
-            if (!Object.prototype.propertyIsEnumerable.call(input2, key))
+            if (!Object.prototype.propertyIsEnumerable.call(input2, key2))
               continue;
-            let keyResult = def.keyType._zod.run({ value: key, issues: [] }, ctx);
+            let keyResult = def.keyType._zod.run({ value: key2, issues: [] }, ctx);
             if (keyResult instanceof Promise) {
               throw new Error("Async schemas not supported in object keys currently");
             }
-            const checkNumericKey = typeof key === "string" && number.test(key) && keyResult.issues.length;
+            const checkNumericKey = typeof key2 === "string" && number.test(key2) && keyResult.issues.length;
             if (checkNumericKey) {
-              const retryResult = def.keyType._zod.run({ value: Number(key), issues: [] }, ctx);
+              const retryResult = def.keyType._zod.run({ value: Number(key2), issues: [] }, ctx);
               if (retryResult instanceof Promise) {
                 throw new Error("Async schemas not supported in object keys currently");
               }
@@ -3998,17 +3998,17 @@ var init_schemas = __esm({
             }
             if (keyResult.issues.length) {
               if (def.mode === "loose") {
-                payload.value[key] = input2[key];
+                payload.value[key2] = input2[key2];
               } else if (values) {
                 unrecognized = unrecognized ?? [];
-                unrecognized.push(key);
+                unrecognized.push(key2);
               } else {
                 payload.issues.push({
                   code: "invalid_key",
                   origin: "record",
                   issues: keyResult.issues.map((iss) => finalizeIssue(iss, ctx, config())),
-                  input: key,
-                  path: [key],
+                  input: key2,
+                  path: [key2],
                   inst
                 });
               }
@@ -4017,17 +4017,17 @@ var init_schemas = __esm({
             const outKey = keyResult.value;
             if (outKey === "__proto__")
               continue;
-            const result = def.valueType._zod.run({ value: input2[key], issues: [] }, ctx);
+            const result = def.valueType._zod.run({ value: input2[key2], issues: [] }, ctx);
             if (result instanceof Promise) {
               proms.push(result.then((result2) => {
                 if (result2.issues.length) {
-                  payload.issues.push(...prefixIssues(key, result2.issues));
+                  payload.issues.push(...prefixIssues(key2, result2.issues));
                 }
                 payload.value[outKey] = result2.value;
               }));
             } else {
               if (result.issues.length) {
-                payload.issues.push(...prefixIssues(key, result.issues));
+                payload.issues.push(...prefixIssues(key2, result.issues));
               }
               payload.value[outKey] = result.value;
             }
@@ -4067,20 +4067,20 @@ var init_schemas = __esm({
         payload.value = memo2 ? memo2.alloc(inst, payload, /* @__PURE__ */ new Map(), ctx) : /* @__PURE__ */ new Map();
         const abortEarly = ctx?.abortEarly;
         let seen = payload.issues.length;
-        for (const [key, value] of input2) {
+        for (const [key2, value] of input2) {
           if (abortEarly && payload.issues.length !== seen) {
             if (aborted(payload, seen))
               break;
             seen = payload.issues.length;
           }
-          const keyResult = def.keyType._zod.run({ value: key, issues: [] }, ctx);
+          const keyResult = def.keyType._zod.run({ value: key2, issues: [] }, ctx);
           const valueResult = def.valueType._zod.run({ value, issues: [] }, ctx);
           if (keyResult instanceof Promise || valueResult instanceof Promise) {
             proms.push(Promise.all([keyResult, valueResult]).then(([keyResult2, valueResult2]) => {
-              handleMapResult(keyResult2, valueResult2, payload, key, input2, inst, ctx);
+              handleMapResult(keyResult2, valueResult2, payload, key2, input2, inst, ctx);
             }));
           } else {
-            handleMapResult(keyResult, valueResult, payload, key, input2, inst, ctx);
+            handleMapResult(keyResult, valueResult, payload, key2, input2, inst, ctx);
           }
         }
         if (proms.length)
@@ -4601,8 +4601,8 @@ function isRecursive(inst, stack, resolve) {
   };
   const shape = (sh, spread) => {
     let answer = NONE;
-    for (const key of Reflect.ownKeys(sh)) {
-      const desc = Object.getOwnPropertyDescriptor(sh, key);
+    for (const key2 of Reflect.ownKeys(sh)) {
+      const desc = Object.getOwnPropertyDescriptor(sh, key2);
       if (spread && !desc.enumerable)
         continue;
       const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve) : NONE;
@@ -4698,8 +4698,8 @@ function isRecursive(inst, stack, resolve) {
       break;
     default: {
       kind;
-      for (const key in def) {
-        const desc = Object.getOwnPropertyDescriptor(def, key);
+      for (const key2 in def) {
+        const desc = Object.getOwnPropertyDescriptor(def, key2);
         if (!desc || desc.get)
           continue;
         const value = desc.value;
@@ -13273,11 +13273,11 @@ function generatePropertiesChecks(doc, ctx, def, accessor) {
   }
   doc.write(`if (${accessor} == null) return INVALID;`);
   const shape = def.shape;
-  for (const key of Reflect.ownKeys(shape)) {
-    const keyExpr = typeof key === "symbol" ? addConstant(ctx, key) : esc(key);
+  for (const key2 of Reflect.ownKeys(shape)) {
+    const keyExpr = typeof key2 === "symbol" ? addConstant(ctx, key2) : esc(key2);
     const inputVar = newVar(ctx);
     doc.write(`const ${inputVar} = ${accessor}[${keyExpr}];`);
-    compileChild(doc, ctx, shape[key], inputVar, false);
+    compileChild(doc, ctx, shape[key2], inputVar, false);
   }
 }
 function generatePropertyCheck(doc, ctx, def, accessor) {
@@ -13644,9 +13644,9 @@ function generateObjectCheck(doc, ctx, schema, accessor, buildsValue = true) {
     throw new ZodCompileUnsupportedError('object shape key "__proto__"');
   }
   const propOutputs = /* @__PURE__ */ new Map();
-  for (const key of allKeys) {
-    const propSchema = propShape[key];
-    const kx = keyExpr(key);
+  for (const key2 of allKeys) {
+    const propSchema = propShape[key2];
+    const kx = keyExpr(key2);
     const inputVar = newVar(ctx);
     doc.write(`const ${inputVar} = ${accessor}[${kx}];`);
     if (propSchema._zod.optin !== void 0) {
@@ -13667,14 +13667,14 @@ function generateObjectCheck(doc, ctx, schema, accessor, buildsValue = true) {
       } else {
         doc.write(`if (${outputVar2} === INVALID) return INVALID;`);
       }
-      propOutputs.set(key, outputVar2);
+      propOutputs.set(key2, outputVar2);
     } else {
       if (requiresPresenceCheck(propSchema)) {
         doc.write(`if (!(${kx} in ${accessor})) return INVALID;`);
       }
       const outputAccessor = compileChild(doc, ctx, propSchema, inputVar, buildsValue);
       if (outputAccessor !== null)
-        propOutputs.set(key, outputAccessor);
+        propOutputs.set(key2, outputAccessor);
     }
   }
   const catchall = def.catchall;
@@ -14095,9 +14095,9 @@ function generateTupleCheck(doc, ctx, schema, accessor) {
   }
   return outputVar;
 }
-function getTupleOptStart2(items, key) {
+function getTupleOptStart2(items, key2) {
   for (let i = items.length - 1; i >= 0; i--) {
-    const omittable = key === "optin" ? items[i]._zod.optin !== void 0 : items[i]._zod.optout === "optional";
+    const omittable = key2 === "optin" ? items[i]._zod.optin !== void 0 : items[i]._zod.optout === "optional";
     if (!omittable)
       return i + 1;
   }
@@ -14227,16 +14227,16 @@ function generateRecordCheck(doc, ctx, schema, accessor) {
   const keyValues = recordDef.partial ? void 0 : def.keyType._zod.values;
   if (keyValues) {
     const inputKeys = [];
-    for (const key of keyValues) {
-      if (!(typeof key === "string" || typeof key === "number" || typeof key === "symbol")) {
-        throw new ZodCompileUnsupportedError(`record key value ${String(key)}`);
+    for (const key2 of keyValues) {
+      if (!(typeof key2 === "string" || typeof key2 === "number" || typeof key2 === "symbol")) {
+        throw new ZodCompileUnsupportedError(`record key value ${String(key2)}`);
       }
-      const inputKey = typeof key === "number" ? key.toString() : key;
+      const inputKey = typeof key2 === "number" ? key2.toString() : key2;
       if (inputKey === "__proto__") {
         throw new ZodCompileUnsupportedError('record key "__proto__"');
       }
       inputKeys.push(inputKey);
-      const keyConst = addConstant(ctx, key);
+      const keyConst = addConstant(ctx, key2);
       const outKey = generateCheck(doc, ctx, def.keyType, keyConst);
       const valueVar = newVar(ctx);
       doc.write(`const ${valueVar} = ${accessor}[${literalPropertyKey(ctx, inputKey)}];`);
@@ -14314,10 +14314,10 @@ function emitOwnKeys(doc, ctx, accessor, kVar, body, onSymbol) {
   });
   doc.write(`}`);
 }
-function literalPropertyKey(ctx, key) {
-  if (typeof key === "string")
-    return esc(key);
-  return addConstant(ctx, key);
+function literalPropertyKey(ctx, key2) {
+  if (typeof key2 === "string")
+    return esc(key2);
+  return addConstant(ctx, key2);
 }
 function generateMapCheck(doc, ctx, schema, accessor) {
   const def = schema._zod.def;
@@ -15615,9 +15615,9 @@ var init_api = __esm({
 // node_modules/zod/v4/core/to-json-schema.js
 function assignProps(target, ...sources) {
   for (const source of sources) {
-    for (const key of Reflect.ownKeys(source)) {
-      if (Object.prototype.propertyIsEnumerable.call(source, key)) {
-        assignProp(target, key, source[key]);
+    for (const key2 of Reflect.ownKeys(source)) {
+      if (Object.prototype.propertyIsEnumerable.call(source, key2)) {
+        assignProp(target, key2, source[key2]);
       }
     }
   }
@@ -15763,8 +15763,8 @@ function extractDefs(ctx, schema) {
     if (defId)
       seen.defId = defId;
     const schema2 = seen.schema;
-    for (const key in schema2) {
-      delete schema2[key];
+    for (const key2 in schema2) {
+      delete schema2[key2];
     }
     schema2.$ref = ref;
   };
@@ -15843,8 +15843,8 @@ function foldObjects(members2) {
   for (const member of members2) {
     if (typeof member !== "object" || member.type !== "object")
       return null;
-    for (const key in member) {
-      if (!FOLDABLE_KEYS.has(key))
+    for (const key2 in member) {
+      if (!FOLDABLE_KEYS.has(key2))
         return null;
     }
     objects.push(member);
@@ -15852,22 +15852,22 @@ function foldObjects(members2) {
   const properties = {};
   const required2 = /* @__PURE__ */ new Set();
   for (const object3 of objects) {
-    for (const key in object3.properties) {
-      if (Object.prototype.hasOwnProperty.call(properties, key))
+    for (const key2 in object3.properties) {
+      if (Object.prototype.hasOwnProperty.call(properties, key2))
         continue;
       const parts = [];
       for (const other of objects) {
-        const part = other.properties?.[key] ?? undeclaredConstraint(other);
+        const part = other.properties?.[key2] ?? undeclaredConstraint(other);
         if (part === null || part === void 0)
           continue;
         if (!parts.some((seen) => JSON.stringify(seen) === JSON.stringify(part)))
           parts.push(part);
       }
       const merged = parts.length === 1 ? parts[0] : foldObjects(parts) ?? { allOf: parts };
-      assignProp(properties, key, merged);
+      assignProp(properties, key2, merged);
     }
-    for (const key of object3.required ?? [])
-      required2.add(key);
+    for (const key2 of object3.required ?? [])
+      required2.add(key2);
   }
   const folded = { type: "object", properties };
   if (required2.size)
@@ -15892,8 +15892,8 @@ function foldIntersection(json2) {
   const allOf = json2.allOf;
   if (!Array.isArray(allOf) || allOf.length < 2)
     return;
-  for (const key of FOLDABLE_KEYS)
-    if (key in json2)
+  for (const key2 of FOLDABLE_KEYS)
+    if (key2 in json2)
       return;
   const unions = allOf.filter((m2) => UNION_KEYS.some((k2) => Array.isArray(m2[k2])));
   let folded = null;
@@ -15940,20 +15940,20 @@ function finalize(ctx, schema) {
       assignProps(schema2, _cached);
       const isParentRef = zodSchema._zod.parent === ref;
       if (isParentRef) {
-        for (const key in schema2) {
-          if (key === "$ref" || key === "allOf")
+        for (const key2 in schema2) {
+          if (key2 === "$ref" || key2 === "allOf")
             continue;
-          if (!(key in _cached)) {
-            delete schema2[key];
+          if (!(key2 in _cached)) {
+            delete schema2[key2];
           }
         }
       }
       if (refSchema.$ref && refSeen.def) {
-        for (const key in schema2) {
-          if (key === "$ref" || key === "allOf")
+        for (const key2 in schema2) {
+          if (key2 === "$ref" || key2 === "allOf")
             continue;
-          if (key in refSeen.def && JSON.stringify(schema2[key]) === JSON.stringify(refSeen.def[key])) {
-            delete schema2[key];
+          if (key2 in refSeen.def && JSON.stringify(schema2[key2]) === JSON.stringify(refSeen.def[key2])) {
+            delete schema2[key2];
           }
         }
       }
@@ -15965,11 +15965,11 @@ function finalize(ctx, schema) {
       if (parentSeen?.schema.$ref) {
         schema2.$ref = parentSeen.schema.$ref;
         if (parentSeen.def) {
-          for (const key in schema2) {
-            if (key === "$ref" || key === "allOf")
+          for (const key2 in schema2) {
+            if (key2 === "$ref" || key2 === "allOf")
               continue;
-            if (key in parentSeen.def && JSON.stringify(schema2[key]) === JSON.stringify(parentSeen.def[key])) {
-              delete schema2[key];
+            if (key2 in parentSeen.def && JSON.stringify(schema2[key2]) === JSON.stringify(parentSeen.def[key2])) {
+              delete schema2[key2];
             }
           }
         }
@@ -16102,8 +16102,8 @@ function isTransforming(_schema, _ctx) {
     return isTransforming(def.in, ctx) || isTransforming(def.out, ctx);
   }
   if (def.type === "object") {
-    for (const key in def.shape) {
-      if (isTransforming(def.shape[key], ctx))
+    for (const key2 in def.shape) {
+      if (isTransforming(def.shape[key2], ctx))
         return true;
     }
     return false;
@@ -16280,9 +16280,9 @@ function toJSONSchema(input2, params) {
     };
     ctx2.external = external;
     for (const entry of registry2._idmap.entries()) {
-      const [key, schema] = entry;
+      const [key2, schema] = entry;
       extractDefs(ctx2, schema);
-      assignProp(schemas, key, finalize(ctx2, schema));
+      assignProp(schemas, key2, finalize(ctx2, schema));
     }
     if (Object.keys(defs).length > 0) {
       const defsSegment = ctx2.target === "draft-2020-12" ? "$defs" : "definitions";
@@ -16304,13 +16304,13 @@ var init_json_schema_processors = __esm({
     init_schemas();
     init_to_json_schema();
     init_util();
-    narrowMin = (agg, key, value) => {
-      if (agg[key] === void 0 || value > agg[key])
-        agg[key] = value;
+    narrowMin = (agg, key2, value) => {
+      if (agg[key2] === void 0 || value > agg[key2])
+        agg[key2] = value;
     };
-    narrowMax = (agg, key, value) => {
-      if (agg[key] === void 0 || value < agg[key])
-        agg[key] = value;
+    narrowMax = (agg, key2, value) => {
+      if (agg[key2] === void 0 || value < agg[key2])
+        agg[key2] = value;
     };
     narrowBoth = (agg, value) => {
       narrowMin(agg, "minimum", value);
@@ -16610,17 +16610,17 @@ var init_json_schema_processors = __esm({
       }
       json2.type = "object";
       json2.properties = {};
-      for (const key in shape) {
-        assignProp(json2.properties, key, processSchema(shape[key], ctx, {
+      for (const key2 in shape) {
+        assignProp(json2.properties, key2, processSchema(shape[key2], ctx, {
           ...params,
-          path: [...params.path, "properties", key]
+          path: [...params.path, "properties", key2]
         }));
       }
       const requiredKeys = [];
-      for (const key of Object.keys(shape)) {
-        const field = def.shape[key];
+      for (const key2 of Object.keys(shape)) {
+        const field = def.shape[key2];
         if (ctx.io === "input" ? inputOptin(field) === void 0 : field._zod.optout === void 0) {
-          requiredKeys.push(key);
+          requiredKeys.push(key2);
         }
       }
       if (requiredKeys.length > 0) {
@@ -17379,17 +17379,17 @@ var init_checks2 = __esm({
 });
 
 // node_modules/zod/v4/classic/errors.js
-function _lazyMethod(proto, key, make) {
-  Object.defineProperty(proto, key, {
+function _lazyMethod(proto, key2, make) {
+  Object.defineProperty(proto, key2, {
     configurable: true,
     enumerable: false,
     get() {
       const value = make(this);
-      Object.defineProperty(this, key, { value, configurable: true, writable: true });
+      Object.defineProperty(this, key2, { value, configurable: true, writable: true });
       return value;
     },
     set(value) {
-      Object.defineProperty(this, key, { value, configurable: true, writable: true });
+      Object.defineProperty(this, key2, { value, configurable: true, writable: true });
     }
   });
 }
@@ -19204,11 +19204,11 @@ function resolveRef(ref, ctx) {
   }
   const defsKey = ctx.version === "draft-2020-12" ? "$defs" : "definitions";
   if (path12[0] === defsKey) {
-    const key = path12[1] === void 0 ? void 0 : decodeJSONPointerSegment(path12[1]);
-    if (!key || !ctx.defs[key]) {
+    const key2 = path12[1] === void 0 ? void 0 : decodeJSONPointerSegment(path12[1]);
+    if (!key2 || !ctx.defs[key2]) {
       throw new Error(`Reference not found: ${ref}`);
     }
-    return ctx.defs[key];
+    return ctx.defs[key2];
   }
   throw new Error(`Reference not found: ${ref}`);
 }
@@ -19243,16 +19243,16 @@ function checkObjectGuards(objectSchema, guards) {
       });
     }
     if (guards.keySchema) {
-      for (const key of keys) {
-        const result = guards.keySchema.safeParse(key);
+      for (const key2 of keys) {
+        const result = guards.keySchema.safeParse(key2);
         if (result.success)
           continue;
         payload.issues.push({
           code: "invalid_key",
           origin: "record",
           issues: result.error.issues,
-          input: key,
-          path: [key],
+          input: key2,
+          path: [key2],
           continue: true
         });
       }
@@ -19277,20 +19277,20 @@ function canonicalKey(value, seen) {
     if (Array.isArray(value)) {
       const parts2 = [];
       for (const item of value) {
-        const key = canonicalKey(item, seen);
-        if (key === null)
+        const key2 = canonicalKey(item, seen);
+        if (key2 === null)
           return null;
-        parts2.push(key);
+        parts2.push(key2);
       }
       return `a${parts2.length}:[${parts2.join(",")}]`;
     }
     const keys = Object.keys(value).sort();
     const parts = [];
     for (const k2 of keys) {
-      const key = canonicalKey(value[k2], seen);
-      if (key === null)
+      const key2 = canonicalKey(value[k2], seen);
+      if (key2 === null)
         return null;
-      parts.push(`${k2.length}:${k2}=${key}`);
+      parts.push(`${k2.length}:${k2}=${key2}`);
     }
     return `o${parts.length}:{${parts.join(",")}}`;
   } finally {
@@ -19304,10 +19304,10 @@ function containsRef(value) {
     return value.some(containsRef);
   if (typeof value.$ref === "string")
     return true;
-  return Object.entries(value).some(([key, sub]) => {
-    if (SCHEMA_KEYWORDS.has(key))
+  return Object.entries(value).some(([key2, sub]) => {
+    if (SCHEMA_KEYWORDS.has(key2))
       return containsRef(sub);
-    if (!SCHEMA_MAP_KEYWORDS.has(key) || typeof sub !== "object" || sub === null)
+    if (!SCHEMA_MAP_KEYWORDS.has(key2) || typeof sub !== "object" || sub === null)
       return false;
     return Object.values(sub).some(containsRef);
   });
@@ -19323,12 +19323,12 @@ function checkArrayGuards(arraySchema, guards) {
     if (guards.uniqueItems === true) {
       const firstSeen = /* @__PURE__ */ new Map();
       for (let i = 0; i < items.length; i++) {
-        const key = canonicalKey(items[i], /* @__PURE__ */ new Set());
-        if (key === null)
+        const key2 = canonicalKey(items[i], /* @__PURE__ */ new Set());
+        if (key2 === null)
           continue;
-        const first = firstSeen.get(key);
+        const first = firstSeen.get(key2);
         if (first === void 0) {
-          firstSeen.set(key, i);
+          firstSeen.set(key2, i);
           continue;
         }
         payload.issues.push({
@@ -19566,9 +19566,9 @@ function convertBaseSchema(schema, ctx) {
       const properties = schema.properties || {};
       const requiredSet = new Set(schema.required || []);
       const additionalSchema = typeof schema.additionalProperties === "object" ? convertSchema(schema.additionalProperties, ctx) : void 0;
-      for (const [key, propSchema] of Object.entries(properties)) {
+      for (const [key2, propSchema] of Object.entries(properties)) {
         const propZodSchema = convertSchema(propSchema, ctx);
-        assignProp(shape, key, requiredSet.has(key) ? propZodSchema : propZodSchema.optional());
+        assignProp(shape, key2, requiredSet.has(key2) ? propZodSchema : propZodSchema.optional());
       }
       if (schema.patternProperties) {
         const patternProps = schema.patternProperties;
@@ -19603,12 +19603,12 @@ function convertBaseSchema(schema, ctx) {
             if (!isPlainObject(payload.value))
               return;
             const unrecognized = [];
-            for (const key of Object.keys(payload.value)) {
-              if (propertyKeys.includes(key))
+            for (const key2 of Object.keys(payload.value)) {
+              if (propertyKeys.includes(key2))
                 continue;
-              if (patterns.some((regex) => regex.test(key)))
+              if (patterns.some((regex) => regex.test(key2)))
                 continue;
-              unrecognized.push(key);
+              unrecognized.push(key2);
             }
             if (unrecognized.length) {
               payload.issues.push({
@@ -19739,38 +19739,38 @@ function convertSchema(schema, ctx) {
   }
   const extraMeta = {};
   const coreMetadataKeys = ["$id", "id", "$comment", "$anchor", "$vocabulary", "$dynamicRef", "$dynamicAnchor"];
-  for (const key of coreMetadataKeys) {
-    if (key in schema) {
-      extraMeta[key] = schema[key];
+  for (const key2 of coreMetadataKeys) {
+    if (key2 in schema) {
+      extraMeta[key2] = schema[key2];
     }
   }
   const contentMetadataKeys = ["contentEncoding", "contentMediaType", "contentSchema"];
-  for (const key of contentMetadataKeys) {
-    if (key in schema) {
-      extraMeta[key] = schema[key];
+  for (const key2 of contentMetadataKeys) {
+    if (key2 in schema) {
+      extraMeta[key2] = schema[key2];
     }
   }
   if (schema.type === "object" && schema.$ref === void 0) {
     if (schema.propertyNames !== void 0 && !containsRef(schema.propertyNames)) {
       extraMeta.propertyNames = schema.propertyNames;
     }
-    for (const key of ["minProperties", "maxProperties"]) {
-      if (schema[key] !== void 0)
-        extraMeta[key] = schema[key];
+    for (const key2 of ["minProperties", "maxProperties"]) {
+      if (schema[key2] !== void 0)
+        extraMeta[key2] = schema[key2];
     }
   }
   if (schema.type === "array" && schema.$ref === void 0) {
     if (schema.contains !== void 0 && !containsRef(schema.contains)) {
       extraMeta.contains = schema.contains;
     }
-    for (const key of ["uniqueItems", "minContains", "maxContains"]) {
-      if (schema[key] !== void 0)
-        extraMeta[key] = schema[key];
+    for (const key2 of ["uniqueItems", "minContains", "maxContains"]) {
+      if (schema[key2] !== void 0)
+        extraMeta[key2] = schema[key2];
     }
   }
-  for (const key of Object.keys(schema)) {
-    if (!RECOGNIZED_KEYS.has(key)) {
-      assignProp(extraMeta, key, schema[key]);
+  for (const key2 of Object.keys(schema)) {
+    if (!RECOGNIZED_KEYS.has(key2)) {
+      assignProp(extraMeta, key2, schema[key2]);
     }
   }
   if (Object.keys(extraMeta).length > 0) {
@@ -20598,15 +20598,15 @@ var require_code = __commonJS({
       return JSON.stringify(x).replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
     }
     exports.safeStringify = safeStringify;
-    function getProperty(key) {
-      return typeof key == "string" && exports.IDENTIFIER.test(key) ? new _Code(`.${key}`) : _2`[${key}]`;
+    function getProperty(key2) {
+      return typeof key2 == "string" && exports.IDENTIFIER.test(key2) ? new _Code(`.${key2}`) : _2`[${key2}]`;
     }
     exports.getProperty = getProperty;
-    function getEsmExportName(key) {
-      if (typeof key == "string" && exports.IDENTIFIER.test(key)) {
-        return new _Code(`${key}`);
+    function getEsmExportName(key2) {
+      if (typeof key2 == "string" && exports.IDENTIFIER.test(key2)) {
+        return new _Code(`${key2}`);
       }
-      throw new Error(`CodeGen: invalid export name: ${key}, use explicit $id name mapping`);
+      throw new Error(`CodeGen: invalid export name: ${key2}, use explicit $id name mapping`);
     }
     exports.getEsmExportName = getEsmExportName;
     function regexpCode(rx) {
@@ -21233,11 +21233,11 @@ var require_codegen = __commonJS({
       // returns code for object literal for the passed argument list of key-value pairs
       object(...keyValues) {
         const code = ["{"];
-        for (const [key, value] of keyValues) {
+        for (const [key2, value] of keyValues) {
           if (code.length > 1)
             code.push(",");
-          code.push(key);
-          if (key !== value || this.opts.es5) {
+          code.push(key2);
+          if (key2 !== value || this.opts.es5) {
             code.push(":");
             (0, code_1.addCodeArg)(code, value);
           }
@@ -21512,17 +21512,17 @@ var require_util = __commonJS({
       if (typeof schema === "boolean")
         return;
       const rules = self.RULES.keywords;
-      for (const key in schema) {
-        if (!rules[key])
-          checkStrictMode(it, `unknown keyword: "${key}"`);
+      for (const key2 in schema) {
+        if (!rules[key2])
+          checkStrictMode(it, `unknown keyword: "${key2}"`);
       }
     }
     exports.checkUnknownRules = checkUnknownRules;
     function schemaHasRules(schema, rules) {
       if (typeof schema == "boolean")
         return !schema;
-      for (const key in schema)
-        if (rules[key])
+      for (const key2 in schema)
+        if (rules[key2])
           return true;
       return false;
     }
@@ -21530,8 +21530,8 @@ var require_util = __commonJS({
     function schemaHasRulesButRef(schema, RULES) {
       if (typeof schema == "boolean")
         return !schema;
-      for (const key in schema)
-        if (key !== "$ref" && RULES.all[key])
+      for (const key2 in schema)
+        if (key2 !== "$ref" && RULES.all[key2])
           return true;
       return false;
     }
@@ -22109,8 +22109,8 @@ var require_defaults = __commonJS({
     function assignDefaults(it, ty) {
       const { properties, items } = it.schema;
       if (ty === "object" && properties) {
-        for (const key in properties) {
-          assignDefault(it, key, properties[key].default);
+        for (const key2 in properties) {
+          assignDefault(it, key2, properties[key2].default);
         }
       } else if (ty === "array" && Array.isArray(items)) {
         items.forEach((sch, i) => assignDefault(it, i, sch.default));
@@ -22494,8 +22494,8 @@ var require_fast_deep_equal = __commonJS({
         for (i = length; i-- !== 0; )
           if (!Object.prototype.hasOwnProperty.call(b, keys[i])) return false;
         for (i = length; i-- !== 0; ) {
-          var key = keys[i];
-          if (!equal(a[key], b[key])) return false;
+          var key2 = keys[i];
+          if (!equal(a[key2], b[key2])) return false;
         }
         return true;
       }
@@ -22567,20 +22567,20 @@ var require_json_schema_traverse = __commonJS({
     function _traverse(opts, pre, post, schema, jsonPtr, rootSchema, parentJsonPtr, parentKeyword, parentSchema, keyIndex) {
       if (schema && typeof schema == "object" && !Array.isArray(schema)) {
         pre(schema, jsonPtr, rootSchema, parentJsonPtr, parentKeyword, parentSchema, keyIndex);
-        for (var key in schema) {
-          var sch = schema[key];
+        for (var key2 in schema) {
+          var sch = schema[key2];
           if (Array.isArray(sch)) {
-            if (key in traverse.arrayKeywords) {
+            if (key2 in traverse.arrayKeywords) {
               for (var i = 0; i < sch.length; i++)
-                _traverse(opts, pre, post, sch[i], jsonPtr + "/" + key + "/" + i, rootSchema, jsonPtr, key, schema, i);
+                _traverse(opts, pre, post, sch[i], jsonPtr + "/" + key2 + "/" + i, rootSchema, jsonPtr, key2, schema, i);
             }
-          } else if (key in traverse.propsKeywords) {
+          } else if (key2 in traverse.propsKeywords) {
             if (sch && typeof sch == "object") {
               for (var prop in sch)
-                _traverse(opts, pre, post, sch[prop], jsonPtr + "/" + key + "/" + escapeJsonPtr(prop), rootSchema, jsonPtr, key, schema, prop);
+                _traverse(opts, pre, post, sch[prop], jsonPtr + "/" + key2 + "/" + escapeJsonPtr(prop), rootSchema, jsonPtr, key2, schema, prop);
             }
-          } else if (key in traverse.keywords || opts.allKeys && !(key in traverse.skipKeywords)) {
-            _traverse(opts, pre, post, sch, jsonPtr + "/" + key, rootSchema, jsonPtr, key, schema);
+          } else if (key2 in traverse.keywords || opts.allKeys && !(key2 in traverse.skipKeywords)) {
+            _traverse(opts, pre, post, sch, jsonPtr + "/" + key2, rootSchema, jsonPtr, key2, schema);
           }
         }
         post(schema, jsonPtr, rootSchema, parentJsonPtr, parentKeyword, parentSchema, keyIndex);
@@ -22637,10 +22637,10 @@ var require_resolve = __commonJS({
       "$dynamicAnchor"
     ]);
     function hasRef(schema) {
-      for (const key in schema) {
-        if (REF_KEYWORDS.has(key))
+      for (const key2 in schema) {
+        if (REF_KEYWORDS.has(key2))
           return true;
-        const sch = schema[key];
+        const sch = schema[key2];
         if (Array.isArray(sch) && sch.some(hasRef))
           return true;
         if (typeof sch == "object" && hasRef(sch))
@@ -22650,14 +22650,14 @@ var require_resolve = __commonJS({
     }
     function countKeys(schema) {
       let count = 0;
-      for (const key in schema) {
-        if (key === "$ref")
+      for (const key2 in schema) {
+        if (key2 === "$ref")
           return Infinity;
         count++;
-        if (SIMPLE_INLINED.has(key))
+        if (SIMPLE_INLINED.has(key2))
           continue;
-        if (typeof schema[key] == "object") {
-          (0, util_1.eachItem)(schema[key], (sch) => count += countKeys(sch));
+        if (typeof schema[key2] == "object") {
+          (0, util_1.eachItem)(schema[key2], (sch) => count += countKeys(sch));
         }
         if (count === Infinity)
           return Infinity;
@@ -22846,8 +22846,8 @@ var require_validate = __commonJS({
     function schemaCxtHasRules({ schema, self }) {
       if (typeof schema == "boolean")
         return !schema;
-      for (const key in schema)
-        if (self.RULES.all[key])
+      for (const key2 in schema)
+        if (self.RULES.all[key2])
           return true;
       return false;
     }
@@ -24942,7 +24942,7 @@ var require_core = __commonJS({
         }
       }
       // Adds schema to the instance
-      addSchema(schema, key, _meta, _validateSchema = this.opts.validateSchema) {
+      addSchema(schema, key2, _meta, _validateSchema = this.opts.validateSchema) {
         if (Array.isArray(schema)) {
           for (const sch of schema)
             this.addSchema(sch, void 0, _meta, _validateSchema);
@@ -24956,15 +24956,15 @@ var require_core = __commonJS({
             throw new Error(`schema ${schemaId} must be string`);
           }
         }
-        key = (0, resolve_1.normalizeId)(key || id2);
-        this._checkUnique(key);
-        this.schemas[key] = this._addSchema(schema, _meta, key, _validateSchema, true);
+        key2 = (0, resolve_1.normalizeId)(key2 || id2);
+        this._checkUnique(key2);
+        this.schemas[key2] = this._addSchema(schema, _meta, key2, _validateSchema, true);
         return this;
       }
       // Add schema that will be used to validate other schemas
       // options in META_IGNORE_OPTIONS are alway set to false
-      addMetaSchema(schema, key, _validateSchema = this.opts.validateSchema) {
-        this.addSchema(schema, key, true, _validateSchema);
+      addMetaSchema(schema, key2, _validateSchema = this.opts.validateSchema) {
+        this.addSchema(schema, key2, true, _validateSchema);
         return this;
       }
       //  Validate schema against its meta-schema
@@ -25120,14 +25120,14 @@ var require_core = __commonJS({
           let keywords = metaSchema;
           for (const seg of segments)
             keywords = keywords[seg];
-          for (const key in rules) {
-            const rule = rules[key];
+          for (const key2 in rules) {
+            const rule = rules[key2];
             if (typeof rule != "object")
               continue;
             const { $data } = rule.definition;
-            const schema = keywords[key];
+            const schema = keywords[key2];
             if ($data && schema)
-              keywords[key] = schemaOrData(schema);
+              keywords[key2] = schemaOrData(schema);
           }
         }
         return metaSchema;
@@ -25200,10 +25200,10 @@ var require_core = __commonJS({
     Ajv2.MissingRefError = ref_error_1.default;
     exports.default = Ajv2;
     function checkOptions(checkOpts, options, msg, log = "error") {
-      for (const key in checkOpts) {
-        const opt = key;
+      for (const key2 in checkOpts) {
+        const opt = key2;
         if (opt in options)
-          this.logger[log](`${msg}: option ${key}. ${checkOpts[opt]}`);
+          this.logger[log](`${msg}: option ${key2}. ${checkOpts[opt]}`);
       }
     }
     function getSchEnv(keyRef) {
@@ -25217,8 +25217,8 @@ var require_core = __commonJS({
       if (Array.isArray(optsSchemas))
         this.addSchema(optsSchemas);
       else
-        for (const key in optsSchemas)
-          this.addSchema(optsSchemas[key], key);
+        for (const key2 in optsSchemas)
+          this.addSchema(optsSchemas[key2], key2);
     }
     function addInitialFormats() {
       for (const name in this.opts.formats) {
@@ -26266,11 +26266,11 @@ var require_dependencies = __commonJS({
     function splitDependencies({ schema }) {
       const propertyDeps = {};
       const schemaDeps = {};
-      for (const key in schema) {
-        if (key === "__proto__")
+      for (const key2 in schema) {
+        if (key2 === "__proto__")
           continue;
-        const deps = Array.isArray(schema[key]) ? propertyDeps : schemaDeps;
-        deps[key] = schema[key];
+        const deps = Array.isArray(schema[key2]) ? propertyDeps : schemaDeps;
+        deps[key2] = schema[key2];
       }
       return [propertyDeps, schemaDeps];
     }
@@ -26347,13 +26347,13 @@ var require_propertyNames = __commonJS({
         if ((0, util_1.alwaysValidSchema)(it, schema))
           return;
         const valid = gen.name("valid");
-        gen.forIn("key", data, (key) => {
-          cxt.setParams({ propertyName: key });
+        gen.forIn("key", data, (key2) => {
+          cxt.setParams({ propertyName: key2 });
           cxt.subschema({
             keyword: "propertyNames",
-            data: key,
+            data: key2,
             dataTypes: ["string"],
-            propertyName: key,
+            propertyName: key2,
             compositeRule: true
           }, valid);
           gen.if((0, codegen_1.not)(valid), () => {
@@ -26402,38 +26402,38 @@ var require_additionalProperties = __commonJS({
         checkAdditionalProperties();
         cxt.ok((0, codegen_1._)`${errsCount} === ${names_1.default.errors}`);
         function checkAdditionalProperties() {
-          gen.forIn("key", data, (key) => {
+          gen.forIn("key", data, (key2) => {
             if (!props.length && !patProps.length)
-              additionalPropertyCode(key);
+              additionalPropertyCode(key2);
             else
-              gen.if(isAdditional(key), () => additionalPropertyCode(key));
+              gen.if(isAdditional(key2), () => additionalPropertyCode(key2));
           });
         }
-        function isAdditional(key) {
+        function isAdditional(key2) {
           let definedProp;
           if (props.length > 8) {
             const propsSchema = (0, util_1.schemaRefOrVal)(it, parentSchema.properties, "properties");
-            definedProp = (0, code_1.isOwnProperty)(gen, propsSchema, key);
+            definedProp = (0, code_1.isOwnProperty)(gen, propsSchema, key2);
           } else if (props.length) {
-            definedProp = (0, codegen_1.or)(...props.map((p2) => (0, codegen_1._)`${key} === ${p2}`));
+            definedProp = (0, codegen_1.or)(...props.map((p2) => (0, codegen_1._)`${key2} === ${p2}`));
           } else {
             definedProp = codegen_1.nil;
           }
           if (patProps.length) {
-            definedProp = (0, codegen_1.or)(definedProp, ...patProps.map((p2) => (0, codegen_1._)`${(0, code_1.usePattern)(cxt, p2)}.test(${key})`));
+            definedProp = (0, codegen_1.or)(definedProp, ...patProps.map((p2) => (0, codegen_1._)`${(0, code_1.usePattern)(cxt, p2)}.test(${key2})`));
           }
           return (0, codegen_1.not)(definedProp);
         }
-        function deleteAdditional(key) {
-          gen.code((0, codegen_1._)`delete ${data}[${key}]`);
+        function deleteAdditional(key2) {
+          gen.code((0, codegen_1._)`delete ${data}[${key2}]`);
         }
-        function additionalPropertyCode(key) {
+        function additionalPropertyCode(key2) {
           if (opts.removeAdditional === "all" || opts.removeAdditional && schema === false) {
-            deleteAdditional(key);
+            deleteAdditional(key2);
             return;
           }
           if (schema === false) {
-            cxt.setParams({ additionalProperty: key });
+            cxt.setParams({ additionalProperty: key2 });
             cxt.error();
             if (!allErrors)
               gen.break();
@@ -26442,22 +26442,22 @@ var require_additionalProperties = __commonJS({
           if (typeof schema == "object" && !(0, util_1.alwaysValidSchema)(it, schema)) {
             const valid = gen.name("valid");
             if (opts.removeAdditional === "failing") {
-              applyAdditionalSchema(key, valid, false);
+              applyAdditionalSchema(key2, valid, false);
               gen.if((0, codegen_1.not)(valid), () => {
                 cxt.reset();
-                deleteAdditional(key);
+                deleteAdditional(key2);
               });
             } else {
-              applyAdditionalSchema(key, valid);
+              applyAdditionalSchema(key2, valid);
               if (!allErrors)
                 gen.if((0, codegen_1.not)(valid), () => gen.break());
             }
           }
         }
-        function applyAdditionalSchema(key, valid, errors) {
+        function applyAdditionalSchema(key2, valid, errors) {
           const subschema = {
             keyword: "additionalProperties",
-            dataProp: key,
+            dataProp: key2,
             dataPropType: util_1.Type.Str
           };
           if (errors === false) {
@@ -26582,19 +26582,19 @@ var require_patternProperties = __commonJS({
           }
         }
         function validateProperties(pat) {
-          gen.forIn("key", data, (key) => {
-            gen.if((0, codegen_1._)`${(0, code_1.usePattern)(cxt, pat)}.test(${key})`, () => {
+          gen.forIn("key", data, (key2) => {
+            gen.if((0, codegen_1._)`${(0, code_1.usePattern)(cxt, pat)}.test(${key2})`, () => {
               const alwaysValid = alwaysValidPatterns.includes(pat);
               if (!alwaysValid) {
                 cxt.subschema({
                   keyword: "patternProperties",
                   schemaProp: pat,
-                  dataProp: key,
+                  dataProp: key2,
                   dataPropType: util_2.Type.Str
                 }, valid);
               }
               if (it.opts.unevaluated && props !== true) {
-                gen.assign((0, codegen_1._)`${props}[${key}]`, true);
+                gen.assign((0, codegen_1._)`${props}[${key2}]`, true);
               } else if (!alwaysValid && !it.allErrors) {
                 gen.if((0, codegen_1.not)(valid), () => gen.break());
               }
@@ -28017,44 +28017,44 @@ var require_permessage_deflate = __commonJS({
        */
       normalizeParams(configurations) {
         configurations.forEach((params) => {
-          Object.keys(params).forEach((key) => {
-            let value = params[key];
+          Object.keys(params).forEach((key2) => {
+            let value = params[key2];
             if (value.length > 1) {
-              throw new Error(`Parameter "${key}" must have only a single value`);
+              throw new Error(`Parameter "${key2}" must have only a single value`);
             }
             value = value[0];
-            if (key === "client_max_window_bits") {
+            if (key2 === "client_max_window_bits") {
               if (value !== true) {
                 const num = +value;
                 if (!Number.isInteger(num) || num < 8 || num > 15) {
                   throw new TypeError(
-                    `Invalid value for parameter "${key}": ${value}`
+                    `Invalid value for parameter "${key2}": ${value}`
                   );
                 }
                 value = num;
               } else if (!this._isServer) {
                 throw new TypeError(
-                  `Invalid value for parameter "${key}": ${value}`
+                  `Invalid value for parameter "${key2}": ${value}`
                 );
               }
-            } else if (key === "server_max_window_bits") {
+            } else if (key2 === "server_max_window_bits") {
               const num = +value;
               if (!Number.isInteger(num) || num < 8 || num > 15) {
                 throw new TypeError(
-                  `Invalid value for parameter "${key}": ${value}`
+                  `Invalid value for parameter "${key2}": ${value}`
                 );
               }
               value = num;
-            } else if (key === "client_no_context_takeover" || key === "server_no_context_takeover") {
+            } else if (key2 === "client_no_context_takeover" || key2 === "server_no_context_takeover") {
               if (value !== true) {
                 throw new TypeError(
-                  `Invalid value for parameter "${key}": ${value}`
+                  `Invalid value for parameter "${key2}": ${value}`
                 );
               }
             } else {
-              throw new Error(`Unknown parameter "${key}"`);
+              throw new Error(`Unknown parameter "${key2}"`);
             }
-            params[key] = value;
+            params[key2] = value;
           });
         });
         return configurations;
@@ -28102,8 +28102,8 @@ var require_permessage_deflate = __commonJS({
       _decompress(data, fin, callback) {
         const endpoint = this._isServer ? "client" : "server";
         if (!this._inflate) {
-          const key = `${endpoint}_max_window_bits`;
-          const windowBits = typeof this.params[key] !== "number" ? zlib.Z_DEFAULT_WINDOWBITS : this.params[key];
+          const key2 = `${endpoint}_max_window_bits`;
+          const windowBits = typeof this.params[key2] !== "number" ? zlib.Z_DEFAULT_WINDOWBITS : this.params[key2];
           this._inflate = zlib.createInflateRaw({
             ...this._options.zlibInflateOptions,
             windowBits
@@ -28153,8 +28153,8 @@ var require_permessage_deflate = __commonJS({
       _compress(data, fin, callback) {
         const endpoint = this._isServer ? "server" : "client";
         if (!this._deflate) {
-          const key = `${endpoint}_max_window_bits`;
-          const windowBits = typeof this.params[key] !== "number" ? zlib.Z_DEFAULT_WINDOWBITS : this.params[key];
+          const key2 = `${endpoint}_max_window_bits`;
+          const windowBits = typeof this.params[key2] !== "number" ? zlib.Z_DEFAULT_WINDOWBITS : this.params[key2];
           this._deflate = zlib.createDeflateRaw({
             ...this._options.zlibDeflateOptions,
             windowBits
@@ -29923,7 +29923,7 @@ var require_websocket = __commonJS({
     var http = __require("http");
     var net = __require("net");
     var tls = __require("tls");
-    var { randomBytes: randomBytes2, createHash: createHash2 } = __require("crypto");
+    var { randomBytes: randomBytes2, createHash: createHash3 } = __require("crypto");
     var { Duplex: Duplex2, Readable: Readable2 } = __require("stream");
     var { URL: URL2 } = __require("url");
     var PerMessageDeflate2 = require_permessage_deflate();
@@ -30461,7 +30461,7 @@ var require_websocket = __commonJS({
         }
       }
       const defaultPort = isSecure ? 443 : 80;
-      const key = randomBytes2(16).toString("base64");
+      const key2 = randomBytes2(16).toString("base64");
       const request = isSecure ? https.request : http.request;
       const protocolSet = /* @__PURE__ */ new Set();
       let perMessageDeflate;
@@ -30472,7 +30472,7 @@ var require_websocket = __commonJS({
       opts.headers = {
         ...opts.headers,
         "Sec-WebSocket-Version": opts.protocolVersion,
-        "Sec-WebSocket-Key": key,
+        "Sec-WebSocket-Key": key2,
         Connection: "Upgrade",
         Upgrade: "websocket"
       };
@@ -30523,8 +30523,8 @@ var require_websocket = __commonJS({
           const headers = options && options.headers;
           options = { ...options, headers: {} };
           if (headers) {
-            for (const [key2, value] of Object.entries(headers)) {
-              options.headers[key2.toLowerCase()] = value;
+            for (const [key3, value] of Object.entries(headers)) {
+              options.headers[key3.toLowerCase()] = value;
             }
           }
         } else if (websocket.listenerCount("redirect") === 0) {
@@ -30591,7 +30591,7 @@ var require_websocket = __commonJS({
           abortHandshake(websocket, socket, "Invalid Upgrade header");
           return;
         }
-        const digest = createHash2("sha1").update(key + GUID).digest("base64");
+        const digest = createHash3("sha1").update(key2 + GUID).digest("base64");
         if (res.headers["sec-websocket-accept"] !== digest) {
           abortHandshake(websocket, socket, "Invalid Sec-WebSocket-Accept header");
           return;
@@ -30960,7 +30960,7 @@ var require_websocket_server = __commonJS({
     var EventEmitter = __require("events");
     var http = __require("http");
     var { Duplex: Duplex2 } = __require("stream");
-    var { createHash: createHash2 } = __require("crypto");
+    var { createHash: createHash3 } = __require("crypto");
     var extension2 = require_extension();
     var PerMessageDeflate2 = require_permessage_deflate();
     var subprotocol2 = require_subprotocol();
@@ -31159,7 +31159,7 @@ var require_websocket_server = __commonJS({
        */
       handleUpgrade(req, socket, head, cb) {
         socket.on("error", socketOnError);
-        const key = req.headers["sec-websocket-key"];
+        const key2 = req.headers["sec-websocket-key"];
         const upgrade = req.headers.upgrade;
         const version2 = +req.headers["sec-websocket-version"];
         if (req.method !== "GET") {
@@ -31172,7 +31172,7 @@ var require_websocket_server = __commonJS({
           abortHandshakeOrEmitwsClientError(this, req, socket, 400, message);
           return;
         }
-        if (key === void 0 || !keyRegex.test(key)) {
+        if (key2 === void 0 || !keyRegex.test(key2)) {
           const message = "Missing or invalid Sec-WebSocket-Key header";
           abortHandshakeOrEmitwsClientError(this, req, socket, 400, message);
           return;
@@ -31232,7 +31232,7 @@ var require_websocket_server = __commonJS({
               }
               this.completeUpgrade(
                 extensions,
-                key,
+                key2,
                 protocols,
                 req,
                 socket,
@@ -31244,7 +31244,7 @@ var require_websocket_server = __commonJS({
           }
           if (!this.options.verifyClient(info)) return abortHandshake(socket, 401);
         }
-        this.completeUpgrade(extensions, key, protocols, req, socket, head, cb);
+        this.completeUpgrade(extensions, key2, protocols, req, socket, head, cb);
       }
       /**
        * Upgrade the connection to WebSocket.
@@ -31259,7 +31259,7 @@ var require_websocket_server = __commonJS({
        * @throws {Error} If called more than once with the same socket
        * @private
        */
-      completeUpgrade(extensions, key, protocols, req, socket, head, cb) {
+      completeUpgrade(extensions, key2, protocols, req, socket, head, cb) {
         if (!socket.readable || !socket.writable) return socket.destroy();
         if (socket[kWebSocket]) {
           throw new Error(
@@ -31267,7 +31267,7 @@ var require_websocket_server = __commonJS({
           );
         }
         if (this._state > RUNNING) return abortHandshake(socket, 503);
-        const digest = createHash2("sha1").update(key + GUID).digest("base64");
+        const digest = createHash3("sha1").update(key2 + GUID).digest("base64");
         const headers = [
           "HTTP/1.1 101 Switching Protocols",
           "Upgrade: websocket",
@@ -31357,7 +31357,7 @@ var require_websocket_server = __commonJS({
 // package/.codex-plugin/plugin.json
 var plugin_default = {
   name: "joans-taskboard",
-  version: "0.9.5",
+  version: "0.10.0",
   description: "One taskboard with saved Codex chats across local and SSH workspaces.",
   mcpServers: "./.mcp.json",
   interface: {
@@ -31416,9 +31416,9 @@ var util;
   };
   util2.objectKeys = typeof Object.keys === "function" ? (obj) => Object.keys(obj) : (object3) => {
     const keys = [];
-    for (const key in object3) {
-      if (Object.prototype.hasOwnProperty.call(object3, key)) {
-        keys.push(key);
+    for (const key2 in object3) {
+      if (Object.prototype.hasOwnProperty.call(object3, key2)) {
+        keys.push(key2);
       }
     }
     return keys;
@@ -31825,10 +31825,10 @@ var ParseStatus = class _ParseStatus {
   static async mergeObjectAsync(status, pairs) {
     const syncPairs = [];
     for (const pair of pairs) {
-      const key = await pair.key;
+      const key2 = await pair.key;
       const value = await pair.value;
       syncPairs.push({
-        key,
+        key: key2,
         value
       });
     }
@@ -31837,17 +31837,17 @@ var ParseStatus = class _ParseStatus {
   static mergeObjectSync(status, pairs) {
     const finalObject = {};
     for (const pair of pairs) {
-      const { key, value } = pair;
-      if (key.status === "aborted")
+      const { key: key2, value } = pair;
+      if (key2.status === "aborted")
         return INVALID2;
       if (value.status === "aborted")
         return INVALID2;
-      if (key.status === "dirty")
+      if (key2.status === "dirty")
         status.dirty();
       if (value.status === "dirty")
         status.dirty();
-      if (key.value !== "__proto__" && (typeof value.value !== "undefined" || pair.alwaysSet)) {
-        finalObject[key.value] = value.value;
+      if (key2.value !== "__proto__" && (typeof value.value !== "undefined" || pair.alwaysSet)) {
+        finalObject[key2.value] = value.value;
       }
     }
     return { status: status.value, value: finalObject };
@@ -31872,12 +31872,12 @@ var errorUtil;
 
 // node_modules/zod/v3/types.js
 var ParseInputLazyPath = class {
-  constructor(parent, value, path12, key) {
+  constructor(parent, value, path12, key2) {
     this._cachedPath = [];
     this.parent = parent;
     this.data = value;
     this._path = path12;
-    this._key = key;
+    this._key = key2;
   }
   get path() {
     if (!this._cachedPath.length) {
@@ -33622,9 +33622,9 @@ ZodArray2.create = (schema, params) => {
 function deepPartialify(schema) {
   if (schema instanceof ZodObject2) {
     const newShape = {};
-    for (const key in schema.shape) {
-      const fieldSchema = schema.shape[key];
-      newShape[key] = ZodOptional2.create(deepPartialify(fieldSchema));
+    for (const key2 in schema.shape) {
+      const fieldSchema = schema.shape[key2];
+      newShape[key2] = ZodOptional2.create(deepPartialify(fieldSchema));
     }
     return new ZodObject2({
       ...schema._def,
@@ -33675,29 +33675,29 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
     const { shape, keys: shapeKeys } = this._getCached();
     const extraKeys = [];
     if (!(this._def.catchall instanceof ZodNever2 && this._def.unknownKeys === "strip")) {
-      for (const key in ctx.data) {
-        if (!shapeKeys.includes(key)) {
-          extraKeys.push(key);
+      for (const key2 in ctx.data) {
+        if (!shapeKeys.includes(key2)) {
+          extraKeys.push(key2);
         }
       }
     }
     const pairs = [];
-    for (const key of shapeKeys) {
-      const keyValidator = shape[key];
-      const value = ctx.data[key];
+    for (const key2 of shapeKeys) {
+      const keyValidator = shape[key2];
+      const value = ctx.data[key2];
       pairs.push({
-        key: { status: "valid", value: key },
-        value: keyValidator._parse(new ParseInputLazyPath(ctx, value, ctx.path, key)),
-        alwaysSet: key in ctx.data
+        key: { status: "valid", value: key2 },
+        value: keyValidator._parse(new ParseInputLazyPath(ctx, value, ctx.path, key2)),
+        alwaysSet: key2 in ctx.data
       });
     }
     if (this._def.catchall instanceof ZodNever2) {
       const unknownKeys = this._def.unknownKeys;
       if (unknownKeys === "passthrough") {
-        for (const key of extraKeys) {
+        for (const key2 of extraKeys) {
           pairs.push({
-            key: { status: "valid", value: key },
-            value: { status: "valid", value: ctx.data[key] }
+            key: { status: "valid", value: key2 },
+            value: { status: "valid", value: ctx.data[key2] }
           });
         }
       } else if (unknownKeys === "strict") {
@@ -33714,15 +33714,15 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
       }
     } else {
       const catchall = this._def.catchall;
-      for (const key of extraKeys) {
-        const value = ctx.data[key];
+      for (const key2 of extraKeys) {
+        const value = ctx.data[key2];
         pairs.push({
-          key: { status: "valid", value: key },
+          key: { status: "valid", value: key2 },
           value: catchall._parse(
-            new ParseInputLazyPath(ctx, value, ctx.path, key)
+            new ParseInputLazyPath(ctx, value, ctx.path, key2)
             //, ctx.child(key), value, getParsedType(value)
           ),
-          alwaysSet: key in ctx.data
+          alwaysSet: key2 in ctx.data
         });
       }
     }
@@ -33730,10 +33730,10 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
       return Promise.resolve().then(async () => {
         const syncPairs = [];
         for (const pair of pairs) {
-          const key = await pair.key;
+          const key2 = await pair.key;
           const value = await pair.value;
           syncPairs.push({
-            key,
+            key: key2,
             value,
             alwaysSet: pair.alwaysSet
           });
@@ -33858,8 +33858,8 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
   //   }) as any;
   //   return merged;
   // }
-  setKey(key, schema) {
-    return this.augment({ [key]: schema });
+  setKey(key2, schema) {
+    return this.augment({ [key2]: schema });
   }
   // merge<Incoming extends AnyZodObject>(
   //   merging: Incoming
@@ -33890,9 +33890,9 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
   }
   pick(mask) {
     const shape = {};
-    for (const key of util.objectKeys(mask)) {
-      if (mask[key] && this.shape[key]) {
-        shape[key] = this.shape[key];
+    for (const key2 of util.objectKeys(mask)) {
+      if (mask[key2] && this.shape[key2]) {
+        shape[key2] = this.shape[key2];
       }
     }
     return new _ZodObject({
@@ -33902,9 +33902,9 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
   }
   omit(mask) {
     const shape = {};
-    for (const key of util.objectKeys(this.shape)) {
-      if (!mask[key]) {
-        shape[key] = this.shape[key];
+    for (const key2 of util.objectKeys(this.shape)) {
+      if (!mask[key2]) {
+        shape[key2] = this.shape[key2];
       }
     }
     return new _ZodObject({
@@ -33920,12 +33920,12 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
   }
   partial(mask) {
     const newShape = {};
-    for (const key of util.objectKeys(this.shape)) {
-      const fieldSchema = this.shape[key];
-      if (mask && !mask[key]) {
-        newShape[key] = fieldSchema;
+    for (const key2 of util.objectKeys(this.shape)) {
+      const fieldSchema = this.shape[key2];
+      if (mask && !mask[key2]) {
+        newShape[key2] = fieldSchema;
       } else {
-        newShape[key] = fieldSchema.optional();
+        newShape[key2] = fieldSchema.optional();
       }
     }
     return new _ZodObject({
@@ -33935,16 +33935,16 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
   }
   required(mask) {
     const newShape = {};
-    for (const key of util.objectKeys(this.shape)) {
-      if (mask && !mask[key]) {
-        newShape[key] = this.shape[key];
+    for (const key2 of util.objectKeys(this.shape)) {
+      if (mask && !mask[key2]) {
+        newShape[key2] = this.shape[key2];
       } else {
-        const fieldSchema = this.shape[key];
+        const fieldSchema = this.shape[key2];
         let newField = fieldSchema;
         while (newField instanceof ZodOptional2) {
           newField = newField._def.innerType;
         }
-        newShape[key] = newField;
+        newShape[key2] = newField;
       }
     }
     return new _ZodObject({
@@ -34188,18 +34188,18 @@ function mergeValues2(a, b) {
     return { valid: true, data: a };
   } else if (aType === ZodParsedType.object && bType === ZodParsedType.object) {
     const bKeys = util.objectKeys(b);
-    const sharedKeys = util.objectKeys(a).filter((key) => bKeys.indexOf(key) !== -1);
+    const sharedKeys = util.objectKeys(a).filter((key2) => bKeys.indexOf(key2) !== -1);
     const newObj = { ...a, ...b };
     if (Object.prototype.hasOwnProperty.call(newObj, "__proto__"))
       delete newObj.__proto__;
-    for (const key of sharedKeys) {
-      if (key === "__proto__")
+    for (const key2 of sharedKeys) {
+      if (key2 === "__proto__")
         continue;
-      const sharedValue = mergeValues2(a[key], b[key]);
+      const sharedValue = mergeValues2(a[key2], b[key2]);
       if (!sharedValue.valid) {
         return { valid: false };
       }
-      newObj[key] = sharedValue.data;
+      newObj[key2] = sharedValue.data;
     }
     return { valid: true, data: newObj };
   } else if (aType === ZodParsedType.array && bType === ZodParsedType.array) {
@@ -34363,11 +34363,11 @@ var ZodRecord2 = class _ZodRecord extends ZodType2 {
     const pairs = [];
     const keyType = this._def.keyType;
     const valueType = this._def.valueType;
-    for (const key in ctx.data) {
+    for (const key2 in ctx.data) {
       pairs.push({
-        key: keyType._parse(new ParseInputLazyPath(ctx, key, ctx.path, key)),
-        value: valueType._parse(new ParseInputLazyPath(ctx, ctx.data[key], ctx.path, key)),
-        alwaysSet: key in ctx.data
+        key: keyType._parse(new ParseInputLazyPath(ctx, key2, ctx.path, key2)),
+        value: valueType._parse(new ParseInputLazyPath(ctx, ctx.data[key2], ctx.path, key2)),
+        alwaysSet: key2 in ctx.data
       });
     }
     if (ctx.common.async) {
@@ -34415,9 +34415,9 @@ var ZodMap2 = class extends ZodType2 {
     }
     const keyType = this._def.keyType;
     const valueType = this._def.valueType;
-    const pairs = [...ctx.data.entries()].map(([key, value], index) => {
+    const pairs = [...ctx.data.entries()].map(([key2, value], index) => {
       return {
-        key: keyType._parse(new ParseInputLazyPath(ctx, key, ctx.path, [index, "key"])),
+        key: keyType._parse(new ParseInputLazyPath(ctx, key2, ctx.path, [index, "key"])),
         value: valueType._parse(new ParseInputLazyPath(ctx, value, ctx.path, [index, "value"]))
       };
     });
@@ -34425,30 +34425,30 @@ var ZodMap2 = class extends ZodType2 {
       const finalMap = /* @__PURE__ */ new Map();
       return Promise.resolve().then(async () => {
         for (const pair of pairs) {
-          const key = await pair.key;
+          const key2 = await pair.key;
           const value = await pair.value;
-          if (key.status === "aborted" || value.status === "aborted") {
+          if (key2.status === "aborted" || value.status === "aborted") {
             return INVALID2;
           }
-          if (key.status === "dirty" || value.status === "dirty") {
+          if (key2.status === "dirty" || value.status === "dirty") {
             status.dirty();
           }
-          finalMap.set(key.value, value.value);
+          finalMap.set(key2.value, value.value);
         }
         return { status: status.value, value: finalMap };
       });
     } else {
       const finalMap = /* @__PURE__ */ new Map();
       for (const pair of pairs) {
-        const key = pair.key;
+        const key2 = pair.key;
         const value = pair.value;
-        if (key.status === "aborted" || value.status === "aborted") {
+        if (key2.status === "aborted" || value.status === "aborted") {
           return INVALID2;
         }
-        if (key.status === "dirty" || value.status === "dirty") {
+        if (key2.status === "dirty" || value.status === "dirty") {
           status.dirty();
         }
-        finalMap.set(key.value, value.value);
+        finalMap.set(key2.value, value.value);
       }
       return { status: status.value, value: finalMap };
     }
@@ -37108,19 +37108,19 @@ var getRefs = (options) => {
 };
 
 // node_modules/zod-to-json-schema/dist/esm/errorMessages.js
-function addErrorMessage(res, key, errorMessage2, refs) {
+function addErrorMessage(res, key2, errorMessage2, refs) {
   if (!refs?.errorMessages)
     return;
   if (errorMessage2) {
     res.errorMessage = {
       ...res.errorMessage,
-      [key]: errorMessage2
+      [key2]: errorMessage2
     };
   }
 }
-function setResponseValueAndErrors(res, key, value, errorMessage2, refs) {
-  res[key] = value;
-  addErrorMessage(res, key, errorMessage2, refs);
+function setResponseValueAndErrors(res, key2, value, errorMessage2, refs) {
+  res[key2] = value;
+  addErrorMessage(res, key2, errorMessage2, refs);
 }
 
 // node_modules/zod-to-json-schema/dist/esm/getRelativePath.js
@@ -37712,11 +37712,11 @@ function parseRecordDef(def, refs) {
     return {
       type: "object",
       required: def.keyType._def.values,
-      properties: def.keyType._def.values.reduce((acc, key) => ({
+      properties: def.keyType._def.values.reduce((acc, key2) => ({
         ...acc,
-        [key]: parseDef(def.valueType._def, {
+        [key2]: parseDef(def.valueType._def, {
           ...refs,
-          currentPath: [...refs.currentPath, "properties", key]
+          currentPath: [...refs.currentPath, "properties", key2]
         }) ?? parseAnyDef(refs)
       }), {}),
       additionalProperties: refs.rejectedAdditionalProperties
@@ -37783,10 +37783,10 @@ function parseMapDef(def, refs) {
 // node_modules/zod-to-json-schema/dist/esm/parsers/nativeEnum.js
 function parseNativeEnumDef(def) {
   const object3 = def.values;
-  const actualKeys = Object.keys(def.values).filter((key) => {
-    return typeof object3[object3[key]] !== "number";
+  const actualKeys = Object.keys(def.values).filter((key2) => {
+    return typeof object3[object3[key2]] !== "number";
   });
-  const actualValues = actualKeys.map((key) => object3[key]);
+  const actualValues = actualKeys.map((key2) => object3[key2]);
   const parsedTypes = Array.from(new Set(actualValues.map((values) => typeof values)));
   return {
     type: parsedTypes.length === 1 ? parsedTypes[0] === "string" ? "string" : "number" : ["string", "number"],
@@ -39340,8 +39340,8 @@ function isPlainObject2(value) {
 }
 function mergeCapabilities(base, additional) {
   const result = { ...base };
-  for (const key in additional) {
-    const k2 = key;
+  for (const key2 in additional) {
+    const k2 = key2;
     const addValue = additional[k2];
     if (addValue === void 0)
       continue;
@@ -40145,12 +40145,12 @@ function toolInputElementCount(value, max) {
           stack.push(child);
       }
     } else {
-      for (const key in node2) {
-        if (!Object.prototype.hasOwnProperty.call(node2, key))
+      for (const key2 in node2) {
+        if (!Object.prototype.hasOwnProperty.call(node2, key2))
           continue;
         if (++count > max)
           return count;
-        const child = node2[key];
+        const child = node2[key2];
         if (child !== null && typeof child === "object")
           stack.push(child);
       }
@@ -41221,7 +41221,7 @@ function assertPlainObject(value) {
   }
 }
 function assertAllowedKeys(value, allowed) {
-  const unknown2 = Object.keys(value).filter((key) => !allowed.has(key));
+  const unknown2 = Object.keys(value).filter((key2) => !allowed.has(key2));
   if (unknown2.length > 0) {
     throw new ApiError(400, "UNKNOWN_FIELD", `Unknown field${unknown2.length === 1 ? "" : "s"}: ${unknown2.join(", ")}`);
   }
@@ -41580,13 +41580,13 @@ function parseTaskPatch(body, parseDevelopmentContext2) {
   return { version: version2, changes, threadId, threadBinding, agentSession, assigneeTarget };
 }
 function assertTaskQueryParameters(searchParams, allowed, repeatedCode, cloud = false) {
-  for (const key of searchParams.keys()) {
-    if (!allowed.has(key)) {
-      throw new ApiError(400, "UNKNOWN_QUERY_PARAMETER", cloud ? `Unknown query parameter: ${key}` : `Unknown query parameter '${key}'`);
+  for (const key2 of searchParams.keys()) {
+    if (!allowed.has(key2)) {
+      throw new ApiError(400, "UNKNOWN_QUERY_PARAMETER", cloud ? `Unknown query parameter: ${key2}` : `Unknown query parameter '${key2}'`);
     }
-    const count = searchParams.getAll(key).length;
+    const count = searchParams.getAll(key2).length;
     if (cloud ? count > 1 : count !== 1) {
-      throw new ApiError(400, repeatedCode, cloud ? `'${key}' cannot be repeated` : `Query parameter '${key}' cannot be repeated`);
+      throw new ApiError(400, repeatedCode, cloud ? `'${key2}' cannot be repeated` : `Query parameter '${key2}' cannot be repeated`);
     }
   }
 }
@@ -42267,11 +42267,11 @@ function parseInlineTable(ctx, integersAsBigInt) {
     let t = res;
     let hasOwn = false;
     let p2 = ctx.p;
-    let key = parseKey(ctx);
-    for (let i = 0; i < key.length; i++) {
+    let key2 = parseKey(ctx);
+    for (let i = 0; i < key2.length; i++) {
       if (i)
         t = hasOwn ? t[k2] : t[k2] = {};
-      k2 = key[i];
+      k2 = key2[i];
       if ((hasOwn = Object.hasOwn(t, k2)) && (typeof t[k2] !== "object" || seen.has(t[k2]))) {
         throw new TomlError("trying to redefine an already defined value", {
           toml: ctx.s,
@@ -42329,13 +42329,13 @@ function parseArray(ctx, integersAsBigInt) {
 }
 
 // ../../node_modules/smol-toml/dist/parse.js
-function peekTable(key, table, meta3, type) {
+function peekTable(key2, table, meta3, type) {
   let t = table;
   let m2 = meta3;
   let k2;
   let hasOwn = false;
   let state;
-  for (let i = 0; i < key.length; i++) {
+  for (let i = 0; i < key2.length; i++) {
     if (i) {
       t = hasOwn ? t[k2] : t[k2] = {};
       m2 = (state = m2[k2]).c;
@@ -42348,7 +42348,7 @@ function peekTable(key, table, meta3, type) {
         m2 = m2[l].c;
       }
     }
-    k2 = key[i];
+    k2 = key2[i];
     if ((hasOwn = Object.hasOwn(t, k2)) && m2[k2]?.t === 0 && m2[k2]?.d) {
       return null;
     }
@@ -42358,7 +42358,7 @@ function peekTable(key, table, meta3, type) {
         Object.defineProperty(m2, k2, { enumerable: true, configurable: true, writable: true });
       }
       m2[k2] = {
-        t: i < key.length - 1 && type === 2 ? 3 : type,
+        t: i < key2.length - 1 && type === 2 ? 3 : type,
         d: false,
         i: 0,
         c: {}
@@ -42486,19 +42486,19 @@ function encodeComposerReferenceKey(stableId) {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 function decodeComposerReferenceKey(referenceKey) {
-  const key = requiredString(referenceKey, "referenceKey");
-  if (!/^[A-Za-z0-9_-]+$/.test(key)) {
+  const key2 = requiredString(referenceKey, "referenceKey");
+  if (!/^[A-Za-z0-9_-]+$/.test(key2)) {
     throw new TypeError("referenceKey must be unpadded base64url");
   }
   let decoded;
   try {
-    const padded = `${key.replace(/-/g, "+").replace(/_/g, "/")}${"=".repeat((4 - key.length % 4) % 4)}`;
+    const padded = `${key2.replace(/-/g, "+").replace(/_/g, "/")}${"=".repeat((4 - key2.length % 4) % 4)}`;
     const bytes = Uint8Array.from(atob(padded), (character) => character.charCodeAt(0));
     decoded = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
   } catch {
     throw new TypeError("referenceKey is not canonical base64url UTF-8");
   }
-  if (!decoded || encodeComposerReferenceKey(decoded) !== key) {
+  if (!decoded || encodeComposerReferenceKey(decoded) !== key2) {
     throw new TypeError("referenceKey is not canonical base64url UTF-8");
   }
   return decoded;
@@ -43192,16 +43192,16 @@ var ComposerCatalog = class {
     const sources = composerSources(skillsAvailable, agentsAvailable);
     const byStableIdentity = /* @__PURE__ */ new Map();
     for (const item of state.skills) {
-      const key = `skill\0${item.stableId}`;
-      const matches = byStableIdentity.get(key) ?? [];
+      const key2 = `skill\0${item.stableId}`;
+      const matches = byStableIdentity.get(key2) ?? [];
       matches.push(item);
-      byStableIdentity.set(key, matches);
+      byStableIdentity.set(key2, matches);
     }
     for (const item of state.agents) {
-      const key = `agent\0${item.stableId}`;
-      const matches = byStableIdentity.get(key) ?? [];
+      const key2 = `agent\0${item.stableId}`;
+      const matches = byStableIdentity.get(key2) ?? [];
       matches.push(item);
-      byStableIdentity.set(key, matches);
+      byStableIdentity.set(key2, matches);
     }
     const reboundNodes = [];
     const bindings = [];
@@ -43996,8 +43996,8 @@ function normalizeCodexEvent(raw) {
   }
   if (raw.type === "turn.completed") {
     const usage = {};
-    for (const key of ["input_tokens", "cached_input_tokens", "output_tokens"]) {
-      if (Number.isFinite(raw.usage?.[key])) usage[key] = raw.usage[key];
+    for (const key2 of ["input_tokens", "cached_input_tokens", "output_tokens"]) {
+      if (Number.isFinite(raw.usage?.[key2])) usage[key2] = raw.usage[key2];
     }
     return {
       kind: "event",
@@ -44502,7 +44502,7 @@ var AiChatService = class {
   async updateThread(threadId, changes) {
     let thread = this.getThread(threadId);
     const changesSettings = ["model", "reasoningEffort", "sandbox"].some(
-      (key) => Object.hasOwn(changes, key)
+      (key2) => Object.hasOwn(changes, key2)
     );
     const wasActive = changesSettings && this.#threadIsActive(thread);
     if (Object.hasOwn(changes, "sandbox")) this.#validateSandbox(changes.sandbox);
@@ -45283,7 +45283,7 @@ function renderSharedDashboard(data, url2) {
 ${task.description}`.toLowerCase().includes(query.toLowerCase()));
   const link = (changes) => {
     const params = new URLSearchParams(url2.searchParams);
-    for (const [key, value] of Object.entries(changes)) value === null ? params.delete(key) : params.set(key, value);
+    for (const [key2, value] of Object.entries(changes)) value === null ? params.delete(key2) : params.set(key2, value);
     return escape2(`${url2.pathname}?${params}`);
   };
   const card = (task) => `<article class="task-card"><span class="project-label">${escape2(task.project)}</span><h3>${escape2(task.title)}</h3><p>${escape2(task.description)}</p></article>`;
@@ -45781,7 +45781,7 @@ function parseConfig(value) {
     "sharedKey",
     "projectMappings"
   ]);
-  if (Object.keys(value).some((key) => !allowedKeys.has(key))) {
+  if (Object.keys(value).some((key2) => !allowedKeys.has(key2))) {
     throw new CloudConfigError("INVALID_CLOUD_CONFIG", "Cloud companion configuration is invalid");
   }
   const projectMappings = validateProjectMappings(value.projectMappings);
@@ -45991,11 +45991,11 @@ async function localizeResponse(response, { readConfig, setProjectWorkspace, pro
   const contexts = /* @__PURE__ */ new Map();
   const scans = /* @__PURE__ */ new Map();
   const resolveOnce = resolveDevelopmentContext ? (projectId, context) => {
-    const key = `${projectId ?? ""}\0${context.branch ?? ""}`;
-    if (!contexts.has(key)) {
-      contexts.set(key, resolveDevelopmentContext(projectId, context, scans));
+    const key2 = `${projectId ?? ""}\0${context.branch ?? ""}`;
+    if (!contexts.has(key2)) {
+      contexts.set(key2, resolveDevelopmentContext(projectId, context, scans));
     }
-    return contexts.get(key);
+    return contexts.get(key2);
   } : null;
   if (payload.task) {
     payload.task = await localizeTask(payload.task, resolveOnce);
@@ -46227,9 +46227,9 @@ function attachTaskActivity(task, comments, activities, previewImage = null) {
   const participants = [];
   const participantIds = /* @__PURE__ */ new Set();
   const addParticipant = (actor) => {
-    const key = `${actor.type}:${actor.id}`;
-    if (participantIds.has(key)) return;
-    participantIds.add(key);
+    const key2 = `${actor.type}:${actor.id}`;
+    if (participantIds.has(key2)) return;
+    participantIds.add(key2);
     participants.push(actor);
   };
   addParticipant({
@@ -47750,10 +47750,10 @@ var TaskboardDatabase = class {
     };
     const assignments = [];
     const values = [];
-    for (const [key, column] of Object.entries(columns)) {
-      if (!Object.hasOwn(changes, key)) continue;
+    for (const [key2, column] of Object.entries(columns)) {
+      if (!Object.hasOwn(changes, key2)) continue;
       assignments.push(`${column} = ?`);
-      values.push(changes[key]);
+      values.push(changes[key2]);
     }
     if (assignments.length === 0) return current;
     assignments.push("updated_at = ?");
@@ -47827,10 +47827,10 @@ var TaskboardDatabase = class {
     };
     const assignments = [];
     const values = [];
-    for (const [key, column] of Object.entries(columns)) {
-      if (!Object.hasOwn(changes, key)) continue;
+    for (const [key2, column] of Object.entries(columns)) {
+      if (!Object.hasOwn(changes, key2)) continue;
       assignments.push(`${column} = ?`);
-      values.push(changes[key]);
+      values.push(changes[key2]);
     }
     if (assignments.length === 0) return current;
     this.database.exec("BEGIN IMMEDIATE");
@@ -48165,8 +48165,8 @@ var TaskboardDatabase = class {
     };
     const assignments = [];
     const values = [];
-    for (const [key, value] of Object.entries(changes)) {
-      if (key === "developmentContext") {
+    for (const [key2, value] of Object.entries(changes)) {
+      if (key2 === "developmentContext") {
         assignments.push("git_branch = ?", "worktree_path = ?", "worktree_branch = ?");
         values.push(
           value?.type === "branch" ? value.branch : null,
@@ -48175,12 +48175,12 @@ var TaskboardDatabase = class {
         );
         continue;
       }
-      if (key === "recurrence") {
+      if (key2 === "recurrence") {
         assignments.push("recurrence_interval = ?", "recurrence_unit = ?");
         values.push(value?.interval ?? null, value?.unit ?? null);
         continue;
       }
-      if (key === "assignee") {
+      if (key2 === "assignee") {
         assignments.push(
           "assignee_type = ?",
           "assignee_id = ?",
@@ -48190,8 +48190,8 @@ var TaskboardDatabase = class {
         values.push(value.type, value.id, value.name, value.avatarUrl);
         continue;
       }
-      assignments.push(`${columns[key]} = ?`);
-      values.push(key === "labels" ? JSON.stringify(value) : value);
+      assignments.push(`${columns[key2]} = ?`);
+      values.push(key2 === "labels" ? JSON.stringify(value) : value);
     }
     if (Object.hasOwn(changes, "status") && changes.status !== current.status) {
       const placementProjectId = projectChanged ? targetProject.id : current.projectId;
@@ -49146,7 +49146,7 @@ function parseConfig2(value) {
     "projects"
   ]);
   if (value.version === LEGACY_CONFIG_VERSION) allowedKeys.delete("originId");
-  if (Object.keys(value).some((key) => !allowedKeys.has(key))) {
+  if (Object.keys(value).some((key2) => !allowedKeys.has(key2))) {
     throw new JiraConfigError("INVALID_JIRA_CONFIG", "Jira \u914D\u7F6E\u6587\u4EF6\u5305\u542B\u672A\u77E5\u5B57\u6BB5");
   }
   const credentials = validateCredentials2(value.username, value.password);
@@ -50009,12 +50009,12 @@ function assertLoopbackRequest(request) {
   }
 }
 function assertAllowedQuery(searchParams, allowed, routeLabel) {
-  for (const key of searchParams.keys()) {
-    if (!allowed.has(key)) {
-      throw new ApiError(400, "UNKNOWN_QUERY_PARAMETER", `${routeLabel} does not accept query parameter '${key}'`);
+  for (const key2 of searchParams.keys()) {
+    if (!allowed.has(key2)) {
+      throw new ApiError(400, "UNKNOWN_QUERY_PARAMETER", `${routeLabel} does not accept query parameter '${key2}'`);
     }
-    if (searchParams.getAll(key).length !== 1) {
-      throw new ApiError(400, "INVALID_QUERY_PARAMETER", `Query parameter '${key}' cannot be repeated`);
+    if (searchParams.getAll(key2).length !== 1) {
+      throw new ApiError(400, "INVALID_QUERY_PARAMETER", `Query parameter '${key2}' cannot be repeated`);
     }
   }
 }
@@ -50486,9 +50486,9 @@ function invalidComposerRebindRequest(message) {
   return new ApiError(400, "INVALID_COMPOSER_REBIND_REQUEST", message);
 }
 function assertComposerRebindKeys(value, allowed, field) {
-  for (const key of Object.keys(value)) {
-    if (!allowed.has(key)) {
-      throw invalidComposerRebindRequest(`'${field}.${key}' is not allowed`);
+  for (const key2 of Object.keys(value)) {
+    if (!allowed.has(key2)) {
+      throw invalidComposerRebindRequest(`'${field}.${key2}' is not allowed`);
     }
   }
 }
@@ -51075,16 +51075,16 @@ function createTaskboardServer(options = {}) {
   function parseClientStorageUpdate(body) {
     assertPlainObject(body);
     assertAllowedKeys(body, /* @__PURE__ */ new Set(["key", "value"]));
-    const key = stringField(body.key, "key", { required: true, maxLength: 512 });
+    const key2 = stringField(body.key, "key", { required: true, maxLength: 512 });
     const value = stringField(body.value, "value", { nullable: true, maxLength: 1e5 });
-    return { key, value };
+    return { key: key2, value };
   }
-  async function updateClientStorage({ key, value }) {
+  async function updateClientStorage({ key: key2, value }) {
     clientStorageWrite = clientStorageWrite.catch(() => {
     }).then(async () => {
       const entries = await readClientStorage();
-      if (value === null) delete entries[key];
-      else entries[key] = value;
+      if (value === null) delete entries[key2];
+      else entries[key2] = value;
       await mkdir3(path10.dirname(resolved.clientStoragePath), { recursive: true });
       const temporaryPath = `${resolved.clientStoragePath}.${process.pid}.tmp`;
       await writeFile4(temporaryPath, `${JSON.stringify(entries)}
@@ -51132,11 +51132,11 @@ function createTaskboardServer(options = {}) {
       const config2 = await cloudConfig.read();
       const workspacePath = config2.projectMappings[projectId];
       if (!workspacePath) return null;
-      const key = `${projectId}\0${workspacePath}`;
-      if (!scans.has(key)) {
-        scans.set(key, scanDevelopmentContexts(workspacePath, codexProcessEnvironment));
+      const key2 = `${projectId}\0${workspacePath}`;
+      if (!scans.has(key2)) {
+        scans.set(key2, scanDevelopmentContexts(workspacePath, codexProcessEnvironment));
       }
-      const result = await scans.get(key);
+      const result = await scans.get(key2);
       return result.contexts.find((candidate) => candidate.type === "worktree" && candidate.branch === context.branch) ?? null;
     },
     assertTaskProjectMoveAllowed: (taskId, targetProjectId) => {
@@ -51524,11 +51524,11 @@ function createTaskboardServer(options = {}) {
           if (config2.remoteUrl) {
             assertLoopbackRequest(request);
             const shared = await readCloudJson("/api/client-storage");
-            for (const key of Object.keys(entries)) {
-              if (key.startsWith(PROJECT_BOARD_DISPLAY_SETTINGS_KEY_PREFIX)) delete entries[key];
+            for (const key2 of Object.keys(entries)) {
+              if (key2.startsWith(PROJECT_BOARD_DISPLAY_SETTINGS_KEY_PREFIX)) delete entries[key2];
             }
-            for (const [key, value] of Object.entries(shared.entries)) {
-              if (key.startsWith(PROJECT_BOARD_DISPLAY_SETTINGS_KEY_PREFIX)) entries[key] = value;
+            for (const [key2, value] of Object.entries(shared.entries)) {
+              if (key2.startsWith(PROJECT_BOARD_DISPLAY_SETTINGS_KEY_PREFIX)) entries[key2] = value;
             }
           }
           return sendJson(response, 200, { entries });
@@ -51557,7 +51557,7 @@ function createTaskboardServer(options = {}) {
       }
       if (pathname === "/api/local/codex-thread-progress") {
         if (request.method !== "GET") return methodNotAllowed(response, ["GET"]);
-        if ([...url2.searchParams.keys()].some((key) => key !== "threadId")) {
+        if ([...url2.searchParams.keys()].some((key2) => key2 !== "threadId")) {
           throw new ApiError(400, "UNKNOWN_QUERY_PARAMETER", "Only 'threadId' is supported");
         }
         const threadIds = [...new Set(url2.searchParams.getAll("threadId").map((value) => value.trim().replace(/^(?:local|cloud):/i, "")))];
@@ -52071,7 +52071,7 @@ data: ${JSON.stringify(event)}
       const developmentContextsRoute = pathname.match(/^\/api\/projects\/([^/]+)\/development-contexts$/);
       if (developmentContextsRoute) {
         if (request.method !== "GET") return methodNotAllowed(response, ["GET"]);
-        const unknownQuery = [...url2.searchParams.keys()].filter((key) => !["codexProjectId", "codexThreadId", "workspacePath"].includes(key));
+        const unknownQuery = [...url2.searchParams.keys()].filter((key2) => !["codexProjectId", "codexThreadId", "workspacePath"].includes(key2));
         if (unknownQuery.length > 0) {
           throw new ApiError(400, "UNKNOWN_QUERY_PARAMETER", `Unknown query parameter: ${unknownQuery[0]}`);
         }
@@ -52973,6 +52973,256 @@ function registerTaskTools(server2, boardUrl, userName) {
   }, ({ taskId: taskId2, ...comment }) => request(taskPath(taskId2) + "/comments", "POST", comment));
 }
 
+// activity.mjs
+var busy = /* @__PURE__ */ new Set();
+var lastSync = /* @__PURE__ */ new Map();
+var owners = /* @__PURE__ */ new Map();
+var key = (host, thread) => JSON.stringify([host, thread]);
+var statuses = /* @__PURE__ */ new Map([["in progress", "in_progress"], ["review", "in_review"], ["blocked", "blocked"], ["done", "done"]]);
+function observeTurnEvent(host, thread, event) {
+  if (event.params?.threadId !== thread && event.method !== "app-server/terminated") return;
+  const id2 = key(host, thread);
+  if (event.method === "thread/status/changed") owners.set(id2, event.params.status);
+  if (["turn/completed", "app-server/terminated"].includes(event.method)) owners.delete(id2);
+}
+function asActivity(row) {
+  return {
+    hostId: row.host,
+    threadId: row.thread,
+    title: row.title || row.thread.slice(0, 8),
+    managed: Boolean(row.managed),
+    reportBack: Boolean(row.report_back),
+    state: row.state,
+    unread: Boolean(row.unread),
+    turnId: row.result_turn ?? void 0,
+    preview: row.preview ?? void 0
+  };
+}
+function readActivity(db) {
+  const result = /* @__PURE__ */ Object.create(null);
+  for (const row of db.prepare(`SELECT a.*,l.title,r.thread AS managed FROM chat_activity a
+    LEFT JOIN task_chat_lineage l USING(task,host,thread)
+    LEFT JOIN report_threads r USING(task,host,thread)
+    LEFT JOIN chat_subagents s USING(host,thread) WHERE s.thread IS NULL`).all()) {
+    (result[row.task] ??= []).push(asActivity(row));
+  }
+  return result;
+}
+var latestMessage = (turn) => turn.items.findLast((i) => i.type === "agentMessage" && i.phase !== "commentary")?.text?.trim();
+function reportPreference(turn) {
+  let preference;
+  for (const item of turn.items) {
+    if (item.type !== "userMessage") continue;
+    for (const part of item.content ?? []) {
+      if (part.type !== "text") continue;
+      const text = part.text.replace(/^.*\[\$manage-taskboard\].*Read the skill and adjacent task\.json before work\.\s*/, "").trim();
+      if (/^(?:\/report cancel|cancel (?:the )?task report|do not (?:report|post) (?:back )?to the task)[.!]?$/i.test(text)) preference = false;
+      else if (/^\/report(?:\s|$)/i.test(text) || /^(?:please )?(?:post|publish|add|send) (?:this|that|these findings|the findings|(?:a |the )?(?:summary|report|results?)) (?:as a comment )?(?:to|on|in) (?:the |this )?(?:task|card|board)[.!]?$/i.test(text) || /(?:^|[.,!]\s+|\band\s+)(?:please )?report back to (?:the |this )?(?:task|card|board)(?: when (?:finished|done|complete))?[.!]?$/i.test(text)) preference = true;
+    }
+  }
+  return preference;
+}
+function applyTurn(database, db, row, turn, live) {
+  const task = database.getTask(row.task);
+  if (!task || task.archivedAt || ["done", "canceled"].includes(task.status)) return;
+  const actor = { type: "agent", id: "codex-" + turn.id, name: "Codex", avatarUrl: null };
+  const started = turn.startedAt ?? turn.completedAt;
+  const newer = database.database.prepare(`SELECT 1 FROM task_activities a,json_each(a.changes) c
+    WHERE a.task_id=? AND json_extract(c.value,'$.field')='status'
+    AND (a.actor_type='user' OR a.actor_id NOT LIKE 'codex-%')
+    AND unixepoch(a.created_at)>=? LIMIT 1`).get(row.task, started ?? 0);
+  const preference = reportPreference(turn);
+  if (preference !== void 0 && (started ?? 0) * 1e3 >= row.preference_at) row.report_back = Number(preference);
+  if (!live && ["interrupted", "failed"].includes(turn.status)) row.report_back = 0;
+  const report = !live && row.report_back && turn.status === "completed" && latestMessage(turn)?.match(/^\*\*Task update · (In Progress|Review|Blocked|Done)\*\*[ \t]*\r?\n([\s\S]+)/im);
+  const status = report ? statuses.get(report[1].toLowerCase()) : ["todo", "backlog"].includes(task.status) && (live || turn.status === "completed") ? "in_progress" : task.status;
+  const time3 = turn.completedAt ?? started ?? 0;
+  const previous = db.prepare("SELECT last_completed FROM task_report_times WHERE task=?").get(row.task);
+  if (!newer && time3 >= (previous?.last_completed ?? 0) && status !== task.status)
+    database.moveTask(row.task, task.version, status, void 0, void 0, void 0, actor);
+  if (!report || !report[2].trim()) return;
+  if (!database.database.prepare("SELECT 1 FROM comments WHERE task_id=? AND author_id=?").get(row.task, actor.id)) {
+    const threadBinding = {
+      threadId: row.thread,
+      codexHostId: row.host,
+      codexProjectId: row.project,
+      codexProjectKind: row.host === "local" ? "local" : "remote",
+      workspacePath: row.cwd
+    };
+    database.createComment(row.task, { body: report[2].trim(), threadBinding, actor });
+  }
+  db.prepare("INSERT OR REPLACE INTO task_report_times VALUES (?,?)").run(row.task, Math.max(time3, previous?.last_completed ?? 0));
+  db.prepare("INSERT OR IGNORE INTO processed_turns VALUES (?,?)").run(row.thread, turn.id);
+  row.report_back = 0;
+}
+function pendingTurn(turn) {
+  return turn?.status === "inProgress" || turn?.status === "interrupted" && turn.completedAt == null && turn.startedAt != null;
+}
+async function newTurns(api, row) {
+  const turns = [];
+  let cursor;
+  do {
+    const page = await api.request("thread/turns/list", { threadId: row.thread, sortDirection: "desc", limit: 20, cursor, deferImages: true });
+    for (const turn of page.data) {
+      if (turn.id === row.checkpoint) return turns;
+      turns.push(turn);
+    }
+    cursor = page.nextCursor;
+  } while (cursor && row.initialized);
+  return turns;
+}
+async function inspect(api, row, { thread, readState }, force) {
+  const status = owners.get(key(row.host, row.thread)) ?? thread.status;
+  const revision = readState?.revision ?? null;
+  const waiting = status?.activeFlags?.some((flag) => ["waitingOnApproval", "waitingOnUserInput"].includes(flag));
+  if (!force && row.initialized && row.updated === thread.updatedAt && row.read_revision === revision && status?.type !== "active" && row.state === "idle" && Date.now() - row.checked < 6e4) return null;
+  const turns = await newTurns(api, row);
+  const head = turns[0];
+  const running = pendingTurn(head) || status?.type === "active";
+  const stale = head?.status === "interrupted" && running && status?.type !== "active" && Date.now() / 1e3 - thread.updatedAt > 1800;
+  let state = waiting ? "input" : stale ? "unknown" : running ? "working" : status?.type === "systemError" || head?.status === "failed" ? "failed" : "idle";
+  if (!head && row.state === "failed" && row.unread && !running) state = "failed";
+  let question;
+  if (head?.status === "completed" && row.initialized) {
+    try {
+      const items = await api.request("thread/items/list", {
+        threadId: row.thread,
+        turnId: head.id,
+        limit: 10,
+        sortDirection: "desc",
+        deferImages: true,
+        deferOutput: { commandExecution: true, mcpToolCall: true }
+      });
+      question = items.data.find(({ item }) => item?.questions?.length)?.item.questions[0]?.title;
+      if (question) state = "input";
+    } catch {
+    }
+  }
+  if (!head && row.async_question && !running) state = "input";
+  return { state, turns, readState, updated: thread.updatedAt, revision, question };
+}
+function storeSnapshot(database, db, row, result) {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const args = [row.task, row.host, row.thread];
+    const current = db.prepare("SELECT * FROM chat_activity WHERE task=? AND host=? AND thread=?").get(...args);
+    if (!current || current.checkpoint !== row.checkpoint || current.checked !== row.checked || current.preference_at !== row.preference_at) return;
+    const { turns, state, readState, revision, updated, question } = result;
+    let { unread, preview, result_turn: turnId, checkpoint } = current;
+    let asyncQuestion = current.async_question;
+    for (const turn of turns.slice().reverse()) {
+      const live = pendingTurn(turn);
+      if (row.managed && (row.initialized || live)) applyTurn(database, db, row, turn, live);
+      if (live) continue;
+      checkpoint = turn.id;
+      asyncQuestion = 0;
+      if (!row.initialized || !["completed", "failed"].includes(turn.status)) continue;
+      const message = latestMessage(turn);
+      if (!message && turn.status !== "failed") continue;
+      turnId = turn.id;
+      unread = 1;
+      preview = (message || turn.error?.message || "Run failed").replace(/^\*\*Task update · [^\n]+\n/i, "").trimStart().slice(0, 220);
+    }
+    if (question) {
+      asyncQuestion = 1;
+      preview = question.slice(0, 220);
+    }
+    if (readState && !readState.firstUnread && state !== "failed" && (turnId !== current.result_turn || current.read_revision !== revision)) unread = 0;
+    db.prepare(`UPDATE chat_activity SET checkpoint=?,initialized=1,state=?,unread=?,result_turn=?,preview=?,
+      report_back=?,updated=?,read_revision=?,checked=?,async_question=? WHERE task=? AND host=? AND thread=?`).run(checkpoint, state, Number(unread), turnId, preview, row.report_back, updated ?? null, revision, Date.now(), asyncQuestion, ...args);
+    db.exec("COMMIT");
+  } finally {
+    if (db.isTransaction) db.exec("ROLLBACK");
+  }
+}
+function trackedChats(database, db) {
+  const links = db.prepare(`SELECT task,host,thread FROM task_chats UNION
+    SELECT task,host,thread FROM task_chat_lineage`).all();
+  if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bindings'").get())
+    links.push(...db.prepare("SELECT task,host,thread FROM bindings").all());
+  links.push(...database.database.prepare(`SELECT id AS task,COALESCE(thread_codex_host_id,'local') AS host,
+    thread_id AS thread FROM tasks WHERE thread_id IS NOT NULL UNION
+    SELECT task_id,COALESCE(thread_codex_host_id,'local'),thread_id FROM comments WHERE thread_id IS NOT NULL`).all());
+  const active = new Set(database.database.prepare("SELECT id FROM tasks WHERE archived_at IS NULL AND status NOT IN ('done','canceled')").all().map((t) => t.id));
+  const add = db.prepare("INSERT OR IGNORE INTO chat_activity(task,host,thread) VALUES (?,?,?)");
+  for (const { task, host, thread } of links) if (active.has(task)) add.run(task, host, thread);
+  const rows = db.prepare(`SELECT a.*,c.cwd,c.project,r.thread AS managed FROM chat_activity a
+    LEFT JOIN task_chats c USING(task,host,thread) LEFT JOIN report_threads r USING(task,host,thread)
+    LEFT JOIN chat_subagents s USING(host,thread) WHERE s.thread IS NULL`).all();
+  const clear = db.prepare("UPDATE chat_activity SET state='idle',unread=0 WHERE task=? AND host=? AND thread=?");
+  return rows.filter((r2) => {
+    if (active.has(r2.task)) return true;
+    if (r2.state !== "idle" || r2.unread) clear.run(r2.task, r2.host, r2.thread);
+    return false;
+  });
+}
+async function syncHost(database, db, api, rows, force) {
+  const unknown2 = db.prepare("UPDATE chat_activity SET state='unknown' WHERE task=? AND host=? AND thread=?");
+  for (let offset = 0; offset < rows.length; offset += 50) {
+    const group = rows.slice(offset, offset + 50);
+    const snapshots = /* @__PURE__ */ new Map();
+    if (group.length > 1) {
+      try {
+        const page = await api.request("thread/list", {
+          includedThreadIds: group.map((r2) => r2.thread),
+          limit: group.length,
+          useStateDbOnly: true,
+          currentAccountOnly: true,
+          modelProviders: []
+        });
+        for (const thread of page.data) snapshots.set(thread.id, { thread, readState: page.readStates?.[thread.id] });
+      } catch (error62) {
+        if (!api.child) throw error62;
+      }
+    }
+    for (let i = 0; i < group.length; i += 4) {
+      if (!database.database.isOpen) return;
+      let disconnected = false;
+      await Promise.all(group.slice(i, i + 4).map(async (row) => {
+        try {
+          const snapshot = snapshots.get(row.thread) ?? await api.request("thread/read", { threadId: row.thread, includeTurns: false });
+          const thread = snapshot.thread;
+          if (thread.parentThreadId || thread.source?.subAgent || thread.source === "subAgent") {
+            db.prepare("INSERT OR IGNORE INTO chat_subagents(host,thread) VALUES (?,?)").run(row.host, row.thread);
+            return;
+          }
+          const result = await inspect(api, row, snapshot, force);
+          if (result && database.database.isOpen) storeSnapshot(database, db, row, result);
+        } catch (error62) {
+          if (api.child === null) disconnected = true;
+          unknown2.run(row.task, row.host, row.thread);
+          console.error("Cannot sync linked thread", row.thread, error62.message);
+        }
+      }));
+      if (disconnected) throw new Error("Chat host disconnected");
+    }
+  }
+}
+async function collectActivity(database, force, openLinks, appServer2) {
+  const db = openLinks();
+  try {
+    const groups = Map.groupBy(trackedChats(database, db), (r2) => r2.host);
+    await Promise.all([...groups].map(async ([host, rows]) => {
+      if (busy.has(host) || !force && Date.now() - (lastSync.get(host) || 0) < 7500) return;
+      busy.add(host);
+      lastSync.set(host, Date.now());
+      let api;
+      try {
+        api = appServer2(host);
+        await syncHost(database, db, api, rows, force);
+      } catch (error62) {
+        db.prepare("UPDATE chat_activity SET state='unknown' WHERE host=?").run(host);
+        console.error("Cannot sync host", host, error62.message);
+      } finally {
+        busy.delete(host);
+        await api?.close();
+      }
+    }));
+  } finally {
+    db.close();
+  }
+}
+
 // routing.mjs
 import { execFile as execFile3 } from "node:child_process";
 import { promisify as promisify3 } from "node:util";
@@ -52981,6 +53231,59 @@ import { DatabaseSync as DatabaseSync2 } from "node:sqlite";
 import { existsSync, mkdirSync as mkdirSync2, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path11 from "node:path";
+
+// chat-launch.mjs
+import { createHash as createHash2 } from "node:crypto";
+function launchKey({ taskId, hostId, cwd, useWorktree, commentId, review, prompt, reportBack }) {
+  return createHash2("sha256").update(JSON.stringify([
+    taskId,
+    hostId,
+    cwd,
+    useWorktree,
+    commentId,
+    review,
+    prompt,
+    reportBack
+  ])).digest("hex");
+}
+function pendingLaunch(db, { taskId, hostId, threadId, key: key2 }) {
+  db.exec(`CREATE TABLE IF NOT EXISTS pending_chat_launches (
+    task TEXT NOT NULL, host TEXT NOT NULL, thread TEXT NOT NULL,
+    request_key TEXT NOT NULL, source TEXT NOT NULL, comment_id TEXT, report_back INTEGER NOT NULL,
+    phase TEXT NOT NULL DEFAULT 'allocated', PRIMARY KEY(task,host,thread))`);
+  return db.prepare(`SELECT p.thread AS threadId, p.source, p.comment_id AS commentId, p.request_key AS key, p.phase,
+      p.report_back AS reportBack, c.cwd, c.project AS projectId
+    FROM pending_chat_launches p JOIN task_chats c USING(task,host,thread)
+    WHERE p.task=? AND p.host=? AND ${threadId ? "p.thread" : "p.request_key"}=?`).get(taskId, hostId, threadId || key2);
+}
+function recordLaunch(db, { taskId, hostId, threadId, cwd, projectId, source, key: key2, commentId, reportBack }, replaces) {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    if (replaces) {
+      for (const table of ["pending_chat_launches", "task_chats", "task_chat_lineage", "report_threads", "chat_activity"]) {
+        db.prepare(`DELETE FROM ${table} WHERE task=? AND host=? AND thread=?`).run(taskId, hostId, replaces);
+      }
+    }
+    db.prepare("INSERT INTO task_chats (task,host,thread,cwd,project) VALUES (?,?,?,?,?)").run(taskId, hostId, threadId, cwd, projectId);
+    db.prepare("INSERT INTO pending_chat_launches (task,host,thread,request_key,source,comment_id,report_back) VALUES (?,?,?,?,?,?,?)").run(taskId, hostId, threadId, key2, source, commentId ?? null, Number(reportBack));
+    db.prepare("INSERT OR REPLACE INTO selections VALUES (?,?,?)").run(taskId, hostId, source);
+    db.exec("COMMIT");
+  } catch (error62) {
+    db.exec("ROLLBACK");
+    throw error62;
+  }
+}
+function updateLaunch(db, { taskId, hostId, threadId }, phase, previous) {
+  if (!phase) {
+    db.prepare("DELETE FROM pending_chat_launches WHERE task=? AND host=? AND thread=?").run(taskId, hostId, threadId);
+    return;
+  }
+  const changed = db.prepare(`UPDATE pending_chat_launches SET phase=?
+    WHERE task=? AND host=? AND thread=? AND phase=?`).run(phase, taskId, hostId, threadId, previous);
+  if (!changed.changes) throw new Error("Chat setup is already being handled. Check Linked chats.");
+}
+
+// routing.mjs
 var home = homedir();
 var existingBoard = path11.join(home, "repos/adam-codex-board/.data/taskboard.sqlite");
 var codexHome = process.env.CODEX_HOME || path11.join(home, ".codex");
@@ -53024,6 +53327,13 @@ function chatDatabase() {
   mkdirSync2(stateDir, { recursive: true, mode: 448 });
   const db = new DatabaseSync2(path11.join(stateDir, "chats.sqlite"));
   db.exec(`PRAGMA busy_timeout=5000;
+    CREATE TABLE IF NOT EXISTS task_report_times (task TEXT PRIMARY KEY, last_completed INTEGER);
+    CREATE TABLE IF NOT EXISTS chat_activity (
+      task TEXT, host TEXT, thread TEXT, checkpoint TEXT, initialized INTEGER DEFAULT 0,
+      report_back INTEGER DEFAULT 0, preference_at INTEGER DEFAULT 0,
+      state TEXT DEFAULT 'idle', unread INTEGER DEFAULT 0, result_turn TEXT, preview TEXT,
+      async_question INTEGER DEFAULT 0, updated INTEGER, read_revision TEXT, checked INTEGER DEFAULT 0,
+      PRIMARY KEY(task,host,thread));
     CREATE TABLE IF NOT EXISTS selections (task TEXT PRIMARY KEY, host TEXT, cwd TEXT);
     CREATE TABLE IF NOT EXISTS processed_turns (thread TEXT, turn TEXT, PRIMARY KEY(thread,turn));
     CREATE TABLE IF NOT EXISTS report_threads (thread TEXT PRIMARY KEY, host TEXT, task TEXT);
@@ -53036,6 +53346,27 @@ function chatDatabase() {
       task TEXT NOT NULL, host TEXT NOT NULL, thread TEXT NOT NULL,
       parent TEXT, title TEXT, cwd TEXT NOT NULL, PRIMARY KEY(task,host,thread))`);
   return db;
+}
+function initializeManagedChat({ taskId, hostId, threadId, reportBack = false }) {
+  const links = chatDatabase();
+  try {
+    links.exec("BEGIN IMMEDIATE");
+    links.prepare("INSERT OR IGNORE INTO report_threads VALUES (?,?,?)").run(threadId, hostId, taskId);
+    links.prepare(`INSERT INTO chat_activity(task,host,thread,initialized,report_back)
+      VALUES (?,?,?,1,?) ON CONFLICT(task,host,thread) DO UPDATE SET initialized=1,report_back=excluded.report_back
+      WHERE initialized=0`).run(taskId, hostId, threadId, Number(reportBack));
+    links.exec("COMMIT");
+  } finally {
+    links.close();
+  }
+}
+function reportRequested(taskId, hostId, threadId) {
+  const links = chatDatabase();
+  try {
+    return Boolean(links.prepare("SELECT report_back FROM chat_activity WHERE task=? AND host=? AND thread=?").get(taskId, hostId, threadId)?.report_back);
+  } finally {
+    links.close();
+  }
 }
 function workspaceOptions(taskId) {
   const hosts = [{ id: "local", name: "This Mac" }, ...connections().map((host) => ({
@@ -53072,12 +53403,23 @@ function taskChatOptions(taskId, { includeSubagents = false } = {}) {
     chats.push(...lineage);
     const hidden = db.prepare("SELECT 1 FROM chat_subagents WHERE host=? AND thread=?");
     const seen = /* @__PURE__ */ new Set();
+    const activities = readActivity(db)[taskId] ?? [];
+    const managed = db.prepare("SELECT 1 FROM report_threads WHERE task=? AND host=? AND thread=?");
     return { ...workspaceOptions(taskId), chats: chats.filter((chat) => {
-      const key = JSON.stringify([chat.hostId, chat.threadId]);
-      if (seen.has(key) || !includeSubagents && hidden.get(chat.hostId, chat.threadId)) return false;
-      seen.add(key);
+      const key2 = JSON.stringify([chat.hostId, chat.threadId]);
+      if (seen.has(key2) || !includeSubagents && hidden.get(chat.hostId, chat.threadId)) return false;
+      seen.add(key2);
       return true;
-    }).map((chat) => ({ ...metadata.get(JSON.stringify([chat.hostId, chat.threadId])), ...chat })) };
+    }).map((chat) => {
+      const activity = activities.find((a) => a.hostId === chat.hostId && a.threadId === chat.threadId);
+      return {
+        ...metadata.get(JSON.stringify([chat.hostId, chat.threadId])),
+        ...chat,
+        activity,
+        managed: Boolean(managed.get(taskId, chat.hostId, chat.threadId)),
+        reportBack: activity?.reportBack ?? false
+      };
+    }) };
   } finally {
     db.close();
   }
@@ -53161,8 +53503,8 @@ async function discoverHostForks(taskId, hostId, roots) {
     });
     for (let offset = 0; offset < entries.length; offset += 8) {
       await Promise.all(entries.slice(offset, offset + 8).map(async (thread) => {
-        const key = JSON.stringify([hostId, thread.id]);
-        const cached2 = forkParents.get(key);
+        const key2 = JSON.stringify([hostId, thread.id]);
+        const cached2 = forkParents.get(key2);
         if (cached2) {
           index.set(thread.id, cached2);
           return;
@@ -53176,7 +53518,7 @@ async function discoverHostForks(taskId, hostId, roots) {
             subagent: isSubagent(result.thread)
           };
           index.set(id2, row);
-          forkParents.set(key, row);
+          forkParents.set(key2, row);
         } catch {
           unreadable = true;
         }
@@ -53278,8 +53620,8 @@ async function readProjects(api, hostId) {
   }
   const unique = /* @__PURE__ */ new Map();
   for (const p2 of projects) {
-    const key = path11.resolve(p2.cwd);
-    if (!unique.has(key) || p2.primary && !unique.get(key).primary) unique.set(key, p2);
+    const key2 = path11.resolve(p2.cwd);
+    if (!unique.has(key2) || p2.primary && !unique.get(key2).primary) unique.set(key2, p2);
   }
   return [...unique.values()];
 }
@@ -53342,95 +53684,124 @@ async function createChatWorktree(hostId, cwd) {
   const [root, directory] = stdout.trimEnd().split("\n");
   return { root, source: fast ? devbox.worktreeCheckout : cwd, cwd: path11.normalize(directory).replace(/\/$/, "") };
 }
-async function taskChat({ taskId, hostId, threadId, projectId, cwd, commentId, review = false, prompt, useWorktree = !review }, onTurn) {
+async function taskChat({ taskId, hostId, threadId, projectId, cwd, commentId, review = false, prompt, useWorktree = !review, reportBack = false }, onTurn) {
   if (!hostId || !threadId && !(projectId && cwd)) throw new Error("Select a host and project to start a chat.");
   if (threadId && (projectId || cwd)) throw new Error("Choose a saved chat or select a new workspace.");
-  const task = loadTask(taskId, commentId);
   const api = appServer(hostId);
+  const links = chatDatabase();
   let running = false;
   try {
-    if (threadId) {
+    const key2 = launchKey({ taskId, hostId, cwd, useWorktree, commentId, review, prompt, reportBack });
+    const pending = pendingLaunch(links, { taskId, hostId, threadId, key: key2 });
+    commentId ??= pending?.commentId ?? void 0;
+    const task = loadTask(taskId, commentId);
+    if (threadId && !pending) {
       const saved = taskChatOptions(taskId, { includeSubagents: true }).chats.find((chat) => chat.threadId === threadId && chat.hostId === hostId);
       if (!saved) throw new Error("This chat is not linked to this task on the selected host.");
       const { thread } = await api.request("thread/read", { threadId });
       cwd = thread.cwd;
-      const links = chatDatabase();
       const managed = links.prepare("SELECT 1 FROM report_threads WHERE thread=? AND task=? AND host=?").get(threadId, taskId, hostId);
-      try {
-        rememberChatName(links, taskId, hostId, thread);
-      } finally {
-        links.close();
-      }
-      if (managed) await prepareContext(hostId, threadId, taskId, task, commentId);
+      rememberChatName(links, taskId, hostId, thread);
       if (saved.cwd && thread.cwd !== saved.cwd) {
         const same = await api.request("command/exec", { command: ["test", saved.cwd, "-ef", thread.cwd] });
         if (same.exitCode !== 0) throw new Error("The saved chat belongs to a different workspace.");
       }
+      if (managed) await prepareContext(hostId, threadId, taskId, task, commentId);
     } else {
       const skillText = taskSkill();
-      const projects = await readProjects(api, hostId);
-      const selected = projects.find((project) => project.id === projectId && project.cwd === cwd);
-      if (!selected) {
-        throw new Error("The selected workspace is no longer available on this host.");
+      const source = pending?.source ?? cwd;
+      let allocate = !pending;
+      let alreadyStarted = pending?.phase === "submitting";
+      let worktree;
+      if (pending) {
+        ({ threadId, cwd, projectId } = pending);
+        reportBack = Boolean(pending.reportBack);
+        try {
+          const { thread } = alreadyStarted ? await api.request("thread/read", { threadId }) : await api.resumeThread({ threadId });
+          if (thread.cwd !== cwd) throw new Error("The saved chat belongs to a different workspace.");
+          alreadyStarted ||= Boolean(thread.turns?.length || thread.status?.type === "active");
+        } catch (error62) {
+          if (pending.phase !== "allocated" || !error62.message.includes("no rollout found for thread id")) throw error62;
+          allocate = true;
+        }
+      } else {
+        const projects = await readProjects(api, hostId);
+        const selected = projects.find((project) => project.id === projectId && project.cwd === cwd);
+        if (!selected) throw new Error("The selected workspace is no longer available on this host.");
+        if (selected.desktopOnly) {
+          const result = await api.request("project/create", {
+            name: selected.name,
+            roots: [{ path: cwd }],
+            idempotencyKey: "joan-taskboard:" + selected.id
+          });
+          projectId = result.project.id;
+        }
+        if (useWorktree) worktree = await createChatWorktree(hostId, cwd);
       }
-      if (selected.desktopOnly) {
-        const result = await api.request("project/create", {
-          name: selected.name,
-          roots: [{ path: cwd }],
-          idempotencyKey: "joan-taskboard:" + selected.id
-        });
-        projectId = result.project.id;
+      if (allocate) {
+        try {
+          const { thread } = await api.startThread({ cwd: worktree?.cwd ?? cwd, projectId, ephemeral: false });
+          threadId = thread.id;
+          cwd = thread.cwd;
+        } catch (error62) {
+          if (worktree) await hostCommand(hostId, ["git", "-C", worktree.source, "worktree", "remove", worktree.root]);
+          throw error62;
+        }
+        recordLaunch(links, { taskId, hostId, threadId, cwd, projectId, source, key: pending?.key ?? key2, commentId, reportBack }, pending?.threadId);
       }
-      const source = cwd;
-      const worktree = useWorktree ? await createChatWorktree(hostId, cwd) : null;
+      const launch = { taskId, hostId, threadId, projectId, cwd, reportBack };
+      let submitting = false;
       try {
-        const { thread } = await api.startThread({ cwd: worktree?.cwd ?? cwd, projectId, ephemeral: false });
-        threadId = thread.id;
-        cwd = thread.cwd;
+        if (allocate || pending.phase === "allocated") {
+          await api.request("thread/name/set", { threadId, name: task.title });
+          rememberChatName(links, taskId, hostId, { id: threadId, cwd, name: task.title });
+          initializeManagedChat(launch);
+          updateLaunch(links, launch, "ready", "allocated");
+        }
+        const folder = await prepareContext(hostId, threadId, taskId, task, commentId, skillText);
+        const reference = task.title + " \xB7 [$manage-taskboard](" + folder + "/SKILL.md) \xB7 Read the skill and adjacent task.json before work.";
+        if (!alreadyStarted && !review && !prompt) {
+          await api.request("thread/inject_items", { threadId, items: [{
+            type: "message",
+            role: "user",
+            content: [{ type: "input_text", text: reference }]
+          }] });
+          await api.request("thread/unsubscribe", { threadId }).catch(() => {
+          });
+        } else if (!alreadyStarted) {
+          const skill = review && readSettings(path11.join(stateDir, "settings.json")).reviewSkill;
+          const reviewAction = skill ? "Use $" + skill + " to review" : "Review";
+          const text = review ? reviewAction + " the PR identified in this task. If the target is ambiguous, ask me. Do not switch branches or change existing files. " + (prompt || "") : prompt;
+          const unsubscribe = api.subscribe((event) => {
+            observeTurnEvent(hostId, threadId, event);
+            if (event.method === "turn/completed" && event.params.threadId === threadId) {
+              unsubscribe();
+              void api.request("thread/unsubscribe", { threadId }).catch(() => {
+              }).finally(() => api.close());
+              onTurn?.();
+            }
+          });
+          updateLaunch(links, launch, "submitting", "ready");
+          submitting = true;
+          await api.startTurn({ threadId, input: [{ type: "text", text: reference + "\n" + text }] });
+          running = true;
+          onTurn?.();
+        }
+        updateLaunch(links, launch, null);
       } catch (error62) {
-        if (worktree) await hostCommand(hostId, ["git", "-C", worktree.source, "worktree", "remove", worktree.root]);
-        throw error62;
-      }
-      const folder = await prepareContext(hostId, threadId, taskId, task, commentId, skillText);
-      const reference = task.title + " \xB7 [$manage-taskboard](" + folder + "/SKILL.md) \xB7 Read the skill and adjacent task.json before work.";
-      if (!review && !prompt) await api.request("thread/inject_items", { threadId, items: [{
-        type: "message",
-        role: "user",
-        content: [{ type: "input_text", text: reference }]
-      }] });
-      const db = chatDatabase();
-      try {
-        db.prepare("INSERT INTO task_chats (task, host, cwd, thread, project) VALUES (?, ?, ?, ?, ?)").run(taskId, hostId, cwd, threadId, projectId);
-        rememberChatName(db, taskId, hostId, { id: threadId, cwd, name: task.title });
-        db.prepare("INSERT OR REPLACE INTO selections VALUES (?,?,?)").run(taskId, hostId, source);
-        db.prepare("INSERT INTO report_threads VALUES (?,?,?)").run(threadId, hostId, taskId);
-      } finally {
-        db.close();
-      }
-      await api.request("thread/name/set", { threadId, name: task.title });
-      if (!review && !prompt) await api.request("thread/unsubscribe", { threadId }).catch(() => {
-      });
-      if (review || prompt) {
-        const skill = review && readSettings(path11.join(stateDir, "settings.json")).reviewSkill;
-        const reviewAction = skill ? "Use $" + skill + " to review" : "Review";
-        const text = review ? reviewAction + " the PR identified in this task. If the target is ambiguous, ask me. Do not switch branches or change existing files. " + (prompt || "") : prompt;
-        const unsubscribe = api.subscribe((event) => {
-          if (event.method === "turn/completed" && event.params.threadId === threadId) {
-            unsubscribe();
-            void api.request("thread/unsubscribe", { threadId }).catch(() => {
-            }).finally(() => api.close());
-            onTurn?.();
-          }
-        });
-        await api.startTurn({ threadId, input: [{ type: "text", text: reference + "\n" + text }] });
-        running = true;
-        onTurn?.();
+        if (submitting && !running && error62.message.startsWith("Codex app-server rejected 'turn/start'")) {
+          updateLaunch(links, launch, "ready", "submitting");
+          submitting = false;
+        }
+        const tip = submitting || alreadyStarted ? "The first turn may have started. Check Linked chats before sending another prompt." : "Chat saved. Retry with the same settings or reopen it in Linked chats to finish setup.";
+        throw new Error(tip + " " + error62.message, { cause: error62 });
       }
     }
     const url2 = new URL("codex://threads/" + encodeURIComponent(threadId));
     url2.searchParams.set("hostId", hostId);
     return { url: String(url2), threadId, cwd };
   } finally {
+    links.close();
     if (!running) await api.close();
   }
 }
@@ -53445,10 +53816,10 @@ function taskSkill() {
   const extra = readFileSync(path11.join(codexHome, "skills", additionalSkill, "SKILL.md"), "utf8");
   return base.trimEnd() + "\n\n" + extra.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, "").trimStart();
 }
-async function prepareContext(hostId, threadId, taskId, task, commentId, skillText = taskSkill()) {
+async function prepareContext(hostId, threadId, taskId, task, commentId, skillText = taskSkill(), requested = reportRequested(taskId, hostId, threadId)) {
   const files = {
     "SKILL.md": skillText,
-    "task.json": JSON.stringify({ taskId, title: task.title, description: task.description, status: task.status, comments: task.comments, commentId })
+    "task.json": JSON.stringify({ taskId, reportBack: requested, title: task.title, description: task.description, status: task.status, comments: task.comments, commentId })
   };
   const script = `
 from pathlib import Path
@@ -53470,82 +53841,72 @@ for name,value in json.load(sys.stdin).items():
   await request;
   return "~/.codex/joan-task-context/" + threadId;
 }
-var busyHosts = /* @__PURE__ */ new Set();
-var lastSync = /* @__PURE__ */ new Map();
-var statuses = /* @__PURE__ */ new Map([["in progress", "in_progress"], ["review", "in_review"], ["blocked", "blocked"], ["done", "done"]]);
-function applyTurn(database, row, turn) {
-  const links = chatDatabase();
+function boardActivity() {
+  const db = chatDatabase();
   try {
-    links.exec("BEGIN IMMEDIATE");
-    if (links.prepare("SELECT 1 FROM processed_turns WHERE thread=? AND turn=?").get(row.thread, turn.id)) return;
-    const task = database.getTask(row.task);
-    if (!task || task.archivedAt) return;
-    const actor = { type: "agent", id: "codex-" + turn.id, name: "Codex", avatarUrl: null };
-    const final = turn.items.findLast((item) => item.type === "agentMessage" && item.phase !== "commentary");
-    const report = turn.status === "completed" && final?.text?.match(/^\*\*Task update\s*·\s*(In Progress|Review|Blocked|Done)\*\*\s*\n([\s\S]+)/im);
-    const status = report ? statuses.get(report[1].toLowerCase()) : turn.status === "inProgress" && ["todo", "backlog"].includes(task.status) ? "in_progress" : task.status;
-    if (status !== task.status && !["done", "canceled"].includes(task.status))
-      database.moveTask(row.task, task.version, status, void 0, void 0, void 0, actor);
-    if (report && report[2].trim() && !database.database.prepare("SELECT 1 FROM comments WHERE task_id=? AND author_id=?").get(row.task, actor.id)) {
-      const threadBinding = {
-        threadId: row.thread,
-        codexHostId: row.host,
-        codexProjectId: row.project,
-        codexProjectKind: row.host === "local" ? "local" : "remote",
-        workspacePath: row.cwd
-      };
-      database.createComment(row.task, { body: report[2].trim(), threadBinding, actor });
-    }
-    if (report)
-      links.prepare("INSERT INTO processed_turns VALUES (?,?)").run(row.thread, turn.id);
-    links.exec("COMMIT");
+    return readActivity(db);
   } finally {
-    links.close();
+    db.close();
   }
 }
-async function collectReports(database, force = false) {
+function collectReports(database, force = false) {
+  return collectActivity(database, force, chatDatabase, appServer);
+}
+async function setChatOptions({ taskId, hostId, threadId, adopt, reportBack, readTurnId }) {
+  const chat = taskChatOptions(taskId).chats.find((c) => c.hostId === hostId && c.threadId === threadId);
+  if (!chat) throw new Error("This chat is not linked to the task.");
+  const args = [taskId, hostId, threadId];
   const db = chatDatabase();
-  const rows = db.prepare(`SELECT c.* FROM report_threads r JOIN task_chats c
-    ON r.thread=c.thread AND r.host=c.host AND r.task=c.task`).all();
-  db.close();
-  await Promise.all([...new Set(rows.map((r2) => r2.host))].map(async (host) => {
-    if (busyHosts.has(host) || !force && Date.now() - (lastSync.get(host) || 0) < 1e4) return;
-    busyHosts.add(host);
-    lastSync.set(host, Date.now());
-    const api = appServer(host);
-    try {
-      const changes = [];
-      for (const row of rows.filter((r2) => r2.host === host)) {
-        if (!database.database.isOpen) return;
-        const task = database.getTask(row.task);
-        if (!task || task.archivedAt || ["done", "canceled"].includes(task.status)) continue;
-        try {
-          const result = await api.request("thread/turns/list", { threadId: row.thread, sortDirection: "desc", limit: 20 });
-          for (const turn of result.data) {
-            if (turn.status === "inProgress" || turn.items.some((i) => i.type === "agentMessage" && i.text?.includes("Task update")))
-              changes.push({ row, turn });
-          }
-        } catch (error62) {
-          console.error("Cannot sync linked thread", row.thread, error62.message);
-          if (!api.child) break;
-        }
-      }
-      if (!database.database.isOpen) return;
-      changes.sort((a, b) => (a.turn.completedAt ?? Infinity) - (b.turn.completedAt ?? Infinity));
-      const seen = chatDatabase();
-      try {
-        const done = seen.prepare("SELECT 1 FROM processed_turns WHERE thread=? AND turn=?");
-        for (const { row, turn } of changes) {
-          if (!done.get(row.thread, turn.id)) applyTurn(database, row, turn);
-        }
-      } finally {
-        seen.close();
-      }
-    } finally {
-      busyHosts.delete(host);
-      await api.close();
+  let api;
+  try {
+    if (readTurnId) {
+      db.prepare("UPDATE chat_activity SET unread=0 WHERE task=? AND host=? AND thread=? AND result_turn=?").run(...args, readTurnId);
     }
-  }));
+    if (adopt && !chat.managed) {
+      api = appServer(hostId);
+      const { thread } = await api.request("thread/read", { threadId });
+      if (isSubagent(thread)) throw new Error("Spawned agents cannot be adopted.");
+      if (thread.status?.type === "active") throw new Error("Wait for the current turn before adopting this chat.");
+      const { data } = await api.request("thread/turns/list", { threadId, limit: 1, sortDirection: "desc" });
+      if (pendingTurn(data[0])) throw new Error("Wait for the current turn before adopting this chat.");
+      const parent = db.prepare("SELECT project FROM task_chats WHERE host=? AND task=? AND thread=?").get(hostId, taskId, chat.parentThreadId ?? "");
+      const project = chat.projectId || parent?.project || (await readProjects(api, hostId)).find((p2) => p2.cwd === thread.cwd)?.id;
+      if (!project) throw new Error("Connect this chat\u2019s project in Codex before adopting it.");
+      const existing = db.prepare("SELECT task FROM report_threads WHERE thread=?").get(threadId);
+      if (existing && existing.task !== taskId) throw new Error("This thread is already managed by another task.");
+      const folder = await prepareContext(hostId, threadId, taskId, loadTask(taskId), void 0, taskSkill(), Boolean(reportBack));
+      await api.resumeThread({ threadId });
+      await api.request("thread/inject_items", { threadId, items: [{ type: "message", role: "user", content: [
+        { type: "input_text", text: "Use this task context for future work: [$manage-taskboard](" + folder + "/SKILL.md) \xB7 Read the skill and adjacent task.json before work." }
+      ] }] });
+      db.exec("BEGIN IMMEDIATE");
+      db.prepare("INSERT OR IGNORE INTO task_chats(task,host,thread,cwd,project) VALUES (?,?,?,?,?)").run(...args, thread.cwd, project);
+      db.prepare("INSERT INTO report_threads(task,host,thread) VALUES (?,?,?)").run(...args);
+      db.prepare(`INSERT OR REPLACE INTO chat_activity(task,host,thread,initialized,checkpoint,report_back)
+        VALUES (?,?,?,1,?,?)`).run(...args, data[0]?.id ?? null, Number(Boolean(reportBack)));
+      db.exec("COMMIT");
+    } else if (reportBack !== void 0) {
+      if (!chat.managed) throw new Error("Adopt this chat before requesting a report.");
+      if (reportBack) {
+        api = appServer(hostId);
+        const { data } = await api.request("thread/turns/list", { threadId, limit: 1, sortDirection: "desc" });
+        const head = data[0];
+        await prepareContext(hostId, threadId, taskId, loadTask(taskId), void 0, taskSkill(), true);
+        if (head && !pendingTurn(head) && !chat.activity?.reportBack) {
+          db.prepare(`INSERT INTO chat_activity(task,host,thread,initialized,checkpoint) VALUES (?,?,?,1,?)
+            ON CONFLICT(task,host,thread) DO UPDATE SET checkpoint=excluded.checkpoint,initialized=1`).run(...args, head.id);
+        }
+      }
+      db.prepare(`INSERT INTO chat_activity(task,host,thread,initialized,report_back,preference_at)
+        VALUES (?,?,?,1,?,?) ON CONFLICT(task,host,thread) DO UPDATE SET report_back=excluded.report_back,
+        preference_at=excluded.preference_at,initialized=1`).run(...args, Number(reportBack), Date.now());
+      if (!reportBack) await prepareContext(hostId, threadId, taskId, loadTask(taskId));
+    }
+  } finally {
+    db.close();
+    await api?.close();
+  }
+  return taskChatOptions(taskId);
 }
 
 // server.mjs
@@ -53567,7 +53928,13 @@ async function openTaskChat(selection) {
   const chat = await taskChat(selection, () => {
     void collectReports(board.database, true).catch((error62) => console.error("Task report sync:", error62.message));
   });
-  await promisify4(execFile4)("/usr/bin/open", ["-b", "com.openai.codex", chat.url]);
+  try {
+    await promisify4(execFile4)("/usr/bin/open", ["-b", "com.openai.codex", chat.url]);
+  } catch (error62) {
+    throw new Error("Chat saved, but Codex could not open it. Use Linked chats to reopen it without dispatching again.", { cause: error62 });
+  }
+  if (selection.threadId && selection.readTurnId)
+    await setChatOptions({ taskId: selection.taskId, hostId: selection.hostId, threadId: selection.threadId, readTurnId: selection.readTurnId });
   return chat;
 }
 async function startBoard() {
@@ -53620,9 +53987,16 @@ server.registerTool("chat_projects", {
   inputSchema: { hostId: id },
   _meta: appOnly
 }, async ({ hostId }) => ({ content: [], structuredContent: await chatProjects(hostId) }));
+server.registerTool("set_chat_options", {
+  inputSchema: { taskId: id, hostId: id, threadId: id, readTurnId: id.optional(), adopt: external_exports.boolean().optional(), reportBack: external_exports.boolean().optional() },
+  _meta: appOnly
+}, async (selection) => {
+  await boardOrigin();
+  return { content: [], structuredContent: await setChatOptions(selection) };
+});
 server.registerTool("open_board_task_chat", {
   description: "Open a saved chat or start one in the selected host and workspace.",
-  inputSchema: { taskId: id, hostId: id, threadId: id.optional(), projectId: id.optional(), cwd: id.optional(), commentId: id.optional(), review: external_exports.boolean().optional(), useWorktree: external_exports.boolean().optional() },
+  inputSchema: { taskId: id, hostId: id, threadId: id.optional(), readTurnId: id.optional(), projectId: id.optional(), cwd: id.optional(), commentId: id.optional(), review: external_exports.boolean().optional(), useWorktree: external_exports.boolean().optional(), reportBack: external_exports.boolean().optional() },
   _meta: appOnly
 }, async (selection) => {
   await boardOrigin();
@@ -53638,8 +54012,8 @@ server.registerTool("task_workspaces", {
   return { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result };
 });
 server.registerTool("dispatch_task", {
-  description: "Only on explicit request. Create a linked task thread. Omit prompt and review to leave idle. Supply a prompt to run or review=true for a PR review.",
-  inputSchema: { taskId: id, hostId: id, projectId: id, cwd: id, prompt: id.optional(), review: external_exports.boolean().optional(), useWorktree: external_exports.boolean().optional() }
+  description: "Only on explicit request. Create a linked task thread. Omit prompt and review to leave idle. Supply a prompt to run or review=true for a PR review. Use reportBack=true only when asked to publish one final task comment. Default chat only.",
+  inputSchema: { taskId: id, hostId: id, projectId: id, cwd: id, prompt: id.optional(), review: external_exports.boolean().optional(), useWorktree: external_exports.boolean().optional(), reportBack: external_exports.boolean().optional() }
 }, async (selection) => {
   await boardOrigin();
   const chat = await openTaskChat(selection);
@@ -53658,7 +54032,7 @@ server.registerTool("board_data_version", { inputSchema: {}, _meta: appOnly }, a
   await boardOrigin();
   void collectReports(board.database).catch((error62) => console.error(error62.message));
   const row = board.database.database.prepare("SELECT * FROM pragma_data_version, (SELECT total_changes() AS own)").get();
-  return { content: [], structuredContent: { version: row.data_version + row.own } };
+  return { content: [], structuredContent: { version: row.data_version + row.own, activity: boardActivity() } };
 });
 server.registerTool("board_json_request", {
   inputSchema: { path: external_exports.string(), method: external_exports.enum(["GET", "POST", "PATCH", "DELETE", "PUT"]), body: external_exports.string().optional() },

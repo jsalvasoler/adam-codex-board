@@ -119,6 +119,7 @@ import {
   normalizeCodexThreadId,
   taskCardPresentation,
   type TaskCardPresentation,
+  type ChatActivity,
   type TaskConversationItem,
 } from "./taskConversations";
 import {
@@ -571,7 +572,10 @@ function taskToDraft(task: Task): TaskDraft {
   };
 }
 
+type BoardActivity = Record<string, ChatActivity[]>;
+
 interface LocalRealtimeSyncProps {
+  setActivity: Dispatch<SetStateAction<BoardActivity>>;
   selectedProjectId: string;
   detailTaskId: string | null;
   refreshProjectList: () => Promise<void>;
@@ -587,6 +591,7 @@ interface LocalRealtimeSyncProps {
 }
 
 function LocalRealtimeSync({
+  setActivity,
   selectedProjectId,
   detailTaskId,
   refreshProjectList,
@@ -612,7 +617,11 @@ function LocalRealtimeSync({
       let timer: number;
       const check = async () => {
         try {
-          const revision = await window.taskboardPanel!.call<{version:number}>("board_data_version", {});
+          const revision = await window.taskboardPanel!.call<{version:number; activity: BoardActivity}>("board_data_version", {});
+          if (stopped) return;
+          setConnection("live");
+          // A turn can finish without a card mutation or a task comment.
+          setActivity(current => JSON.stringify(current) === JSON.stringify(revision.activity) ? current : revision.activity);
           if (!stopped && previous !== undefined && previous !== revision.version) {
             const { selectedProjectId, detailTaskId } = selectionRef.current;
             await refreshProjectList();
@@ -751,6 +760,7 @@ function LocalRealtimeSync({
     refreshProjectBoardDisplaySettings,
     refreshProjectList,
     refreshTasks,
+    setActivity,
     setAttachmentsRevision,
     setCommentsRevision,
     setConnection,
@@ -786,6 +796,7 @@ export function App() {
       current?.requestId === requestId ? null : current
     ));
   }, []);
+  const [activity, setActivity] = useState<BoardActivity>({});
   const [readActivityKeys, setReadActivityKeys] = useState<Record<string, string>>({});
   const [codexThreadProgress, setCodexThreadProgress] = useState<
     Record<string, {
@@ -2486,15 +2497,25 @@ export function App() {
       ? hostContext.threadId ?? null
       : null;
     const taskThreadId = normalizeCodexThreadId(task.threadId);
-    return [task.id, taskCardPresentation(
+    const presentation = taskCardPresentation(
       task,
       aiThreadsByTask.get(task.id) ?? [],
       unread,
       runningNativeThreadId,
       hostContext?.threadTodoProgress ?? null,
       taskThreadId ? codexThreadProgress[taskThreadId] ?? null : undefined,
-    )];
+    );
+    if (nativeBoard) {
+      presentation.linkedActivity = {
+        chats: activity[task.id] ?? [],
+        open: () => void openTaskInThread(task, "list"),
+      };
+    }
+    return [task.id, presentation];
   })) as Record<string, TaskCardPresentation>, [
+    activity,
+    nativeBoard,
+    openingThreadTaskId,
     aiThreadsByTask,
     codexThreadProgress,
     hostContext?.threadId,
@@ -3049,7 +3070,10 @@ export function App() {
   }
 
   function reopenNativeChat(taskId: string, hostId: string, threadId: string) {
-    void window.taskboardPanel!.call("open_board_task_chat", {taskId, hostId, threadId})
+    const chat = activity[taskId]?.find(item => item.hostId === hostId && item.threadId === threadId);
+    void window.taskboardPanel!.call("open_board_task_chat", {
+      taskId, hostId, threadId, readTurnId: chat?.unread ? chat.turnId : undefined,
+    })
       .catch(error => setActionError(errorMessage(error)));
   }
 
@@ -3202,8 +3226,10 @@ export function App() {
       try {
         const options = await window.taskboardPanel!.call<ChatOptions>("task_chat_options", {taskId: task.id});
         if (action === "open" && options.chats.length === 1) {
-          const {hostId, threadId} = options.chats[0];
-          await window.taskboardPanel!.call("open_board_task_chat", {taskId: task.id, hostId, threadId});
+          const {hostId, threadId, activity} = options.chats[0];
+          await window.taskboardPanel!.call("open_board_task_chat", {
+            taskId: task.id, hostId, threadId, readTurnId: activity?.unread ? activity.turnId : undefined,
+          });
         } else {
           setChatPicker({task, options, review: action === "review", newChat: action === "review" || action === "new" || (action === "open" && options.chats.length === 0), commentId});
         }
@@ -3606,6 +3632,7 @@ export function App() {
       <div className={`app-shell${embedded ? " embedded" : ""}`} style={appShellStyle}>
       {taskboardMetadata && taskboardMetadata.mode !== "cloud" && (
         <LocalRealtimeSync
+          setActivity={setActivity}
           selectedProjectId={taskScopeProjectId}
           detailTaskId={detailTaskId}
           refreshProjectList={refreshProjectList}
@@ -3968,6 +3995,7 @@ export function App() {
 
         {detailTask && (nativeBoard || selectedProject) ? (
           <TaskDetail
+            linkedActivity={taskPresentations[detailTask.id]?.linkedActivity}
             projectOptions={projectChoices.filter(project => project.id === detailTask.projectId || !project.codexIdentity?.workspacePath.includes("/Claude/scratch-workspaces/")).map(project => ({
               id: project.id,
               label: projectChoiceLabel(project),
@@ -4420,6 +4448,8 @@ export function App() {
       )}
 
       {chatPicker && <TaskChatDialog key={chatPicker.task.id} taskId={chatPicker.task.id} options={chatPicker.options} title={chatPicker.task.title}
+        activity={activity[chatPicker.task.id]}
+        onActivityChange={chats => setActivity(current => ({...current, [chatPicker.task.id]:chats}))}
         review={chatPicker.review} newChat={chatPicker.newChat} onClose={() => setChatPicker(null)}
         onOpen={(target: ChatTarget) => window.taskboardPanel!.call<void>("open_board_task_chat", {taskId:chatPicker.task.id, commentId:chatPicker.commentId, ...target})}
       />}

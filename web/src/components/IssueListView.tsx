@@ -1,3 +1,4 @@
+import { ChatActivityButton } from "./ChatActivity";
 import { useState, type KeyboardEvent, type MouseEvent, type RefObject } from "react";
 import { assigneeTargetForActor } from "../actors";
 import { taskPriorityLabel, taskStatusLabel, useTaskboardI18n } from "../i18n";
@@ -93,6 +94,7 @@ export function IssueListView({
                         <span className="issue-list-title-cell">
                           <small>{displayIdentifier}</small>
                           <strong>{task.title}</strong>
+                          <ChatActivityButton activity={presentations[task.id]?.linkedActivity} />
                           {presentations[task.id]?.unread && <span className="task-unread-dot" aria-label={text("有未读更新", "Unread updates")} />}
                         </span>
                         <span className="issue-list-metadata" aria-label={text("议题属性", "Issue properties")}>

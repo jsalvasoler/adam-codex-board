@@ -31,7 +31,20 @@ export interface TaskProcessingPresentation {
   startedAt: string | null;
 }
 
+export interface ChatActivity {
+  hostId: string;
+  threadId: string;
+  title: string;
+  state: "idle" | "working" | "input" | "failed" | "unknown";
+  unread: boolean;
+  turnId?: string;
+  preview?: string;
+  managed?: boolean;
+  reportBack?: boolean;
+}
+
 export interface TaskCardPresentation {
+  linkedActivity?: { chats: ChatActivity[]; open: () => void };
   conversations: TaskConversationItem[];
   processing: TaskProcessingPresentation;
   unread: boolean;
