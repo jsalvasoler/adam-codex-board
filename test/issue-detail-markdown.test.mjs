@@ -7,16 +7,16 @@ import remarkGfm from "remark-gfm";
 
 test("the configured markdown renderer produces CommonMark and GFM elements", () => {
   const markdown = [
-    "**粗体**和[链接](https://example.com)",
+    "**Bold** and [Link](https://example.com)",
     "",
-    "> 引用",
+    "> Quote",
     "",
-    "- [x] 已完成",
-    "- [ ] 未完成",
+    "- [x] Done",
+    "- [ ] Open",
     "",
-    "~~删除线~~",
+    "~~Deleted~~",
     "",
-    "| 名称 | 状态 |",
+    "| Name | Status |",
     "| --- | --- |",
     "| Taskboard | Ready |",
     "",

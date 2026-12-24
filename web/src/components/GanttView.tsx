@@ -1,10 +1,10 @@
+import { locale } from "../i18n";
 import codexAgentLogo from "../assets/codex-agent-logo.png";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Gantt, type GanttStatic, type Task as GanttTask } from "dhtmlx-gantt";
 import "../vendor/dhtmlxgantt.css";
 import type { Task, TaskDraft } from "../types";
 import type { TaskCardPresentation } from "../taskConversations";
-import { useTaskboardI18n } from "../i18n";
 import { LinearIcon } from "./LinearIcon";
 import { DueDateIcon } from "./SemanticIcons";
 import { taskboardIconSource } from "./TaskboardIcon";
@@ -13,8 +13,7 @@ type GanttZoom = "day" | "week" | "month";
 
 interface GanttGroupDefinition {
   id: string;
-  chineseLabel: string;
-  englishLabel: string;
+  label: string;
   statuses: Task["status"][];
   defaultOpen: boolean;
 }
@@ -45,12 +44,12 @@ interface GanttViewProps {
 let pendingDetailViewport: { projectId: string; x: number; y: number } | null = null;
 
 const GANTT_GROUPS: GanttGroupDefinition[] = [
-  { id: "in-progress", chineseLabel: "处理中", englishLabel: "In progress", statuses: ["in_progress"], defaultOpen: true },
-  { id: "in-review", chineseLabel: "等你确认", englishLabel: "In review", statuses: ["in_review"], defaultOpen: true },
-  { id: "blocked", chineseLabel: "遇到阻碍", englishLabel: "Blocked", statuses: ["blocked"], defaultOpen: true },
-  { id: "todo", chineseLabel: "待处理", englishLabel: "To do", statuses: ["backlog", "todo"], defaultOpen: true },
-  { id: "done", chineseLabel: "已完成", englishLabel: "Completed", statuses: ["done"], defaultOpen: false },
-  { id: "canceled", chineseLabel: "已取消", englishLabel: "Canceled", statuses: ["canceled"], defaultOpen: false },
+  { id: "in-progress", label: "In progress", statuses: ["in_progress"], defaultOpen: true },
+  { id: "in-review", label: "In review", statuses: ["in_review"], defaultOpen: true },
+  { id: "blocked", label: "Blocked", statuses: ["blocked"], defaultOpen: true },
+  { id: "todo", label: "To do", statuses: ["backlog", "todo"], defaultOpen: true },
+  { id: "done", label: "Completed", statuses: ["done"], defaultOpen: false },
+  { id: "canceled", label: "Canceled", statuses: ["canceled"], defaultOpen: false },
 ];
 
 function localDate(value: string) {
@@ -108,8 +107,6 @@ function dateCellClass(date: Date) {
 }
 
 export function GanttView({ tasks, presentations, hasActiveFilters, zoom, hideCompleted, todayRequest, onOpenTask, onUpdate }: GanttViewProps) {
-  const { language, locale, text } = useTaskboardI18n();
-  const i18nRef = useRef({ language, locale, text });
   const containerRef = useRef<HTMLDivElement>(null);
   const ganttRef = useRef<GanttStatic | null>(null);
   const [gridCollapsed, setGridCollapsed] = useState(false);
@@ -124,7 +121,6 @@ export function GanttView({ tasks, presentations, hasActiveFilters, zoom, hideCo
   tasksRef.current = tasks;
   onOpenTaskRef.current = onOpenTask;
   onUpdateRef.current = onUpdate;
-  i18nRef.current = { language, locale, text };
 
   const visibleTasks = useMemo(
     () => hideCompleted ? tasks.filter((task) => task.status !== "done" && task.status !== "canceled") : tasks,
@@ -154,7 +150,7 @@ export function GanttView({ tasks, presentations, hasActiveFilters, zoom, hideCo
     instance.config.columns = [
       {
         name: "text",
-        label: i18nRef.current.text("议题", "Issue"),
+        label: "Issue",
         tree: true,
         width: "*",
         min_width: 190,
@@ -163,11 +159,11 @@ export function GanttView({ tasks, presentations, hasActiveFilters, zoom, hideCo
           if (task.taskboardGroup) {
             return `<div class="gantt-grid-group"><strong>${escapeHtml(task.taskboardTitle)}</strong><span>${task.taskboardCount}</span></div>`;
           }
-          return `<div class="gantt-grid-issue"><strong>${escapeHtml(task.taskboardTitle)}</strong>${task.taskboardUnread ? `<i class="task-unread-dot" aria-label="${escapeHtml(i18nRef.current.text("有未读更新", "Unread updates"))}"></i>` : ""}</div>`;
+          return `<div class="gantt-grid-issue"><strong>${escapeHtml(task.taskboardTitle)}</strong>${task.taskboardUnread ? `<i class="task-unread-dot" aria-label="${escapeHtml("Unread updates")}"></i>` : ""}</div>`;
         },
       },
     ];
-    const dropdownIcon = taskboardIconSource("dropdown");
+    const dropdownIcon = escapeHtml(taskboardIconSource("dropdown"));
     instance.templates.grid_open = (item) => {
       const open = Boolean((item as GanttTask & { $open?: boolean }).$open);
       return `<div class="gantt_tree_icon gantt_${open ? "close" : "open"}"><img src="${dropdownIcon}" alt=""></div>`;
@@ -184,8 +180,8 @@ export function GanttView({ tasks, presentations, hasActiveFilters, zoom, hideCo
       if (task.taskboardGroup) return "";
       const displayEnd = addDays(end, -1);
       const dateLabel = start.getFullYear() === displayEnd.getFullYear()
-        ? `${ganttDate(start, i18nRef.current.locale)} — ${ganttDate(displayEnd, i18nRef.current.locale)}`
-        : `${ganttDate(start, i18nRef.current.locale, true)} — ${ganttDate(displayEnd, i18nRef.current.locale, true)}`;
+        ? `${ganttDate(start, locale)} — ${ganttDate(displayEnd, locale)}`
+        : `${ganttDate(start, locale, true)} — ${ganttDate(displayEnd, locale, true)}`;
       const avatar = task.taskboardAssigneeType === "agent"
         ? `<img src="${codexAgentLogo}" alt="">`
         : task.taskboardAssigneeAvatarUrl
@@ -202,11 +198,9 @@ export function GanttView({ tasks, presentations, hasActiveFilters, zoom, hideCo
     instance.templates.task_row_class = (_start, _end, item) => rowClass(item);
     instance.templates.scale_cell_class = dateCellClass;
     instance.templates.timeline_cell_class = (_item, date) => dateCellClass(date);
-    const monthFormat = (date: Date) => new Intl.DateTimeFormat(i18nRef.current.locale, { year: "numeric", month: "long" }).format(date);
+    const monthFormat = (date: Date) => new Intl.DateTimeFormat(locale, { year: "numeric", month: "long" }).format(date);
     const dayFormat = (date: Date) => {
-      const weekdayLabels = i18nRef.current.language === "zh"
-        ? ["日", "一", "二", "三", "四", "五", "六"]
-        : ["S", "M", "T", "W", "T", "F", "S"];
+      const weekdayLabels = (["S", "M", "T", "W", "T", "F", "S"]);
       return `<span class="gantt-scale-date"><span class="gantt-scale-weekday">${weekdayLabels[date.getDay()]}</span><span class="gantt-scale-day">${date.getDate()}</span></span>`;
     };
     instance.ext.zoom.init({
@@ -234,8 +228,8 @@ export function GanttView({ tasks, presentations, hasActiveFilters, zoom, hideCo
           scale_height: 66,
           min_column_width: 82,
           scales: [
-            { unit: "year", step: 1, format: (date: Date) => new Intl.DateTimeFormat(i18nRef.current.locale, { year: "numeric" }).format(date) },
-            { unit: "month", step: 1, format: (date: Date) => new Intl.DateTimeFormat(i18nRef.current.locale, { month: "short" }).format(date) },
+            { unit: "year", step: 1, format: (date: Date) => new Intl.DateTimeFormat(locale, { year: "numeric" }).format(date) },
+            { unit: "month", step: 1, format: (date: Date) => new Intl.DateTimeFormat(locale, { month: "short" }).format(date) },
           ],
         },
       ],
@@ -343,14 +337,14 @@ export function GanttView({ tasks, presentations, hasActiveFilters, zoom, hideCo
     const showGrid = instance.config.show_grid;
     const gridWidth = instance.config.grid_width;
     const issueColumn = instance.config.columns.find((column) => column.name === "text");
-    if (issueColumn) issueColumn.label = i18nRef.current.text("议题", "Issue");
+    if (issueColumn) issueColumn.label = "Issue";
 
     for (const group of GANTT_GROUPS) {
       const id = `gantt-group-${group.id}`;
       if (!instance.isTaskExists(id)) continue;
       const task = instance.getTask(id) as TaskboardGanttTask & { $open?: boolean };
       const open = task.$open;
-      const label = i18nRef.current.text(group.chineseLabel, group.englishLabel);
+      const label = group.label;
       task.text = label;
       task.taskboardTitle = label;
       task.$open = open;
@@ -363,7 +357,7 @@ export function GanttView({ tasks, presentations, hasActiveFilters, zoom, hideCo
     instance.config.show_grid = showGrid;
     instance.config.grid_width = gridWidth;
     instance.scrollTo(scroll.x, scroll.y);
-  }, [language, locale, text]);
+  }, [locale]);
 
   useEffect(() => {
     const instance = ganttRef.current;
@@ -380,7 +374,7 @@ export function GanttView({ tasks, presentations, hasActiveFilters, zoom, hideCo
 
     for (const group of GANTT_GROUPS) {
       const groupId = `gantt-group-${group.id}`;
-      const groupLabel = i18nRef.current.text(group.chineseLabel, group.englishLabel);
+      const groupLabel = group.label;
       const groupTasks = visibleTasks
         .filter((task) => group.statuses.includes(task.status))
         .sort((left, right) => Number(Boolean(right.startDate && right.dueDate)) - Number(Boolean(left.startDate && left.dueDate)));
@@ -498,8 +492,8 @@ export function GanttView({ tasks, presentations, hasActiveFilters, zoom, hideCo
       <div className="gantt-canvas-shell">
         <div className="gantt-canvas" ref={containerRef} />
         {todayMarkerLeft !== null && (
-          <div className="gantt-today-marker" style={{ left: todayMarkerLeft }} aria-label={text("今天", "Today")}>
-            <span>{text("今天", "Today")}</span>
+          <div className="gantt-today-marker" style={{ left: todayMarkerLeft }} aria-label="Today">
+            <span>{"Today"}</span>
           </div>
         )}
         <button
@@ -507,12 +501,12 @@ export function GanttView({ tasks, presentations, hasActiveFilters, zoom, hideCo
           className={`gantt-grid-toggle${gridCollapsed ? " is-collapsed" : ""}`}
           style={{ left: gridCollapsed ? 14 : gridWidth }}
           aria-label={gridCollapsed
-            ? text("展开标题区域", "Expand title area")
-            : text("收起标题区域", "Collapse title area")}
+            ? "Expand title area"
+            : "Collapse title area"}
           aria-expanded={!gridCollapsed}
           title={gridCollapsed
-            ? text("展开标题区域", "Expand title area")
-            : text("收起标题区域", "Collapse title area")}
+            ? "Expand title area"
+            : "Collapse title area"}
           onClick={toggleGrid}
         >
           <LinearIcon name={gridCollapsed ? "chevronRight" : "chevronLeft"} />
@@ -521,8 +515,8 @@ export function GanttView({ tasks, presentations, hasActiveFilters, zoom, hideCo
           <div className="gantt-empty-overlay">
             <DueDateIcon color="currentColor" />
             <span>{hasActiveFilters || hideCompleted
-              ? text("当前条件下没有议题", "No issues match the current conditions")
-              : text("创建议题后，可在这里安排时间线", "Create an issue to schedule it on the timeline")}</span>
+              ? "No issues match the current conditions"
+              : "Create an issue to schedule it on the timeline"}</span>
           </div>
         )}
       </div>

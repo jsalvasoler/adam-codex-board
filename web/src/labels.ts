@@ -1,11 +1,10 @@
-import type { TaskboardLanguage } from "./i18n";
 
 export const DEFAULT_LABELS = [
-  { name: "缺陷", color: "#eb5757" },
-  { name: "特性", color: "#bb87fc" },
+  { name: "Bug", color: "#eb5757" },
+  { name: "Feature", color: "#bb87fc" },
   { name: "for-claude", color: "#5b8cff" },
   { name: "hold", color: "#d99b25" },
-  { name: "改进", color: "#4ea7fc" },
+  { name: "Improvement", color: "#4ea7fc" },
   { name: "phase-1", color: "#1d4ed8" },
   { name: "phase-2", color: "#0f766e" },
   { name: "phase-3", color: "#7c3aed" },
@@ -20,23 +19,21 @@ export function labelColor(name: string): string {
 
 export type LabelTone = "bug" | "feature" | null;
 
-export function labelDisplayName(name: string, language: TaskboardLanguage = "zh"): string {
-  if (name === "缺陷" || name.toLocaleUpperCase() === "BUG") return "BUG";
-  if (name === "特性" || name === "新功能") return language === "zh" ? "新功能" : "Feature";
-  if (name === "改进") return language === "zh" ? "改进" : "Improvement";
+export function labelDisplayName(name: string): string {
+  if (name.toLocaleUpperCase() === "BUG") return "BUG";
   return name;
 }
 
 export function labelTone(name: string): LabelTone {
-  if (name === "缺陷" || name.toLocaleUpperCase() === "BUG") return "bug";
-  if (name === "特性" || name === "新功能") return "feature";
+  if (name.toLocaleUpperCase() === "BUG") return "bug";
+  if (name === "Feature") return "feature";
   return null;
 }
 
-export function labelPresentation(name: string, language: TaskboardLanguage = "zh") {
+export function labelPresentation(name: string) {
   const tone = labelTone(name);
   return {
-    name: labelDisplayName(name, language),
+    name: labelDisplayName(name),
     tone,
     color: tone === "bug" ? "#eb5757" : tone === "feature" ? "#bb87fc" : labelColor(name),
   };

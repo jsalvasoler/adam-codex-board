@@ -2,7 +2,6 @@ import { agentPlatformLabel, sessionResumeCommand } from "../agentSessions";
 import { useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
 import type { TaskConversationItem } from "../taskConversations";
-import { useTaskboardI18n } from "../i18n";
 import { listenForMenuViewportChange, listenForOutsidePointerDown } from "../menuEvents";
 import { ConversationIcon } from "./SemanticIcons";
 
@@ -13,38 +12,35 @@ interface TaskConversationMenuProps {
 
 function conversationSource(
   conversation: TaskConversationItem,
-  text: (chinese: string, english: string) => string,
 ) {
-  if (conversation.kind === "local-ai") return text("内置 AI", "Built-in AI");
+  if (conversation.kind === "local-ai") return "Built-in AI";
   if (conversation.kind === "agent-session") {
     return conversation.source === "comment"
-      ? text("评论对话 · 复制恢复命令", "Comment conversation · Copy resume command")
-      : text("任务对话 · 复制恢复命令", "Task conversation · Copy resume command");
+      ? "Comment conversation · Copy resume command"
+      : "Task conversation · Copy resume command";
   }
   return conversation.source === "comment"
-    ? text("评论对话", "Comment conversation")
-    : text("任务对话", "Task conversation");
+    ? "Comment conversation"
+    : "Task conversation";
 }
 
 function conversationStatus(
   conversation: TaskConversationItem,
-  text: (chinese: string, english: string) => string,
 ) {
   if (conversation.currentRun?.status === "running") {
     if (conversation.latestTodo?.total) {
       return `${conversation.latestTodo.completed}/${conversation.latestTodo.total}`;
     }
-    return text("正在处理", "Processing");
+    return "Processing";
   }
   if (conversation.agentSession) return agentPlatformLabel(conversation.agentSession.platform);
-  return conversation.kind === "local-ai" ? text("已暂停", "Paused") : "Codex";
+  return conversation.kind === "local-ai" ? "Paused" : "Codex";
 }
 
 export function TaskConversationMenu({
   conversations,
   onOpenConversation,
 }: TaskConversationMenuProps) {
-  const { text } = useTaskboardI18n();
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState({ left: 0, top: 0, ready: false });
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -109,14 +105,14 @@ export function TaskConversationMenu({
         type="button"
         draggable={false}
         aria-label={multiple
-          ? text(`查看 ${conversations.length} 个对话`, `View ${conversations.length} conversations`)
+          ? `View ${conversations.length} conversations`
           : singleAgentSession
-            ? text(`复制 ${singleAgentLabel} 恢复命令`, `Copy ${singleAgentLabel} resume command`)
-            : text(`打开对话 ${conversations[0].title}`, `Open conversation ${conversations[0].title}`)}
+            ? `Copy ${singleAgentLabel} resume command`
+            : `Open conversation ${conversations[0].title}`}
         aria-haspopup={multiple ? "menu" : undefined}
         aria-expanded={multiple ? open : undefined}
         title={multiple
-          ? text(`${conversations.length} 个对话`, `${conversations.length} conversations`)
+          ? `${conversations.length} conversations`
           : singleAgentSession
             ? `${singleAgentLabel}: ${sessionResumeCommand(singleAgentSession.platform, singleAgentSession.sessionId)}`
             : conversations[0].title}
@@ -137,7 +133,7 @@ export function TaskConversationMenu({
           ref={menuRef}
           className="task-conversation-menu"
           role="menu"
-          aria-label={text("选择对话", "Select conversation")}
+          aria-label="Select conversation"
           style={{
             left: position.left,
             top: position.top,
@@ -145,7 +141,7 @@ export function TaskConversationMenu({
           }}
           onClick={stop}
         >
-          <div className="task-conversation-menu-heading">{text("关联对话", "Linked conversations")}</div>
+          <div className="task-conversation-menu-heading">{"Linked conversations"}</div>
           {conversations.map((conversation) => (
             <button
               key={conversation.key}
@@ -161,10 +157,10 @@ export function TaskConversationMenu({
               </span>
               <span className="task-conversation-menu-copy">
                 <strong>{conversation.title}</strong>
-                <small>{conversationSource(conversation, text)}</small>
+                <small>{conversationSource(conversation)}</small>
               </span>
               <span className={`task-conversation-menu-status${conversation.currentRun?.status === "running" ? " is-running" : ""}`}>
-                {conversationStatus(conversation, text)}
+                {conversationStatus(conversation)}
               </span>
             </button>
           ))}

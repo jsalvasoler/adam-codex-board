@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
-import { EventEmitter } from "node:events";
 import path from "node:path";
-import { PassThrough } from "node:stream";
 import test from "node:test";
 
 import { main, parseArgs } from "../cli/taskctl.mjs";
@@ -98,100 +96,6 @@ test("--runtime-file reads the launcher endpoint without a leading environment a
 
   assert.equal(result.exitCode, 0);
   assert.equal(requestedUrl.toString(), "http://127.0.0.1:51550/token/api/projects");
-});
-
-test("WSL taskctl discovers the Windows launcher runtime descriptor from Windows APPDATA", async () => {
-  let requestedUrl;
-  const runtimeFile = path.join(
-    "/windows/users/R&D Müller/AppData/Roaming",
-    "Codex Taskboard",
-    "launcher-runtime.json",
-  );
-  const readPaths = [];
-  const result = await run(
-    ["project", "list"],
-    async (url) => {
-      requestedUrl = url;
-      return response({ projects: [] });
-    },
-    {
-      env: { WSL_DISTRO_NAME: "Ubuntu" },
-      execFile: async (file, args, options) => {
-        if (file === "cmd.exe") {
-          assert.deepEqual(args, ["/d", "/u", "/s", "/c", "set APPDATA"]);
-          assert.deepEqual(options, { encoding: "buffer" });
-          return {
-            stdout: Buffer.from(
-              "APPDATA=C:\\Users\\R&D Müller\\AppData\\Roaming\r\n",
-              "utf16le",
-            ),
-            stderr: Buffer.alloc(0),
-          };
-        }
-        assert.equal(file, "wslpath");
-        assert.deepEqual(args, ["-u", "C:\\Users\\R&D Müller\\AppData\\Roaming"]);
-        assert.deepEqual(options, { encoding: "utf8" });
-        return { stdout: "/windows/users/R&D Müller/AppData/Roaming\n", stderr: "" };
-      },
-      readFile: async (filePath) => {
-        readPaths.push(filePath);
-        if (filePath === runtimeFile) {
-          return JSON.stringify({ version: 1, url: "http://127.0.0.1:51987/instance-token" });
-        }
-        const error = new Error("missing");
-        error.code = "ENOENT";
-        throw error;
-      },
-    },
-  );
-
-  assert.equal(result.exitCode, 0);
-  assert.equal(requestedUrl.toString(), "http://127.0.0.1:51987/instance-token/api/projects");
-  assert.equal(readPaths.at(-1), runtimeFile);
-});
-
-test("CODEX_TASKBOARD_WSL_RUNTIME_FILE overrides WSL automatic discovery", async () => {
-  const runtimeFile = "/runtime/taskboard.json";
-  let curlArgs;
-  const result = await run(
-    ["project", "list"],
-    undefined,
-    {
-      env: {
-        WSL_DISTRO_NAME: "Ubuntu",
-        CODEX_TASKBOARD_WSL_RUNTIME_FILE: runtimeFile,
-      },
-      execFile: async () => {
-        assert.fail("automatic discovery must not run for an explicit WSL runtime file");
-      },
-      readFile: async (filePath) => {
-        assert.equal(filePath, runtimeFile);
-        return JSON.stringify({ version: 1, url: "http://127.0.0.1:51988/override-token" });
-      },
-      spawn: (file, args) => {
-        assert.equal(file, "curl.exe");
-        curlArgs = args;
-        const child = new EventEmitter();
-        child.stdin = new PassThrough();
-        child.stdout = new PassThrough();
-        child.stderr = new PassThrough();
-        queueMicrotask(() => {
-          child.stdout.end(JSON.stringify({ projects: [] }));
-          child.stderr.end("__CODEX_TASKBOARD_CURL_RESPONSE__200\tapplication/json\t15");
-          child.emit("close", 0);
-        });
-        return child;
-      },
-    },
-  );
-
-  assert.equal(result.exitCode, 0);
-  assert.deepEqual(result.stdout.projects, []);
-  assert.deepEqual(curlArgs.slice(0, 3), ["--disable", "--noproxy", "*"]);
-  assert.equal(
-    curlArgs.at(-1),
-    "http://127.0.0.1:51988/override-token/api/projects",
-  );
 });
 
 test("project create sends id, name, and an absolute workspace path", async () => {
@@ -400,14 +304,14 @@ test("issue move fetches the current version when --if-version is omitted", asyn
 
 test("issue move separates controller attribution from the task thread binding", async () => {
   let requestBody;
-  const windowsWorkspacePath = String.raw`C:\Users\admin\Documents\dashi-taskboard`;
+  const remoteWorkspacePath = "/home/example/board";
   const result = await run([
     "issue", "move", "TASK-1", "--status", "blocked", "--if-version", "3",
     "--binding-thread-id", "remote-thread",
     "--binding-codex-project-id", "remote-project",
     "--binding-codex-project-kind", "remote",
     "--binding-codex-host-id", "remote-host",
-    "--binding-workspace-path", windowsWorkspacePath,
+    "--binding-workspace-path", remoteWorkspacePath,
   ], async (_url, init) => {
     requestBody = JSON.parse(init.body);
     return response({ task: { id: "TASK-1", version: 4 } });
@@ -421,7 +325,7 @@ test("issue move separates controller attribution from the task thread binding",
       codexProjectId: "remote-project",
       codexProjectKind: "remote",
       codexHostId: "remote-host",
-      workspacePath: windowsWorkspacePath,
+      workspacePath: remoteWorkspacePath,
     },
     version: 3,
   });

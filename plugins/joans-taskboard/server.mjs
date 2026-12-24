@@ -49,7 +49,7 @@ async function startBoard() {
     sharedProcessAccess:true,
     remoteAppServerFactory:appServer,
     dataDirectory:dirname(boardFile),
-    staticDirectory:packageFile("../web"),
+    staticDirectory:null,
     skillPath:packageFile("../skills/manage-taskboard/SKILL.md"),
     instanceToken:token,
     instanceSecret:randomUUID(),

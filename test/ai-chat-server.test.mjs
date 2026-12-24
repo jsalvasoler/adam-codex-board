@@ -190,7 +190,7 @@ test("non-local AI turns reject a workspace that became unavailable", async () =
     await symlink(
       path.resolve(import.meta.dirname, ".."),
       workspaceLink,
-      process.platform === "win32" ? "junction" : "dir",
+      "dir",
     );
     const project = await request(fixture.baseUrl, "/api/projects", {
       method: "POST",

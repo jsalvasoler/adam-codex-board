@@ -25,7 +25,7 @@ test("issue detail URLs preserve project context and unrelated query parameters"
 
 test("closing issue detail removes only the issue route", () => {
   const url = buildIssueUrl(
-    "http://127.0.0.1:47823/?host=codex&project=local&issue=LOCAL-72&label=缺陷",
+    "http://127.0.0.1:47823/?host=codex&project=local&issue=LOCAL-72&label=Bug",
     "local",
     null,
   );
@@ -33,7 +33,7 @@ test("closing issue detail removes only the issue route", () => {
   assert.equal(url.searchParams.has("issue"), false);
   assert.equal(url.searchParams.get("project"), "local");
   assert.equal(url.searchParams.get("host"), "codex");
-  assert.deepEqual(url.searchParams.getAll("label"), ["缺陷"]);
+  assert.deepEqual(url.searchParams.getAll("label"), ["Bug"]);
 });
 
 test("the app restores issue detail from the URL and follows browser history", () => {

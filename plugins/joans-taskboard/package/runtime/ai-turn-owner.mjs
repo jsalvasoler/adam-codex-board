@@ -18,22 +18,7 @@ function executableCommand(executable2, args = []) {
 }
 
 // ../../shared/process-tree.mjs
-import { spawnSync } from "node:child_process";
 function signalProcessTree(child2, signal) {
-  if (process.platform === "win32" && Number.isInteger(child2?.pid)) {
-    const result = spawnSync(
-      "taskkill.exe",
-      ["/PID", String(child2.pid), "/T", "/F"],
-      { stdio: "ignore", windowsHide: true }
-    );
-    if (result.error || result.status !== 0) {
-      try {
-        child2.kill(signal);
-      } catch {
-      }
-    }
-    return;
-  }
   if (Number.isInteger(child2?.pid)) {
     try {
       process.kill(-child2.pid, signal);
@@ -53,17 +38,14 @@ if (!executable || !encodedArgs) process.exit(2);
 var command = executableCommand(executable, JSON.parse(encodedArgs));
 var child = spawn(command.executable, command.args, {
   env: process.env,
-  stdio: "inherit",
-  windowsHide: true
+  stdio: "inherit"
 });
 var control = new Socket({ fd: 3, readable: true, writable: false });
 var terminateGroup = () => {
-  if (process.platform !== "win32") {
-    try {
-      process.kill(-process.pid, "SIGKILL");
-      return;
-    } catch {
-    }
+  try {
+    process.kill(-process.pid, "SIGKILL");
+    return;
+  } catch {
   }
   signalProcessTree(child, "SIGKILL");
   process.exit(1);

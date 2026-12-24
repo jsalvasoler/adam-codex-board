@@ -8,9 +8,7 @@ import { test } from "node:test";
 import { CodexAppServer } from "../../../server/codex-app-server.mjs";
 import { TaskboardDatabase } from "../../../server/database.mjs";
 
-test("retry interrupted chat setup in its original worktree without replaying a turn", {
-  skip: process.platform === "win32",
-}, async t => {
+test("retry interrupted chat setup in its original worktree without replaying a turn", async t => {
   const home = mkdtempSync(join(tmpdir(), "board-launch-"));
   const old = { ...process.env };
   t.after(() => {

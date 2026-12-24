@@ -26,7 +26,7 @@ test("idle handoff includes the full snapshot, selection and attribution without
 });
 
 test("large multibyte snapshots stay intact on disk and use a compact pointer in both launch modes",()=>{
-  const description="界".repeat(6000);
+  const description="€".repeat(6000);
   const context=buildTaskContext("task",{...task,description},"decision");
   assert.equal(context.description,description);
   const pointer={taskId:"task",revision:context.revision,commentId:"decision",fullSnapshot:"task.json"};

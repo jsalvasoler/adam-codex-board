@@ -1,3 +1,4 @@
+import { locale } from "../i18n";
 import { composerReferencePersistence, readComposerReferenceId } from "../../../shared/composer-reference.mjs";
 import {
   useCallback,
@@ -16,7 +17,6 @@ import { createPortal } from "react-dom";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { taskboardStorage } from "../storage";
-import { useTaskboardI18n } from "../i18n";
 import {
   createAiChatThread,
   deleteAiChatThread,
@@ -218,10 +218,10 @@ const COMPOSER_HTML_BLOCKS = new Set([
   "SECTION",
 ]);
 const COMPOSER_HTML_IGNORED = new Set(["SCRIPT", "STYLE", "SVG"]);
-const SANDBOX_LABELS: Record<AiChatSandbox, readonly [string, string]> = {
-  "read-only": ["请求批准", "Ask for approval"],
-  "workspace-write": ["帮我批准", "Approve selected actions"],
-  "danger-full-access": ["完全访问权限", "Full access"],
+const SANDBOX_LABELS: Record<AiChatSandbox, string> = {
+  "read-only": "Ask for approval",
+  "workspace-write": "Approve selected actions",
+  "danger-full-access": "Full access",
 };
 
 function clampPanelGeometry(geometry: PanelGeometry): PanelGeometry {
@@ -255,10 +255,10 @@ function loadPanelGeometry(): PanelGeometry {
   }
 }
 
-const SANDBOX_DESCRIPTIONS: Record<AiChatSandbox, readonly [string, string]> = {
-  "read-only": ["编辑外部文件和使用互联网时始终询问", "Always ask before editing external files or using the internet"],
-  "workspace-write": ["仅对检测到的风险操作请求批准", "Ask only for operations that are detected as risky"],
-  "danger-full-access": ["不受限制地访问互联网和您电脑上的任何文件", "Access the internet and any file on your computer without restrictions"],
+const SANDBOX_DESCRIPTIONS: Record<AiChatSandbox, string> = {
+  "read-only": "Always ask before editing external files or using the internet",
+  "workspace-write": "Ask only for operations that are detected as risky",
+  "danger-full-access": "Access the internet and any file on your computer without restrictions",
 };
 
 function SandboxIcon({ sandbox }: { sandbox: AiChatSandbox }) {
@@ -267,13 +267,13 @@ function SandboxIcon({ sandbox }: { sandbox: AiChatSandbox }) {
   return <FullAccessPermissionIcon />;
 }
 
-const EFFORT_LABELS: Record<string, readonly [string, string]> = {
-  low: ["低", "Low"],
-  medium: ["中", "Medium"],
-  high: ["高", "High"],
-  xhigh: ["极高", "Extra high"],
-  max: ["最高", "Maximum"],
-  ultra: ["极高", "Ultra"],
+const EFFORT_LABELS: Record<string, string> = {
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+  xhigh: "Extra high",
+  max: "Maximum",
+  ultra: "Ultra",
 };
 
 function modelDisplayName(value: string): string {
@@ -800,23 +800,23 @@ function SkillReference({
   );
 }
 
-const ACTIVITY_LABELS: Record<string, readonly [string, string]> = {
-  plan: ["执行计划", "Plan"],
-  todo: ["任务进度", "Task progress"],
-  todo_list: ["任务进度", "Task progress"],
-  command: ["运行命令", "Run command"],
-  command_execution: ["运行命令", "Run command"],
-  file: ["文件修改", "File changes"],
-  file_change: ["文件修改", "File changes"],
-  mcp: ["调用 MCP", "Use MCP"],
-  mcp_tool_call: ["调用 MCP", "Use MCP"],
-  skill: ["调用 Skill", "Use Skill"],
-  web: ["搜索资料", "Search the web"],
-  web_search: ["搜索资料", "Search the web"],
-  error: ["执行失败", "Failed"],
-  "turn.failed": ["执行失败", "Failed"],
+const ACTIVITY_LABELS: Record<string, string> = {
+  plan: "Plan",
+  todo: "Task progress",
+  todo_list: "Task progress",
+  command: "Run command",
+  command_execution: "Run command",
+  file: "File changes",
+  file_change: "File changes",
+  mcp: "Use MCP",
+  mcp_tool_call: "Use MCP",
+  skill: "Use Skill",
+  web: "Search the web",
+  web_search: "Search the web",
+  error: "Failed",
+  "turn.failed": "Failed",
 };
-const WARNING_ACTIVITY_LABEL: readonly [string, string] = ["警告", "Warning"];
+const WARNING_ACTIVITY_LABEL: string = "Warning";
 
 function ActivityIcon({ failed, type }: { failed: boolean; type: string }) {
   if (failed || type === "error" || type === "turn.failed") return <LinearIcon name="alert" />;
@@ -875,19 +875,18 @@ function parsedTodoLines(value: unknown): string[] {
 
 function activityDetail(
   event: AiChatEvent,
-  text: (chinese: string, english: string) => string,
 ): ThinkingActivityDetail | null {
   const files = event.data?.files;
   if (Array.isArray(files)) {
     const visibleFiles = files.filter((value): value is string => typeof value === "string");
     if (visibleFiles.length > 0) {
-      return { kind: "lines", summary: text("查看文件", "View files"), value: visibleFiles };
+      return { kind: "lines", summary: "View files", value: visibleFiles };
     }
   }
   if (event.type === "todo" || event.type === "todo_list") {
     const lines = parsedTodoLines(event.data?.detail);
     if (lines.length > 0) {
-      return { kind: "lines", summary: text("查看任务", "View tasks"), value: lines };
+      return { kind: "lines", summary: "View tasks", value: lines };
     }
   }
   for (const key of ["output", "command", "detail", "path"]) {
@@ -895,7 +894,7 @@ function activityDetail(
     if (typeof value === "string" && value.trim()) {
       return {
         kind: "pre",
-        summary: activityDetailSummary(event, text),
+        summary: activityDetailSummary(event),
         value,
       };
     }
@@ -905,14 +904,13 @@ function activityDetail(
 
 function activityDetailSummary(
   event: AiChatEvent,
-  text: (chinese: string, english: string) => string,
 ): string {
-  if (typeof event.data?.output === "string" && event.data.output.trim()) return text("查看输出", "View output");
-  if (typeof event.data?.command === "string" && event.data.command.trim()) return text("查看命令", "View command");
-  if (typeof event.data?.detail === "string" && event.data.detail.trim()) return text("查看详情", "View details");
-  if (typeof event.data?.path === "string" && event.data.path.trim()) return text("查看路径", "View path");
-  if (Array.isArray(event.data?.files)) return text("查看文件", "View files");
-  return text("查看详情", "View details");
+  if (typeof event.data?.output === "string" && event.data.output.trim()) return "View output";
+  if (typeof event.data?.command === "string" && event.data.command.trim()) return "View command";
+  if (typeof event.data?.detail === "string" && event.data.detail.trim()) return "View details";
+  if (typeof event.data?.path === "string" && event.data.path.trim()) return "View path";
+  if (Array.isArray(event.data?.files)) return "View files";
+  return "View details";
 }
 
 function MarkdownMessage({
@@ -1008,7 +1006,6 @@ function ThinkingSteps({
   events: AiChatEvent[];
   active: boolean;
 }) {
-  const { text } = useTaskboardI18n();
   const statuses = events.map(aiChatEventStatus);
   const status = statuses.includes("running")
     ? "running"
@@ -1023,10 +1020,10 @@ function ThinkingSteps({
   }, [active]);
 
   const statusLabel = status === "running"
-    ? text("思考中", "Thinking")
+    ? "Thinking"
     : status === "failed"
-      ? text("思考中断", "Thinking stopped")
-      : text("已思考", "Thought");
+      ? "Thinking stopped"
+      : "Thought";
 
   return (
     <section className={`ai-chat-thinking-steps is-${status}`}>
@@ -1048,25 +1045,19 @@ function ThinkingSteps({
           <div className="ai-chat-thinking-list">
             {events.map((event, index) => {
               const eventStatus = aiChatEventStatus(event);
-              const detail = activityDetail(event, text);
+              const detail = activityDetail(event);
               const activityLabel = event.type === "error" && event.data?.status === "warning"
                 ? WARNING_ACTIVITY_LABEL
                 : ACTIVITY_LABELS[event.type];
               const label = activityLabel
-                ? text(...activityLabel)
-                : text("执行活动", "Activity");
+                ? activityLabel
+                : "Activity";
               const content = detail?.kind === "lines"
                 && (event.type === "file" || event.type === "file_change")
-                ? text(
-                  `${detail.value.length} 个文件`,
-                  `${detail.value.length} ${detail.value.length === 1 ? "file" : "files"}`,
-                )
+                ? `${detail.value.length} ${detail.value.length === 1 ? "file" : "files"}`
                 : detail?.kind === "lines"
                   && (event.type === "todo" || event.type === "todo_list")
-                  ? text(
-                    `${detail.value.length} 项任务`,
-                    `${detail.value.length} ${detail.value.length === 1 ? "task" : "tasks"}`,
-                  )
+                  ? `${detail.value.length} ${detail.value.length === 1 ? "task" : "tasks"}`
                   : event.content.trim();
               return (
                 <div
@@ -1241,10 +1232,9 @@ export function AiChat({
   openThreadRequest,
   onOpenThreadRequestHandled,
 }: AiChatProps) {
-  const { locale, text } = useTaskboardI18n();
   const chatLabel = executionMode === "central"
-    ? text("Adam Dashboard AI 对话", "Adam Dashboard AI chat")
-    : text("Codex AI 对话", "Codex AI chat");
+    ? "Adam Dashboard AI chat"
+    : "Codex AI chat";
   const [panelOpen, setPanelOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(
     () => taskboardStorage.getItem(PANEL_VIEW_KEY) === "history",
@@ -1979,10 +1969,7 @@ export function AiChat({
   function beginNewConversation() {
     const input = buildThreadCreateInput(projectId ?? "", issueId);
     if (!input) {
-      setError(text(
-        "请先进入一个已映射的项目，再新建对话",
-        "Open a mapped project before you start a new chat.",
-      ));
+      setError("Open a mapped project before you start a new chat.");
       return;
     }
     if (!draftOrigin) draftReturnThreadIdRef.current = selectedThreadRef.current;
@@ -2006,10 +1993,7 @@ export function AiChat({
     );
     const input = buildThreadCreateInput(origin?.projectId ?? "", origin?.issueId ?? null);
     if (!input) {
-      setError(text(
-        "请先进入一个已映射的项目，再新建对话",
-        "Open a mapped project before you start a new chat.",
-      ));
+      setError("Open a mapped project before you start a new chat.");
       return null;
     }
     const inheritedSettings = {
@@ -2062,8 +2046,8 @@ export function AiChat({
 
   async function deleteThread(thread: AiChatThread) {
     if (!window.confirm(executionMode === "central"
-      ? text(`删除 Adam Dashboard 对话“${thread.title}”？`, `Delete Adam Dashboard chat “${thread.title}”?`)
-      : text(`删除本地对话“${thread.title}”？`, `Delete local chat “${thread.title}”?`)
+      ? `Delete Adam Dashboard chat “${thread.title}”?`
+      : `Delete local chat “${thread.title}”?`
     )) return;
     setDeletingThreadId(thread.id);
     try {
@@ -2419,10 +2403,7 @@ export function AiChat({
             query: "",
           });
           if (!candidates.revision.trim()) {
-            throw new Error(text(
-              "补全来源无效，请重新打开任务草稿",
-              "The completion source is invalid. Reopen the task draft.",
-            ));
+            throw new Error("The completion source is invalid. Reopen the task draft.");
           }
           currentComposerRevision = candidates.revision;
           setComposerRevision(candidates.revision);
@@ -2434,10 +2415,7 @@ export function AiChat({
     }
     const useComposerTurn = hasStructuredReference || isTaskOriginPlainTextDraft;
     if (useComposerTurn && !hasPersistedReference && !currentComposerRevision) {
-      setError(text(
-        "补全来源已失效，请重新选择 Skill",
-        "The completion source is stale. Select the Skill again.",
-      ));
+      setError("The completion source is stale. Select the Skill again.");
       return;
     }
     const messageAttachments = boundAttachments ?? attachments.map((attachment) => ({
@@ -2488,10 +2466,7 @@ export function AiChat({
             document: { version: 1, nodes: persistedNodes },
           });
           if (!rebound.ready) {
-            throw new Error(text(
-              "Skill 当前不可用，请稍后重试",
-              "The Skill is currently unavailable. Try again later.",
-            ));
+            throw new Error("The Skill is currently unavailable. Try again later.");
           }
           let reboundIndex = 0;
           const resolvedNodes: ComposerDocument["nodes"] = [];
@@ -2582,10 +2557,7 @@ export function AiChat({
           const reader = new FileReader();
           reader.onload = () => {
             if (typeof reader.result !== "string") {
-              reject(new Error(text(
-                `无法读取附件 ${file.name}`,
-                `Could not read attachment ${file.name}.`,
-              )));
+              reject(new Error(`Could not read attachment ${file.name}.`));
               return;
             }
             const separator = reader.result.indexOf(",");
@@ -2597,10 +2569,7 @@ export function AiChat({
               ...(file.type.startsWith("image/") ? { previewUrl: reader.result } : {}),
             });
           };
-          reader.onerror = () => reject(new Error(text(
-            `无法读取附件 ${file.name}`,
-            `Could not read attachment ${file.name}.`,
-          )));
+          reader.onerror = () => reject(new Error(`Could not read attachment ${file.name}.`));
           reader.readAsDataURL(file);
         })
       )));
@@ -2838,27 +2807,24 @@ export function AiChat({
           />
           <header className="ai-chat-panel-header">
             <div className="ai-chat-panel-title">
-              <strong>{snapshot?.thread.title ?? text("新对话", "New chat")}</strong>
-              <span>{snapshot?.thread.origin.projectName ?? text(
-                "选择对话或从当前项目新建",
-                "Select a chat or start one in the current project",
-              )}</span>
+              <strong>{snapshot?.thread.title ?? "New chat"}</strong>
+              <span>{snapshot?.thread.origin.projectName ?? "Select a chat or start one in the current project"}</span>
             </div>
             <button
               type="button"
-              aria-label={text("对话历史", "Chat history")}
+              aria-label="Chat history"
               aria-pressed={historyOpen}
-              title={text("对话历史", "Chat history")}
+              title="Chat history"
               onClick={() => { setHistoryOpen((current) => !current); setMenu(null); }}
             >
               <ConversationIcon color="currentColor" />
             </button>
             <button
               type="button"
-              aria-label={text("新建对话", "New chat")}
+              aria-label="New chat"
               title={projectId
-                ? text("新建对话", "New chat")
-                : text("请先进入项目", "Open a project first")}
+                ? "New chat"
+                : "Open a project first"}
               disabled={!projectId || loading || !threadsLoaded}
               onClick={beginNewConversation}
             >
@@ -2866,8 +2832,8 @@ export function AiChat({
             </button>
             <button
               type="button"
-              aria-label={text("关闭 AI 对话", "Close AI chat")}
-              title={text("关闭", "Close")}
+              aria-label="Close AI chat"
+              title="Close"
               onClick={() => {
                 restorePersistedConversationFromDraft();
                 setPanelOpen(false);
@@ -2879,17 +2845,17 @@ export function AiChat({
 
           {executionMode === "central" && !selectedThreadId && (
             <label>
-              {text("执行主机", "Worker")}
+              {"Worker"}
               <select
-                aria-label={text("执行主机", "Worker")}
+                aria-label="Worker"
                 value={workerId}
                 disabled={loading || sending}
                 onChange={(event) => setWorkerId(event.target.value)}
               >
-                <option value="">{text("自动选择", "Automatic")}</option>
+                <option value="">{"Automatic"}</option>
                 {workers.map((worker) => (
                   <option key={worker.id} value={worker.id} disabled={!worker.online}>
-                    {worker.name}{worker.online ? "" : text("（离线）", " (offline)")}
+                    {worker.name}{worker.online ? "" : " (offline)"}
                   </option>
                 ))}
               </select>
@@ -2897,9 +2863,9 @@ export function AiChat({
           )}
 
           {historyOpen && (
-            <div className="ai-chat-history" aria-label={text("对话历史", "Chat history")}>
+            <div className="ai-chat-history" aria-label="Chat history">
               <div className="ai-chat-history-heading">
-                <strong>{text("对话历史", "Chat history")}</strong>
+                <strong>{"Chat history"}</strong>
                 <span>{visibleThreads.length}</span>
               </div>
               {visibleThreads.length > 0 ? visibleThreads.map((thread) => (
@@ -2926,8 +2892,8 @@ export function AiChat({
                   <button
                     className="ai-chat-history-delete"
                     type="button"
-                    aria-label={text(`删除对话 ${thread.title}`, `Delete chat ${thread.title}`)}
-                    title={executionMode === "central" ? text("删除对话记录", "Delete chat record") : text("删除本地记录", "Delete local record")}
+                    aria-label={`Delete chat ${thread.title}`}
+                    title={executionMode === "central" ? "Delete chat record" : "Delete local record"}
                     disabled={thread.status === "running" || deletingThreadId === thread.id}
                     onClick={() => void deleteThread(thread)}
                   >
@@ -2935,7 +2901,7 @@ export function AiChat({
                   </button>
                 </div>
               )) : (
-                <p>{executionMode === "central" ? text("还没有 Adam Dashboard 对话", "No Adam Dashboard chats yet") : text("还没有本地对话", "No local chats yet")}</p>
+                <p>{executionMode === "central" ? "No Adam Dashboard chats yet" : "No local chats yet"}</p>
               )}
             </div>
           )}
@@ -2949,7 +2915,7 @@ export function AiChat({
             {loading && !snapshot ? (
               <div className="ai-chat-empty">
                 <span className="ai-chat-spinner" />
-                {text("正在恢复对话…", "Restoring chat…")}
+                {"Restoring chat…"}
               </div>
             ) : snapshot ? (
               <>
@@ -2962,12 +2928,12 @@ export function AiChat({
                   <div className="ai-chat-running" role="status">
                     <span className="ai-chat-spinner" />
                     {currentRun?.cancelRequested
-                      ? text("正在请求停止", "Stop requested")
+                      ? "Stop requested"
                       : currentRun?.executionStatus === "queued"
-                        ? text("等待执行主机接收", "Queued for worker")
+                        ? "Queued for worker"
                         : currentRun?.executionStatus === "disconnected"
-                          ? text("执行主机已断开，等待重连", "Worker disconnected; waiting to reconnect")
-                          : text("Codex 正在处理", "Codex is working")}
+                          ? "Worker disconnected; waiting to reconnect"
+                          : "Codex is working"}
                   </div>
                 )}
                 {retryableUserEvent && (
@@ -2985,7 +2951,7 @@ export function AiChat({
                     }}
                   >
                     <RefreshIcon color="currentColor" />
-                    {text("重试上一条消息", "Retry the previous message")}
+                    {"Retry the previous message"}
                   </button>
                 )}
               </>
@@ -2993,21 +2959,18 @@ export function AiChat({
               <div className="ai-chat-empty">
                 <ConversationIcon color="currentColor" />
                 <strong>{projectId
-                  ? text("在当前项目中开始对话", "Start a chat in the current project")
-                  : text("打开一个历史对话", "Open a chat from history")}</strong>
+                  ? "Start a chat in the current project"
+                  : "Open a chat from history"}</strong>
                 <p>{projectId
-                  ? text(
-                    "Codex 会在新对话创建时记住当前项目。",
-                    "Codex will remember the current project when it creates the new chat.",
-                  )
-                  : text("进入项目后可以新建对话。", "Open a project to start a new chat.")}</p>
+                  ? "Codex will remember the current project when it creates the new chat."
+                  : "Open a project to start a new chat."}</p>
               </div>
             )}
           </div>
 
           {historicalUnbound && (
             <div className="ai-chat-error" role="status">
-              {text("此历史对话尚未绑定执行主机，可阅读但暂不能继续。", "This historical chat has no worker binding. It is readable but cannot be resumed yet.")}
+              {"This historical chat has no worker binding. It is readable but cannot be resumed yet."}
             </div>
           )}
 
@@ -3015,7 +2978,7 @@ export function AiChat({
             <div className="ai-chat-error" role="alert">
               <LinearIcon name="alert" />
               <span>{visibleError === AI_CHAT_UNAVAILABLE_ERROR
-                ? text("AI 对话暂时不可用", "AI chat is temporarily unavailable.")
+                ? "AI chat is temporarily unavailable."
                 : visibleError}</span>
             </div>
           )}
@@ -3029,7 +2992,7 @@ export function AiChat({
           >
             {attachmentDragActive && (
               <div className="ai-chat-attachment-drop-hint" aria-hidden="true">
-                {text("松开添加文件", "Drop files to add them")}
+                {"Drop files to add them"}
               </div>
             )}
             <div className="ai-chat-input-wrap">
@@ -3050,11 +3013,8 @@ export function AiChat({
                         )}
                       <button
                         type="button"
-                        aria-label={text(
-                          `移除附件 ${attachment.filename}`,
-                          `Remove attachment ${attachment.filename}`,
-                        )}
-                        title={text("移除附件", "Remove attachment")}
+                        aria-label={`Remove attachment ${attachment.filename}`}
+                        title="Remove attachment"
                         onClick={() => {
                           setAttachments((current) => current.filter((item) => item.id !== attachment.id));
                         }}
@@ -3069,9 +3029,9 @@ export function AiChat({
                 ref={editorRef}
                 className="ai-chat-composer-editor"
                 contentEditable={!composerBlocked}
-                data-placeholder={text("询问 Codex", "Ask Codex")}
+                data-placeholder="Ask Codex"
                 role="textbox"
-                aria-label={text("发送给 Codex 的消息", "Message to Codex")}
+                aria-label="Message to Codex"
                 aria-multiline="true"
                 aria-autocomplete="list"
                 aria-controls={composerQueryState ? "ai-chat-composer-candidates" : undefined}
@@ -3118,10 +3078,7 @@ export function AiChat({
                 return createPortal(
                   <button
                     type="button"
-                    aria-label={text(
-                      `移除${token.kind === "agent" ? " Agent" : " Skill"} ${token.label}`,
-                      `Remove ${token.kind === "agent" ? "Agent" : "Skill"} ${token.label}`,
-                    )}
+                    aria-label={`Remove ${token.kind === "agent" ? "Agent" : "Skill"} ${token.label}`}
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => removeComposerSkillToken(token.element)}
                     disabled={token.unavailable}
@@ -3143,19 +3100,19 @@ export function AiChat({
                   id="ai-chat-composer-candidates"
                   className="ai-chat-skill-menu"
                   role="listbox"
-                  aria-label={text("Composer 补全", "Composer completions")}
+                  aria-label="Composer completions"
                   aria-busy={composerCandidatesLoading}
                 >
                   {composerCandidatesLoading && (
                     <div className="ai-chat-composer-candidate-state" role="status">
                       <span className="ai-chat-spinner" />
-                      {text("正在读取补全…", "Loading completions…")}
+                      {"Loading completions…"}
                     </div>
                   )}
                   {!composerCandidatesLoading && composerCandidatesError && (
                     <div className="ai-chat-composer-candidate-state is-error" role="alert">
                       {composerCandidatesError === AI_CHAT_UNAVAILABLE_ERROR
-                        ? text("补全来源暂时不可用", "Completion sources are temporarily unavailable.")
+                        ? "Completion sources are temporarily unavailable."
                         : composerCandidatesError}
                     </div>
                   )}
@@ -3191,7 +3148,7 @@ export function AiChat({
                         <span>
                           <strong>{candidate.kind === "slashAction" ? candidate.command : candidate.label}</strong>
                           <small>{candidate.description ?? candidate.group}</small>
-                          {disabled && <em>{text("当前客户端未接入执行", "No client handler available")}</em>}
+                          {disabled && <em>{"No client handler available"}</em>}
                         </span>
                       </button>
                     );
@@ -3201,7 +3158,7 @@ export function AiChat({
                     && visibleComposerCandidates.length === 0
                     && composerCandidates && (
                       <div className="ai-chat-composer-candidate-state" role="status">
-                        {text("没有匹配的可选项", "No matching completions")}
+                        {"No matching completions"}
                       </div>
                     )}
                 </div>
@@ -3220,8 +3177,8 @@ export function AiChat({
               <button
                 className="ai-chat-attachment-button"
                 type="button"
-                aria-label={text("添加附件", "Add attachment")}
-                title={text("添加附件", "Add attachment")}
+                aria-label="Add attachment"
+                title="Add attachment"
                 disabled={attachmentBlocked}
                 onClick={() => attachmentInputRef.current?.click()}
               >
@@ -3242,23 +3199,23 @@ export function AiChat({
                   onClick={() => setMenu((current) => current === "sandbox" ? null : "sandbox")}
                 >
                   <SandboxIcon sandbox={draftSandbox} />
-                  {text(...SANDBOX_LABELS[draftSandbox])}
+                  {SANDBOX_LABELS[draftSandbox]}
                   <LinearIcon name="chevronDown" />
                 </button>
                 {menu === "sandbox" && (
                   <div
                     className="ai-chat-option-menu ai-chat-permission-menu"
                     role="menu"
-                    aria-label={text("执行权限", "Execution permissions")}
+                    aria-label="Execution permissions"
                   >
                     <header>
-                      <span>{text("应如何批准 Codex 操作？", "How should Codex operations be approved?")}</span>
+                      <span>{"How should Codex operations be approved?"}</span>
                       <a
                         href="https://developers.openai.com/codex/security"
                         target="_blank"
                         rel="noreferrer"
                       >
-                        {text("了解更多", "Learn more")}
+                        {"Learn more"}
                       </a>
                     </header>
                     {availableSandboxes.map((sandbox) => (
@@ -3272,8 +3229,8 @@ export function AiChat({
                       >
                         <SandboxIcon sandbox={sandbox} />
                         <span>
-                          <strong>{text(...SANDBOX_LABELS[sandbox])}</strong>
-                          <small>{text(...SANDBOX_DESCRIPTIONS[sandbox])}</small>
+                          <strong>{SANDBOX_LABELS[sandbox]}</strong>
+                          <small>{SANDBOX_DESCRIPTIONS[sandbox]}</small>
                         </span>
                         {sandbox === draftSandbox && <LinearIcon name="check" />}
                       </button>
@@ -3302,12 +3259,12 @@ export function AiChat({
                   ))}
                 >
                   <span>{modelDisplayName(
-                    selectedModel?.displayName ?? (draftModel || text("模型", "Model")),
+                    selectedModel?.displayName ?? (draftModel || "Model"),
                   )}</span>
                   <span className="ai-chat-model-effort">
                     {EFFORT_LABELS[draftEffort]
-                      ? text(...EFFORT_LABELS[draftEffort])
-                      : draftEffort || text("推理", "Reasoning")}
+                      ? EFFORT_LABELS[draftEffort]
+                      : draftEffort || "Reasoning"}
                   </span>
                   <LinearIcon name="chevronDown" />
                 </button>
@@ -3315,17 +3272,17 @@ export function AiChat({
                   <div
                     className="ai-chat-option-menu ai-chat-config-menu"
                     role="menu"
-                    aria-label={text("模型与推理强度", "Model and reasoning effort")}
+                    aria-label="Model and reasoning effort"
                   >
                     <button type="button" onClick={() => setMenu("model-list")}>
-                      <span>{text("模型", "Model")}</span>
+                      <span>{"Model"}</span>
                       <strong>{modelDisplayName(selectedModel?.displayName ?? draftModel)}</strong>
                       <LinearIcon name="chevronRight" />
                     </button>
                     <button type="button" onClick={() => setMenu("effort-list")}>
-                      <span>{text("推理强度", "Reasoning effort")}</span>
+                      <span>{"Reasoning effort"}</span>
                       <strong>{EFFORT_LABELS[draftEffort]
-                        ? text(...EFFORT_LABELS[draftEffort])
+                        ? EFFORT_LABELS[draftEffort]
                         : draftEffort}</strong>
                       <LinearIcon name="chevronRight" />
                     </button>
@@ -3335,17 +3292,17 @@ export function AiChat({
                   <div
                     className="ai-chat-option-menu ai-chat-config-menu ai-chat-config-submenu ai-chat-model-list"
                     role="menu"
-                    aria-label={text("选择模型", "Select model")}
+                    aria-label="Select model"
                   >
                     <header>
                       <button
                         type="button"
-                        aria-label={text("返回模型与推理强度", "Back to model and reasoning effort")}
+                        aria-label="Back to model and reasoning effort"
                         onClick={() => setMenu("model")}
                       >
                         <LinearIcon name="chevronLeft" />
                       </button>
-                      <strong>{text("模型", "Model")}</strong>
+                      <strong>{"Model"}</strong>
                     </header>
                     {(activeCatalog?.models ?? []).map((model) => (
                       <button
@@ -3367,17 +3324,17 @@ export function AiChat({
                   <div
                     className="ai-chat-option-menu ai-chat-config-menu ai-chat-config-submenu"
                     role="menu"
-                    aria-label={text("选择推理强度", "Select reasoning effort")}
+                    aria-label="Select reasoning effort"
                   >
                     <header>
                       <button
                         type="button"
-                        aria-label={text("返回模型与推理强度", "Back to model and reasoning effort")}
+                        aria-label="Back to model and reasoning effort"
                         onClick={() => setMenu("model")}
                       >
                         <LinearIcon name="chevronLeft" />
                       </button>
-                      <strong>{text("推理强度", "Reasoning effort")}</strong>
+                      <strong>{"Reasoning effort"}</strong>
                     </header>
                     {selectedModel.supportedReasoningEfforts.map((effort) => (
                       <button
@@ -3387,7 +3344,7 @@ export function AiChat({
                         key={effort}
                         onClick={() => void chooseEffort(effort)}
                       >
-                        <span>{EFFORT_LABELS[effort] ? text(...EFFORT_LABELS[effort]) : effort}</span>
+                        <span>{EFFORT_LABELS[effort] ? EFFORT_LABELS[effort] : effort}</span>
                         {effort === draftEffort && <LinearIcon name="check" />}
                       </button>
                     ))}
@@ -3399,8 +3356,8 @@ export function AiChat({
                 <button
                   className="ai-chat-send-button is-stop"
                   type="button"
-                  aria-label={text("停止生成", "Stop generating")}
-                  title={text("停止", "Stop")}
+                  aria-label="Stop generating"
+                  title="Stop"
                   onClick={() => void stopRun(currentRun)}
                 >
                   <span className="ai-chat-stop-mark" aria-hidden="true" />
@@ -3409,8 +3366,8 @@ export function AiChat({
                 <button
                   className="ai-chat-send-button"
                   type="button"
-                  aria-label={text("发送消息", "Send message")}
-                  title={text("发送", "Send")}
+                  aria-label="Send message"
+                  title="Send"
                   disabled={
                     primaryAction === "disabled"
                     || loading
@@ -3428,14 +3385,11 @@ export function AiChat({
           {dangerConfirmOpen && (
             <div className="ai-chat-confirm-backdrop">
               <div className="ai-chat-confirm" role="alertdialog" aria-modal="true" aria-labelledby="ai-chat-confirm-title">
-                <strong id="ai-chat-confirm-title">{text("允许完全访问？", "Allow full access?")}</strong>
-                <p>{text(
-                  "本次消息允许 Codex 访问工作区之外的文件和命令。确认只对本次发送生效。",
-                  "This message lets Codex access files and commands outside the workspace. This approval applies only to this message.",
-                )}</p>
+                <strong id="ai-chat-confirm-title">{"Allow full access?"}</strong>
+                <p>{"This message lets Codex access files and commands outside the workspace. This approval applies only to this message."}</p>
                 <div>
                   <button type="button" onClick={() => setPendingDangerInput(null)}>
-                    {text("取消", "Cancel")}
+                    {"Cancel"}
                   </button>
                   <button
                     className="is-danger"
@@ -3453,7 +3407,7 @@ export function AiChat({
                       );
                     }}
                   >
-                    {text("允许并发送", "Allow and send")}
+                    {"Allow and send"}
                   </button>
                 </div>
               </div>
@@ -3466,9 +3420,9 @@ export function AiChat({
         <button
           type="button"
           className={`ai-chat-launcher is-${launcherState}`}
-          aria-label={text("打开 AI 对话", "Open AI chat")}
+          aria-label="Open AI chat"
           aria-expanded="false"
-          title={text("AI 对话", "AI chat")}
+          title="AI chat"
           onClick={() => setPanelOpen(true)}
         >
           <TaskboardIcon name="aiLauncher" />

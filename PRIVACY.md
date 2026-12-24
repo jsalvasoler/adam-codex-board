@@ -1,39 +1,9 @@
-# Privacy
+# Dashboard data and access
 
-Codex Taskboard is a local-first application. Its desktop launcher runs the
-Taskboard service on the local computer and does not send Taskboard content or
-usage telemetry to the project maintainers.
+The plugin runs a local server bound to the loopback interface. Its MCP tools and embedded panel read and write the board using that server. See [storage and setup](README.md#where-data-lives) for the database and settings locations. Back up the entire data directory, including attachments and chat links, before moving it.
 
-## Data stored on the computer
+Opening a managed chat copies a skill and a snapshot of the task to the chosen host. The snapshot includes descriptions and comments. Configured extra instructions travel with it. An agent may process these details through Codex. Only select a destination authorized to handle that information. Existing chat history and files may remain on that host after the plugin is removed.
 
-On Windows, Codex Taskboard stores its database, attachments, launcher runtime
-file, and independent Codex browser profile under:
+GitHub sync uses the signed-in GitHub CLI to read pull request details. It keeps matching metadata, review status and dismissals locally. Background checks require explicit setup. Pause them in **PR reviews** before uninstalling. A request to review or dispatch starts a separate Codex turn. The sync job itself never submits a review.
 
-`%APPDATA%\Codex Taskboard`
-
-Launcher logs are stored under:
-
-`%LOCALAPPDATA%\Codex Taskboard\Logs`
-
-The launcher also installs the bundled `manage-taskboard` Skill in the current
-user's `.agents\skills\manage-taskboard` directory.
-
-## Network activity
-
-- The desktop app uses a loopback-only HTTP service to connect the embedded
-  panel, the launcher, and `taskctl` on the same computer.
-- The updater checks this project's GitHub Releases endpoint for available
-  versions.
-- The official Codex application and Codex CLI use OpenAI services under the
-  user's existing OpenAI account and OpenAI's terms.
-- Cloud collaboration is optional. When a user configures it, Taskboard data is
-  sent to the deployment selected by that user.
-
-Codex Taskboard does not include advertising or a project-maintainer analytics
-service.
-
-## Removing data
-
-Uninstalling the Windows application removes the installed program but keeps
-user data and the installed Skill. See
-[Windows uninstall](docs/windows-uninstall.md) for the optional manual cleanup.
+A requested task report copies the summary into a board comment. Connected services, shared boards and externally linked resources have their own permissions. Check the audience before including sensitive content. Keep personal instructions, credentials and workspace settings outside this repository.

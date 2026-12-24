@@ -85,7 +85,7 @@ function taskRelationsFromRows(taskIds, rows, summarizeTask) {
 // ../../shared/task-records.mjs
 function commentConversationTitle(body) {
   const firstLine = String(body ?? "").split(/\r?\n/).map((line) => line.trim()).find(Boolean);
-  if (!firstLine) return "\u8BC4\u8BBA";
+  if (!firstLine) return "Comment";
   const compact = firstLine.replace(/\s+/g, " ");
   return compact.length > 80 ? `${compact.slice(0, 77)}\u2026` : compact;
 }
@@ -527,11 +527,11 @@ var TaskboardDatabase = class {
         thread_workspace_path TEXT,
         creator_type TEXT NOT NULL DEFAULT 'user',
         creator_id TEXT NOT NULL DEFAULT 'local-user',
-        creator_name TEXT NOT NULL DEFAULT '\u672C\u5730\u7528\u6237',
+        creator_name TEXT NOT NULL DEFAULT 'Local user',
         creator_avatar_url TEXT,
         assignee_type TEXT NOT NULL DEFAULT 'user' CHECK (assignee_type IN ('user', 'agent')),
         assignee_id TEXT NOT NULL DEFAULT 'local-user',
-        assignee_name TEXT NOT NULL DEFAULT '\u672C\u5730\u7528\u6237',
+        assignee_name TEXT NOT NULL DEFAULT 'Local user',
         assignee_avatar_url TEXT,
         git_branch TEXT,
         worktree_path TEXT,
@@ -774,7 +774,7 @@ var TaskboardDatabase = class {
       this.database.exec("ALTER TABLE tasks ADD COLUMN creator_id TEXT NOT NULL DEFAULT 'local-user'");
     }
     if (!migratedTaskColumns.some((column) => column.name === "creator_name")) {
-      this.database.exec("ALTER TABLE tasks ADD COLUMN creator_name TEXT NOT NULL DEFAULT '\u672C\u5730\u7528\u6237'");
+      this.database.exec("ALTER TABLE tasks ADD COLUMN creator_name TEXT NOT NULL DEFAULT 'Local user'");
     }
     if (!migratedTaskColumns.some((column) => column.name === "creator_avatar_url")) {
       this.database.exec("ALTER TABLE tasks ADD COLUMN creator_avatar_url TEXT");
@@ -1026,13 +1026,13 @@ var TaskboardDatabase = class {
     const timestamp = now();
     this.database.prepare(`
       INSERT INTO projects (id, name, workspace_path, next_task_number, created_at, updated_at)
-      VALUES ('local', '\u5168\u5C40', NULL, 1, ?, ?)
+      VALUES ('local', 'Global', NULL, 1, ?, ?)
       ON CONFLICT(id) DO NOTHING
     `).run(timestamp, timestamp);
     this.database.prepare(`
       UPDATE projects
-      SET name = '\u5168\u5C40', workspace_path = NULL, updated_at = ?
-      WHERE id = 'local' AND (name != '\u5168\u5C40' OR workspace_path IS NOT NULL)
+      SET name = 'Global', workspace_path = NULL, updated_at = ?
+      WHERE id = 'local' AND (name != 'Global' OR workspace_path IS NOT NULL)
     `).run(timestamp);
   }
   close() {

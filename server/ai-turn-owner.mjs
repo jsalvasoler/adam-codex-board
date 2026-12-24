@@ -11,17 +11,15 @@ const command = executableCommand(executable, JSON.parse(encodedArgs));
 const child = spawn(command.executable, command.args, {
   env: process.env,
   stdio: "inherit",
-  windowsHide: true,
+
 });
 
 const control = new Socket({ fd: 3, readable: true, writable: false });
 const terminateGroup = () => {
-  if (process.platform !== "win32") {
-    try {
-      process.kill(-process.pid, "SIGKILL");
-      return;
-    } catch {}
-  }
+  try {
+    process.kill(-process.pid, "SIGKILL");
+    return;
+  } catch {}
   signalProcessTree(child, "SIGKILL");
   process.exit(1);
 };

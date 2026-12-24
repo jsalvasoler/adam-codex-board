@@ -7,9 +7,7 @@ import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
-test("the dashboard preview calls the read-only CLI without scheduling or importing", {
-  skip:process.platform==="win32",
-},async t=>{
+test("the dashboard preview calls the read-only CLI without scheduling or importing",async t=>{
   const dir=mkdtempSync(join(tmpdir(),"review-preview-"));
   const client=new Client({name:"test",version:"1"});
   t.after(async()=>{await client.close();rmSync(dir,{recursive:true,force:true});});

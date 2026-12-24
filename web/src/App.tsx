@@ -1,3 +1,4 @@
+import { locale } from "./i18n";
 import { ReviewSync, type ReviewFlags } from "./components/ReviewSync";
 import { TaskChatDialog, type ChatOptions, type ChatTarget } from "./components/TaskChatDialog";
 import { panelQuery } from "./nativePanel";
@@ -47,7 +48,6 @@ import {
   resolveTaskboardUrl,
   resolveTaskboardWebSocketUrl,
   restoreTask as restoreTaskRequest,
-  setApiText,
   setCurrentUserActor,
   syncJiraConnection,
   startCommentDiscussion,
@@ -107,11 +107,6 @@ import {
 } from "./embeddedHost.mjs";
 import { buildIssueUrl, readIssueIdentifier } from "./issueRoute";
 import {
-  getTaskboardI18n,
-  taskStatusLabel,
-  TaskboardLanguageProvider,
-} from "./i18n";
-import {
   MAIN_STATUSES,
   type OtherTaskTab,
 } from "./issueBoardStatuses";
@@ -160,7 +155,7 @@ type DetailSourceScroll =
   | { projectId: string; view: "issues"; status: TaskStatus; scrollTop: number; scrollLeft: number }
   | { projectId: string; view: "list"; scrollTop: number };
 type GanttZoom = "day" | "week" | "month";
-type ActionError = string | readonly [string, string];
+type ActionError = string;
 type ProjectLoadError = {
   source: "projects";
   operation: "initial" | "refresh";
@@ -304,7 +299,7 @@ interface PendingAutomationRequest {
 const DEFAULT_USER_ACTOR: ActorIdentity = {
   type: "user",
   id: "local-user",
-  name: "本地用户",
+  name: "Local user",
   avatarUrl: null,
 };
 
@@ -780,8 +775,7 @@ export function App() {
   const [hostContext, setHostContext] = useState<HostContext | null>(null);
   const [codexHostNames, setCodexHostNames] = useState<Record<string, string>>({});
   const [hostConnectionRevision, setHostConnectionRevision] = useState(0);
-  const language = "en";
-  const { locale, text } = getTaskboardI18n(language);
+
   const [embeddedFrameChallenge, setEmbeddedFrameChallengeState] = useState("");
   const [developmentScan, setDevelopmentScan] = useState<DevelopmentScan>({ workspacePath: null, contexts: [] });
   const [developmentScanLoading, setDevelopmentScanLoading] = useState(false);
@@ -823,11 +817,7 @@ export function App() {
   const [tasksLoadError, setTasksLoadError] = useState<TasksLoadError | null>(null);
   const loadError: LoadError | null = projectLoadError ?? tasksLoadError;
   const [actionError, setActionError] = useState<ActionError | null>(null);
-  const actionErrorText = actionError === null
-    ? null
-    : typeof actionError === "string"
-      ? actionError
-      : text(actionError[0], actionError[1]);
+  const actionErrorText = actionError;
   const [connection, setConnection] = useState<ConnectionState>("connecting");
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState(readTaskFilters);
@@ -921,16 +911,11 @@ export function App() {
   const revisionPollingInterval = getRevisionPollingInterval(taskboardMetadata);
   const revisionWebSocketConfig = getRevisionWebSocketConfig(taskboardMetadata);
   const revisionWebSocketEndpoint = revisionWebSocketConfig?.endpoint ?? null;
-  const textRef = useRef(text);
-  textRef.current = text;
-  setApiText(text);
+
   function errorMessage(error: unknown): string {
     if (error instanceof ApiError) return error.message;
     if (error instanceof Error) return error.message;
-    return textRef.current(
-      "加载议题时出现问题。",
-      "Something went wrong while loading your issues.",
-    );
+    return "Something went wrong while loading your issues.";
   }
   const pendingAutomationRequestsRef = useRef(new Map<string, PendingAutomationRequest>());
   const automationRequestInFlightRef = useRef<"list" | "save" | null>(null);
@@ -1024,7 +1009,7 @@ export function App() {
         if (controller.signal.aborted) return;
         setAutomationCatalogError(error instanceof Error
           ? error.message
-          : text("无法读取 Codex 模型目录", "Could not load the Codex model catalog."));
+          : "Could not load the Codex model catalog.");
         setAutomationCatalogLoading(false);
       },
     );
@@ -1037,7 +1022,6 @@ export function App() {
     selectedCodexProjectIdentity?.codexProjectKind,
     selectedCodexProjectIdentity?.workspacePath,
     selectedProject?.id,
-    text,
   ]);
   const aiImportProjectId = hasLoadedTasks
     && tasks.length === 0
@@ -1069,7 +1053,7 @@ export function App() {
   }, [rememberProjectOpen, selectedProject]);
   const currentUser = hostContext?.user ?? {
     ...DEFAULT_USER_ACTOR,
-    name: text("本地用户", "Local user"),
+    name: "Local user",
   };
   const selectedDeviceWorkspacePath = selectedProjectId === GLOBAL_PROJECT_ID || isAllProjects
     ? undefined
@@ -1079,13 +1063,13 @@ export function App() {
     unavailableReason: string | null;
   }>(() => {
     if (!embedded || window.parent === window) {
-      return { unavailableReason: text("仅可在 Codex App 中使用", "Available only in the Codex app") };
+      return { unavailableReason: "Available only in the Codex app" };
     }
     if (!isLocalTaskboardOrigin(new URL(document.baseURI).origin)) {
-      return { unavailableReason: text("仅本地任务面板可用", "Available only on the local taskboard") };
+      return { unavailableReason: "Available only on the local taskboard" };
     }
     if (!selectedProject) {
-      return { unavailableReason: text("请先选择项目", "Select a project first") };
+      return { unavailableReason: "Select a project first" };
     }
 
     const savedIdentity = projectCodexIdentities[selectedProject.id];
@@ -1098,16 +1082,10 @@ export function App() {
         || liveProject.hostId !== savedIdentity.codexHostId
         || liveProject.workspacePath !== savedIdentity.workspacePath
       ) {
-        return { unavailableReason: text(
-          "已保存的 SSH 远程项目或主机当前不可用",
-          "The saved SSH remote project or host is not available",
-        ) };
+        return { unavailableReason: "The saved SSH remote project or host is not available" };
       }
       if (!manageTaskboardSkillPath) {
-        return { unavailableReason: text(
-          "任务面板还没有读取到 Skill 路径",
-          "Taskboard has not received the Skill path",
-        ) };
+        return { unavailableReason: "Taskboard has not received the Skill path" };
       }
       return { ...savedIdentity, unavailableReason: null };
     }
@@ -1138,16 +1116,10 @@ export function App() {
       )?.id;
 
     if (!workspacePath || !codexProjectId) {
-      return { unavailableReason: text(
-        "请先在 Codex 中添加并映射该项目目录",
-        "Add and map this project directory in Codex first",
-      ) };
+      return { unavailableReason: "Add and map this project directory in Codex first" };
     }
     if (!manageTaskboardSkillPath) {
-      return { unavailableReason: text(
-        "任务面板还没有读取到 Skill 路径",
-        "Taskboard has not received the Skill path",
-      ) };
+      return { unavailableReason: "Taskboard has not received the Skill path" };
     }
     const codexProject = hostContext?.projects?.find((project) => project.id === codexProjectId);
     return {
@@ -1164,7 +1136,6 @@ export function App() {
     manageTaskboardSkillPath,
     projectCodexIdentities,
     selectedProject,
-    text,
   ]);
   const automationRequestContext = useMemo<AutomationRequestContext | null>(() => {
     if (
@@ -1219,8 +1190,8 @@ export function App() {
     : selectedProject?.labels ?? [];
   const projectNames = useMemo(() => Object.fromEntries(projects.map((project) => [
     project.id,
-    project.id === GLOBAL_PROJECT_ID ? text("临时任务", "Temporary tasks") : project.name,
-  ])), [projects, text]);
+    project.id === GLOBAL_PROJECT_ID ? "Temporary tasks" : project.name,
+  ])), [projects]);
   const projectChoices = useMemo<ProjectChoice[]>(() => {
     const persistedById = new Map(projects.map((project) => [project.id, project]));
     const seen = new Set<string>();
@@ -1231,7 +1202,7 @@ export function App() {
       choices.push({
         id: project.id,
         name: project.id === GLOBAL_PROJECT_ID
-          ? text("临时任务", "Temporary tasks")
+          ? "Temporary tasks"
           : persistedById.get(project.id)?.name ?? project.name,
         issueCount: persistedById.get(project.id)?.issueCount ?? 0,
         inCodex: true,
@@ -1251,7 +1222,7 @@ export function App() {
       choices.push({
         id: project.id,
         name: project.id === GLOBAL_PROJECT_ID
-          ? text("临时任务", "Temporary tasks")
+          ? "Temporary tasks"
           : project.name,
         issueCount: project.issueCount,
         inCodex: false,
@@ -1268,15 +1239,15 @@ export function App() {
       ...sortedChoices.filter((project) => project.issueCount > 0),
       ...sortedChoices.filter((project) => project.issueCount === 0),
     ];
-  }, [hostContext?.projects, projectCodexIdentities, projects, recentProjectIds, text]);
+  }, [hostContext?.projects, projectCodexIdentities, projects, recentProjectIds]);
   function projectChoiceLabel(project: ProjectChoice): string {
     const hostId = project.codexIdentity?.codexHostId;
     if (!hostId) return project.name;
-    if (hostId === "local") return `${project.name} · ${text("本机", "Local")}`;
+    if (hostId === "local") return `${project.name} · ${"Local"}`;
     const hostAlias = hostId.replace(/^remote-ssh-codex-managed:/, "");
     const hostName = Object.hasOwn(codexHostNames, hostId) ? codexHostNames[hostId] : undefined;
     const hostLabel = hostName ?? (/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(hostAlias)
-      ? `${text("未知主机", "Unknown host")} (${hostAlias.slice(0, 8)})`
+      ? `${"Unknown host"} (${hostAlias.slice(0, 8)})`
       : hostAlias);
     return `${project.name} · ${hostLabel}`;
   }
@@ -1397,10 +1368,7 @@ export function App() {
     const response = new Promise<AutomationHostResponse>((resolve, reject) => {
       const timeoutId = window.setTimeout(() => {
         pendingAutomationRequestsRef.current.delete(requestId);
-        reject(new Error(textRef.current(
-          "Codex 自动化没有响应，请稍后重试",
-          "Codex automation did not respond. Try again later.",
-        )));
+        reject(new Error("Codex automation did not respond. Try again later."));
       }, 10_000);
       pendingAutomationRequestsRef.current.set(requestId, { resolve, reject, timeoutId });
     });
@@ -1452,10 +1420,7 @@ export function App() {
         const item = isAutomationHostItem(response.item) ? response.item : undefined;
         const policy = isAutomationHostPolicy(response.policy) ? response.policy : null;
         if (!policy) {
-          throw new Error(textRef.current(
-            "Codex 没有返回实际生效的自动化策略",
-            "Codex did not return the effective automation policy.",
-          ));
+          throw new Error("Codex did not return the effective automation policy.");
         }
         writeProjectAutomation(queuedSave.projectId, {
           automationId: item?.id ?? policy.automationId,
@@ -1476,7 +1441,7 @@ export function App() {
         writeProjectAutomation(queuedSave.projectId, previousRecord);
         setAutomationError(error instanceof Error
           ? error.message
-          : textRef.current("无法更新自动化", "Could not update automation."));
+          : "Could not update automation.");
       } finally {
         automationRequestInFlightRef.current = null;
         setAutomationPending(false);
@@ -1596,7 +1561,7 @@ export function App() {
     } catch (error) {
       setAutomationError(error instanceof Error
         ? error.message
-        : text("无法读取自动化状态", "Could not read the automation status."));
+        : "Could not read the automation status.");
     } finally {
       loadedAutomationProjectIdsRef.current.add(projectId);
       automationRequestInFlightRef.current = null;
@@ -1608,7 +1573,6 @@ export function App() {
     automationRequestContext,
     drainQueuedAutomationSaves,
     sendAutomationRequest,
-    text,
     writeProjectAutomation,
   ]);
 
@@ -1909,7 +1873,7 @@ export function App() {
         else pending.reject(new Error(
           typeof payload.error === "string"
             ? payload.error
-            : textRef.current("Codex 无法更新自动化", "Codex could not update automation"),
+            : "Codex could not update automation",
         ));
         return;
       }
@@ -1929,7 +1893,7 @@ export function App() {
         setOpeningThreadTaskId(null);
         setActionError(typeof payload.error === "string"
           ? payload.error
-          : textRef.current("无法在 Codex 中打开新对话。", "Could not open a new conversation in Codex."));
+          : "Could not open a new conversation in Codex.");
         return;
       }
 
@@ -1937,7 +1901,7 @@ export function App() {
         const payload = message.payload as { error?: unknown };
         setActionError(typeof payload.error === "string"
           ? payload.error
-          : textRef.current("无法打开 Codex 对话。", "Could not open the Codex conversation."));
+          : "Could not open the Codex conversation.");
         return;
       }
 
@@ -1967,10 +1931,7 @@ export function App() {
       removeExternalLinkHandler();
       for (const pending of pendingAutomationRequestsRef.current.values()) {
         window.clearTimeout(pending.timeoutId);
-        pending.reject(new Error(textRef.current(
-          "Taskboard 消息桥已关闭",
-          "The Taskboard host bridge was closed",
-        )));
+        pending.reject(new Error("The Taskboard host bridge was closed"));
       }
       pendingAutomationRequestsRef.current.clear();
     };
@@ -2317,7 +2278,7 @@ export function App() {
     const operation = { id: ++undoSequenceRef.current, undo };
     undoStackRef.current = [...undoStackRef.current.slice(-19), operation];
     if (!message) return;
-    showToast(message, { label: `${text("撤回", "Undo")} ${undoShortcut}`, run: () => void performUndo() });
+    showToast(message, { label: `${"Undo"} ${undoShortcut}`, run: () => void performUndo() });
   }
 
   async function performUndo() {
@@ -2333,10 +2294,7 @@ export function App() {
     try {
       await operation.undo();
     } catch (error) {
-      setActionError(text(
-        `无法撤回这次操作：${errorMessage(error)}`,
-        `Could not undo this action: ${errorMessage(error)}`,
-      ));
+      setActionError(`Could not undo this action: ${errorMessage(error)}`);
       if (taskScopeProjectId) void refreshTasks(taskScopeProjectId, { quiet: true });
     } finally {
       undoInFlightRef.current = false;
@@ -2408,24 +2366,24 @@ export function App() {
 
   const taskComparator = useMemo(() => {
     if (taskSort === "name") {
-      return (left: Task, right: Task) => left.title.localeCompare(right.title, language, { numeric: true });
+      return (left: Task, right: Task) => left.title.localeCompare(right.title, locale, { numeric: true });
     }
     if (taskSort === "priority") {
       const rank = { urgent: 0, high: 1, medium: 2, low: 3, none: 4 };
       return (left: Task, right: Task) => rank[left.priority] - rank[right.priority];
     }
     return () => 0;
-  }, [language, taskSort]);
+  }, [taskSort]);
 
   const filteredTasks = useMemo(() => {
     return tasks.filter(
-      (task) => matchesTaskSearch(task, search, language) && matchesTaskFilters(task, filters),
+      (task) => matchesTaskSearch(task, search) && matchesTaskFilters(task, filters),
     ).sort(taskComparator);
-  }, [filters, language, search, taskComparator, tasks]);
+  }, [filters, search, taskComparator, tasks]);
 
   const filteredArchivedTasks = useMemo(() => archivedTasks.filter(
-    (task) => matchesTaskSearch(task, search, language) && matchesTaskFilters(task, filters),
-  ).sort(taskComparator), [archivedTasks, filters, language, search, taskComparator]);
+    (task) => matchesTaskSearch(task, search) && matchesTaskFilters(task, filters),
+  ).sort(taskComparator), [archivedTasks, filters, search, taskComparator]);
 
   const activeFilterCount = taskFilterCount(filters);
   const hasActiveTaskFilters = Boolean(search.trim()) || activeFilterCount > 0;
@@ -2650,15 +2608,12 @@ export function App() {
     ]));
     setNewTaskDraft(null);
     const failedWrites = [
-      ...(relationWriteFailed ? [{ zh: "关系", en: "relations" }] : []),
-      ...(postCreateWriteFailed ? [{ zh: "正文或媒体", en: "description or media" }] : []),
+      ...(relationWriteFailed ? ["relations"] : []),
+      ...(postCreateWriteFailed ? ["description or media"] : []),
     ];
     if (!createOptions?.keepOpen || failedWrites.length > 0) setEditor(null);
     if (failedWrites.length > 0) {
-      setActionError(text(
-        `${saved.identifier} 已创建，但以下内容写入失败：${failedWrites.map((failure) => failure.zh).join("、")}。`,
-        `${saved.identifier} was created, but these follow-up writes failed: ${failedWrites.map((failure) => failure.en).join(", ")}.`,
-      ));
+      setActionError(`${saved.identifier} was created, but these follow-up writes failed: ${failedWrites.join(", ")}.`);
     }
     pushUndo(null, async () => {
       const restoredRelations = new Map<string, Task>();
@@ -2785,10 +2740,7 @@ export function App() {
         candidate.id === previous.id ? previous : candidate,
       )));
       setActionError(error instanceof ApiError && error.code === "VERSION_CONFLICT"
-        ? textRef.current(
-          "该议题已在其他位置更新，看板已重新同步。",
-          "This issue changed elsewhere. The board has been synced.",
-        )
+        ? "This issue changed elsewhere. The board has been synced."
         : errorMessage(error));
       if (taskScopeProjectId) void refreshTasks(taskScopeProjectId, { quiet: true });
     } finally {
@@ -2856,10 +2808,7 @@ export function App() {
         candidate.id === previous.id ? previous : candidate,
       )));
       setActionError(error instanceof ApiError && error.code === "VERSION_CONFLICT"
-        ? text(
-          "该议题已在其他位置更新，看板已重新同步。",
-          "This issue changed elsewhere. The board has been synced.",
-        )
+        ? "This issue changed elsewhere. The board has been synced."
         : errorMessage(error));
       if (taskScopeProjectId) await refreshTasks(taskScopeProjectId, { quiet: true });
       throw error;
@@ -2914,10 +2863,7 @@ export function App() {
       return result;
     } catch (error) {
       setActionError(error instanceof ApiError && error.code === "VERSION_CONFLICT"
-        ? text(
-          "该议题已在其他位置更新，看板已重新同步。",
-          "This issue changed elsewhere. The board has been synced.",
-        )
+        ? "This issue changed elsewhere. The board has been synced."
         : errorMessage(error));
       if (taskScopeProjectId) void refreshTasks(taskScopeProjectId, { quiet: true });
       throw error;
@@ -2933,10 +2879,7 @@ export function App() {
         developmentContext: null,
       });
       setTasks((current) => sortTasks([...current, duplicated]));
-      pushUndo(text(
-        `${duplicated.identifier} 副本已创建。`,
-        `${duplicated.identifier} copy was created.`,
-      ), async () => {
+      pushUndo(`${duplicated.identifier} copy was created.`, async () => {
         const candidate = tasksRef.current.find((current) => current.id === duplicated.id);
         const current = candidate && candidate.version >= duplicated.version ? candidate : duplicated;
         await archiveTaskRequest(current);
@@ -2956,7 +2899,7 @@ export function App() {
         ...current.filter((candidate) => candidate.id !== archived.id),
         archived,
       ]));
-      pushUndo(text(`${task.identifier} 已归档。`, `${task.identifier} was archived.`), async () => {
+      pushUndo(`${task.identifier} was archived.`, async () => {
         const restored = await restoreTaskRequest(archived);
         setArchivedTasks((current) => current.filter((candidate) => candidate.id !== restored.id));
         setTasks((current) => sortTasks([
@@ -2966,10 +2909,7 @@ export function App() {
       });
     } catch (error) {
       setActionError(error instanceof ApiError && error.code === "VERSION_CONFLICT"
-        ? text(
-          "该议题已在其他位置更新，看板已重新同步。",
-          "This issue changed elsewhere. The board has been synced.",
-        )
+        ? "This issue changed elsewhere. The board has been synced."
         : errorMessage(error));
       if (taskScopeProjectId) void refreshTasks(taskScopeProjectId, { quiet: true });
     }
@@ -2985,16 +2925,10 @@ export function App() {
         ...current.filter((candidate) => candidate.id !== restored.id),
         restored,
       ]));
-      setAnnouncement(text(
-        `${restored.identifier} 已恢复。`,
-        `${restored.identifier} was restored.`,
-      ));
+      setAnnouncement(`${restored.identifier} was restored.`);
     } catch (error) {
       setActionError(error instanceof ApiError && error.code === "VERSION_CONFLICT"
-        ? text(
-          "该议题已在其他位置更新，看板已重新同步。",
-          "This issue changed elsewhere. The board has been synced.",
-        )
+        ? "This issue changed elsewhere. The board has been synced."
         : errorMessage(error));
       if (taskScopeProjectId) void refreshTasks(taskScopeProjectId, { quiet: true });
     } finally {
@@ -3011,16 +2945,10 @@ export function App() {
       await deleteArchivedTaskRequest(task);
       setArchivedTasks((current) => current.filter((candidate) => candidate.id !== task.id));
       setPendingArchivedTaskDelete(null);
-      setAnnouncement(text(
-        `${task.identifier} 已永久删除。`,
-        `${task.identifier} was permanently deleted.`,
-      ));
+      setAnnouncement(`${task.identifier} was permanently deleted.`);
     } catch (error) {
       setActionError(error instanceof ApiError && error.code === "VERSION_CONFLICT"
-        ? text(
-          "该议题已在其他位置更新，看板已重新同步。",
-          "This issue changed elsewhere. The board has been synced.",
-        )
+        ? "This issue changed elsewhere. The board has been synced."
         : errorMessage(error));
       if (taskScopeProjectId) void refreshTasks(taskScopeProjectId, { quiet: true });
     } finally {
@@ -3037,7 +2965,7 @@ export function App() {
       }
       setAnnouncement(message);
     } catch {
-      setActionError(text("无法写入剪贴板。", "Could not write to the clipboard."));
+      setActionError("Could not write to the clipboard.");
     }
   }
 
@@ -3092,10 +3020,7 @@ export function App() {
         ))
       : null;
     if (binding.codexProjectKind === "remote" && !remoteProject) {
-      setActionError(text(
-        "该对话绑定的 SSH 远程项目或主机当前不可用。",
-        "The SSH remote project or host bound to this conversation is not available.",
-      ));
+      setActionError("The SSH remote project or host bound to this conversation is not available.");
       return;
     }
     if (embedded && window.parent !== window) {
@@ -3107,10 +3032,7 @@ export function App() {
     }
 
     if (binding.codexProjectKind === "remote") {
-      setActionError(text(
-        "请在 Codex App 中打开该 SSH 远程对话。",
-        "Open this SSH remote conversation in the Codex app.",
-      ));
+      setActionError("Open this SSH remote conversation in the Codex app.");
       return;
     }
     window.location.assign(`codex://threads/${encodeURIComponent(binding.threadId.trim())}`);
@@ -3134,7 +3056,7 @@ export function App() {
       const label = agentPlatformLabel(platform);
       void copyText(
         sessionResumeCommand(platform, sessionId),
-        text(`${label} 恢复命令已复制。`, `${label} resume command copied.`),
+        `${label} resume command copied.`,
       );
       return;
     }
@@ -3212,11 +3134,11 @@ export function App() {
     let target = codexProjectContextForTaskProject(task.projectId);
     const savedIdentity = projectCodexIdentities[task.projectId];
     if (savedIdentity?.codexProjectKind === "remote" && !target) {
-      throw new Error(text("评论已保存，但目标 SSH 项目不可用，讨论未启动。", "Comment saved, but the SSH project is unavailable; discussion did not start."));
+      throw new Error("Comment saved, but the SSH project is unavailable; discussion did not start.");
     }
     if (target?.codexProjectKind === "remote") {
       target = remoteIdentityForTask(task, target);
-      if (!target) throw new Error(text("评论已保存，但目标 SSH 工作目录未映射。", "Comment saved, but the SSH workspace is not mapped."));
+      if (!target) throw new Error("Comment saved, but the SSH workspace is not mapped.");
     }
     const thread = await startCommentDiscussion(commentId, target ?? {});
     setAiThreads(current => [thread, ...current.filter(item => item.id !== thread.id)]);
@@ -3268,24 +3190,15 @@ export function App() {
       projectCodexIdentities[task.projectId]?.codexProjectKind === "remote"
       && !codexProjectContext
     ) {
-      setActionError(text(
-        "已保存的 SSH 远程项目或主机当前不可用。",
-        "The saved SSH remote project or host is not available.",
-      ));
+      setActionError("The saved SSH remote project or host is not available.");
       return;
     }
     if (!standalone && codexProjectContext?.codexProjectKind === "remote") {
       const identity = remoteIdentityForTask(task, codexProjectContext);
       if (!identity) {
         setActionError(task.developmentContext?.type === "worktree"
-          ? text(
-            "目标 SSH worktree 未在保存的主机中添加或映射。",
-            "The target SSH worktree is not added or mapped on the saved host.",
-          )
-          : text(
-            "已保存的 SSH 远程项目或主机当前不可用。",
-            "The saved SSH remote project or host is not available.",
-          ));
+          ? "The target SSH worktree is not added or mapped on the saved host."
+          : "The saved SSH remote project or host is not available.");
         return;
       }
       codexProjectContext = identity;
@@ -3300,14 +3213,7 @@ export function App() {
     const skillReference = codexProjectContext?.codexProjectKind === "remote"
       ? "$manage-taskboard"
       : `[$manage-taskboard](${manageTaskboardSkillPath})`;
-    const remoteBoardInstruction = codexProjectContext?.codexProjectKind === "remote"
-      && taskboardMetadata?.remoteBoardHosts?.includes(codexProjectContext.codexHostId)
-      ? '\nUse --runtime-file "$HOME/.config/adam-dashboard/launcher-runtime.json" on every taskctl command. This is the shared Adam Dashboard; do not fall back to another board.'
-      : "";
-    const embeddedInstruction = text(
-      `${skillReference} 议题 ID：${task.identifier}`,
-      `${skillReference} Issue ID: ${task.identifier}`,
-    ) + remoteBoardInstruction + (codexProjectContext ? `\n\nTask conversation target: ${JSON.stringify({
+    const embeddedInstruction = `${skillReference} Issue ID: ${task.identifier}` + (codexProjectContext ? `\n\nTask conversation target: ${JSON.stringify({
       codexProjectId: codexProjectContext.codexProjectId,
       codexProjectKind: codexProjectContext.codexProjectKind,
       codexHostId: codexProjectContext.codexHostId,
@@ -3349,19 +3255,13 @@ export function App() {
     }
 
     if (codexProjectContext?.codexProjectKind === "remote" && !codexProjectContext.workspacePath) {
-      setActionError(text(
-        "SSH 远程项目缺少精确工作目录映射。",
-        "The SSH remote project is missing its exact workspace mapping.",
-      ));
+      setActionError("The SSH remote project is missing its exact workspace mapping.");
       return;
     }
     if (openingThreadTaskId) return;
     if (standalone) {
       if (codexProjectContext?.codexProjectKind === "remote") {
-        setActionError(text(
-          "请在 Codex App 中打开该 SSH 远程项目的新对话。",
-          "Open the new SSH remote project conversation in the Codex app.",
-        ));
+        setActionError("Open the new SSH remote project conversation in the Codex app.");
         return;
       }
       const deepLink = new URL("codex://threads/new");
@@ -3469,10 +3369,7 @@ export function App() {
       setJiraDialogOpen(false);
       changeProject(connection.projectId);
       await refreshTasks(connection.projectId);
-      setAnnouncement(text(
-        `已同步 ${connection.displayName ?? connection.username} 的 Jira 任务`,
-        `Synced Jira issues for ${connection.displayName ?? connection.username}`,
-      ));
+      setAnnouncement(`Synced Jira issues for ${connection.displayName ?? connection.username}`);
     } catch (error) {
       setJiraError(errorMessage(error));
     } finally {
@@ -3491,7 +3388,7 @@ export function App() {
         refreshTasks(taskScopeProjectId, { quiet: true }),
         refreshProjectList(),
       ]);
-      setAnnouncement(text("Jira 任务已同步", "Jira issues synced"));
+      setAnnouncement("Jira issues synced");
     } catch (error) {
       setActionError(errorMessage(error));
     } finally {
@@ -3605,10 +3502,7 @@ export function App() {
       setPendingProjectDelete(null);
       setProjectDeleteIssueCount(null);
       if (selectedProjectId === project.id) changeProject(GLOBAL_PROJECT_ID);
-      setAnnouncement(text(
-        `已删除项目“${project.name}”`,
-        `Deleted project “${project.name}”`,
-      ));
+      setAnnouncement(`Deleted project “${project.name}”`);
     } catch (error) {
       if (error instanceof ApiError && error.code === "PROJECT_NOT_EMPTY") {
         const details = error.details as { issueCount: number };
@@ -3623,16 +3517,16 @@ export function App() {
   }
 
   const headerProjectName = isAllProjects
-    ? query.get("dashboardTitle") || text("所有项目", "All projects")
+    ? query.get("dashboardTitle") || "All projects"
     : selectedProject?.id === GLOBAL_PROJECT_ID
-      ? text("临时任务", "Temporary tasks")
-      : selectedProject?.name ?? text("任务面板", "Taskboard");
+      ? "Temporary tasks"
+      : selectedProject?.name ?? "Taskboard";
   const appShellStyle = embedded
     ? { "--codex-titlebar-left-inset": `${hostContext?.titlebarLeftInset ?? 0}px` } as CSSProperties
     : undefined;
 
   return (
-    <TaskboardLanguageProvider language={language}>
+    <>
       <div className={`app-shell${embedded ? " embedded" : ""}`} style={appShellStyle}>
       {taskboardMetadata && taskboardMetadata.mode !== "cloud" && (
         <LocalRealtimeSync
@@ -3656,8 +3550,8 @@ export function App() {
                 <button
                   className="detail-back-button"
                   type="button"
-                  aria-label={text("返回议题看板", "Back to issue board")}
-                  title={text("返回议题看板 (Esc)", "Back to issue board (Esc)")}
+                  aria-label="Back to issue board"
+                  title="Back to issue board (Esc)"
                   onClick={closeTaskDetail}
                 >
                   <LinearIcon name="chevronLeft" />
@@ -3667,8 +3561,8 @@ export function App() {
                 <button
                   className="detail-back-button codex-sidebar-expand-button"
                   type="button"
-                  aria-label={text("展开 Codex 侧边栏", "Expand Codex sidebar")}
-                  title={text("展开侧边栏", "Expand sidebar")}
+                  aria-label="Expand Codex sidebar"
+                  title="Expand sidebar"
                   onClick={expandCodexSidebar}
                 >
                   <LinearIcon name="codexSidebarExpand" />
@@ -3682,7 +3576,7 @@ export function App() {
                 <button
                   className="header-project-button"
                   type="button"
-                  aria-label={text("切换项目", "Switch project")}
+                  aria-label="Switch project"
                   aria-haspopup="menu"
                   aria-expanded={projectMenuOpen}
                   onClick={() => {
@@ -3695,11 +3589,11 @@ export function App() {
                   <TaskboardIcon className="project-switcher-chevron" name="dropdown" />
                 </button>
                 {projectMenuOpen && (
-                  <div className="header-project-menu" role="menu" aria-label={text("项目", "Projects")}>
-                    <span>{text("切换项目", "Switch project")}</span>
+                  <div className="header-project-menu" role="menu" aria-label="Projects">
+                    <span>{"Switch project"}</span>
                     <div className="project-menu-search">
                       <label className="sr-only" htmlFor="project-menu-search-input">
-                        {text("按名称筛选项目", "Filter projects by name")}
+                        {"Filter projects by name"}
                       </label>
                       <TaskboardIcon name="search" />
                       <input
@@ -3708,13 +3602,13 @@ export function App() {
                         type="search"
                         value={projectMenuSearch}
                         onChange={(event) => setProjectMenuSearch(event.target.value)}
-                        placeholder={text("筛选项目…", "Filter projects…")}
+                        placeholder="Filter projects…"
                       />
                       {projectMenuSearch && (
                         <button
                           className="search-clear"
                           type="button"
-                          aria-label={text("清除项目筛选", "Clear project filter")}
+                          aria-label="Clear project filter"
                           onClick={() => setProjectMenuSearch("")}
                         >
                           <LinearIcon name="close" />
@@ -3735,7 +3629,7 @@ export function App() {
                             }}
                           >
                             <TaskboardIcon className="project-avatar" name="projectFolder" />
-                            <span>{text("所有项目", "All projects")}</span>
+                            <span>{"All projects"}</span>
                             {isAllProjects && <span className="project-menu-check" aria-hidden="true"><LinearIcon name="check" /></span>}
                           </button>
                           <div className="project-menu-divider" role="separator" />
@@ -3771,7 +3665,7 @@ export function App() {
                         </Fragment>
                       ))}
                       {projectMenuNeedle && projectMenuChoices.length === 0 && (
-                        <div className="project-menu-empty">{text("没有匹配项目", "No matching projects")}</div>
+                        <div className="project-menu-empty">{"No matching projects"}</div>
                       )}
                     </div>
                     <div className="project-menu-actions">
@@ -3785,8 +3679,8 @@ export function App() {
                         <RelationIcon className="project-avatar" color="currentColor" size={16} />
                         <span>
                           {jiraConnection?.configured
-                            ? text("Jira 设置", "Jira settings")
-                            : text("连接 Jira", "Connect Jira")}
+                            ? "Jira settings"
+                            : "Connect Jira"}
                         </span>
                       </button>
                       <button
@@ -3796,7 +3690,7 @@ export function App() {
                         onClick={openCreateProjectDialog}
                       >
                         <PlusIcon className="project-avatar" color="currentColor" size={16} />
-                        <span>{text("创建项目", "Create project")}</span>
+                        <span>{"Create project"}</span>
                       </button>
                     </div>
                   </div>
@@ -3828,8 +3722,8 @@ export function App() {
                 type="button"
                 disabled={jiraSyncing}
                 onClick={() => void syncJiraNow()}
-                aria-label={text("同步 Jira", "Sync Jira")}
-                title={text("同步 Jira", "Sync Jira")}
+                aria-label="Sync Jira"
+                title="Sync Jira"
               >
                 <RefreshIcon color="currentColor" />
               </button>
@@ -3839,8 +3733,8 @@ export function App() {
                 className="icon-button header-create-button"
                 type="button"
                 onClick={() => setEditor({ status: "todo" })}
-                aria-label={text("新建议题", "Create issue")}
-                title={text("新建议题 (C)", "Create issue (C)")}
+                aria-label="Create issue"
+                title="Create issue (C)"
               >
                 <PlusIcon color="currentColor" size={14} />
               </button>
@@ -3849,14 +3743,14 @@ export function App() {
         </header>
 
         {selectedProjectId && !detailTask && <div className="board-toolbar">
-          <div className="view-tabs" aria-label={text("看板视图", "Board views")}>
+          <div className="view-tabs" aria-label="Board views">
             <button
               className={`view-tab${boardView === "dashboard" ? " active" : ""}`}
               type="button"
               aria-pressed={boardView === "dashboard"}
               onClick={() => selectBoardView("dashboard")}
             >
-              {text("仪表盘", "Dashboard")}
+              {"Dashboard"}
             </button>
             <button
               className={`view-tab${boardView === "issues" ? " active" : ""}`}
@@ -3864,7 +3758,7 @@ export function App() {
               aria-pressed={boardView === "issues"}
               onClick={() => selectBoardView("issues")}
             >
-              {text("议题看板", "Issue board")}
+              {"Issue board"}
             </button>
             <button
               className={`view-tab${boardView === "list" ? " active" : ""}`}
@@ -3872,7 +3766,7 @@ export function App() {
               aria-pressed={boardView === "list"}
               onClick={() => selectBoardView("list")}
             >
-              {text("列表视图", "List")}
+              {"List"}
             </button>
             <button
               className={`view-tab${boardView === "gantt" ? " active" : ""}`}
@@ -3880,7 +3774,7 @@ export function App() {
               aria-pressed={boardView === "gantt"}
               onClick={() => selectBoardView("gantt")}
             >
-              {text("甘特图", "Gantt")}
+              {"Gantt"}
             </button>
             {!isAllProjects && (
               <button
@@ -3889,27 +3783,27 @@ export function App() {
                 aria-pressed={boardView === "readme"}
                 onClick={() => selectBoardView("readme")}
               >
-                {text("项目文档", "Project Docs")}
+                {"Project Docs"}
               </button>
             )}
           </div>
           {(boardView === "issues" || boardView === "list" || boardView === "gantt") && <div className="toolbar-tools">
-            <div className={`search-field${search ? " has-value" : ""}`} title={text("搜索议题 (/)", "Search issues (/)")}>
+            <div className={`search-field${search ? " has-value" : ""}`} title="Search issues (/)">
               <TaskboardIcon className="search-icon" name="search" />
               <input
                 id="task-search"
                 type="search"
-                aria-label={text("搜索议题", "Search issues")}
+                aria-label="Search issues"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder={text("搜索议题…", "Search issues…")}
+                placeholder="Search issues…"
               />
               {!search && <kbd>/</kbd>}
               {search && (
                 <button
                   className="search-clear"
                   type="button"
-                  aria-label={text("清除搜索", "Clear search")}
+                  aria-label="Clear search"
                   onClick={() => {
                     setSearch("");
                     document.getElementById("task-search")?.focus();
@@ -3924,11 +3818,11 @@ export function App() {
                 <label className="gantt-hide-completed">
                   <input type="checkbox" checked={ganttHideCompleted} onChange={(event) => setGanttHideCompleted(event.target.checked)} />
                   <i><LinearIcon name="check" /></i>
-                  <span>{text("隐藏已完成", "Hide completed")}</span>
+                  <span>{"Hide completed"}</span>
                 </label>
-                <button type="button" className="gantt-today-button" onClick={() => setGanttTodayRequest((current) => current + 1)}>{text("今天", "Today")}</button>
+                <button type="button" className="gantt-today-button" onClick={() => setGanttTodayRequest((current) => current + 1)}>{"Today"}</button>
                 <div className="gantt-view-menu-wrap">
-                  <button type="button" className="gantt-view-menu-trigger" aria-label={text("时间轴视图选项", "Timeline view options")} aria-expanded={ganttViewMenuOpen} onClick={() => setGanttViewMenuOpen((current) => !current)}>
+                  <button type="button" className="gantt-view-menu-trigger" aria-label="Timeline view options" aria-expanded={ganttViewMenuOpen} onClick={() => setGanttViewMenuOpen((current) => !current)}>
                     <MoreIcon color="currentColor" />
                   </button>
                   {ganttViewMenuOpen && (
@@ -3967,9 +3861,9 @@ export function App() {
                 aria-controls="other-tasks-panel"
                 aria-expanded={otherTasksOpen}
                 aria-label={otherTasksOpen
-                  ? text("关闭其他任务", "Close other issues")
-                  : text("打开其他任务", "Open other issues")}
-                title={text("其他任务", "Other issues")}
+                  ? "Close other issues"
+                  : "Open other issues"}
+                title="Other issues"
                 onClick={() => setOtherTasksOpen((current) => !current)}
               >
                 <TaskboardIcon name="panel" />
@@ -3981,7 +3875,7 @@ export function App() {
         {(loadError || actionErrorText) && (
           <div className="error-banner" role="alert">
             <span className="error-mark" aria-hidden="true"><LinearIcon name="alert" /></span>
-            <div><strong>{text("任务面板需要处理", "Taskboard needs attention")}</strong><p>{actionErrorText ?? loadError?.message}</p></div>
+            <div><strong>{"Taskboard needs attention"}</strong><p>{actionErrorText ?? loadError?.message}</p></div>
             <button
               type="button"
               onClick={() => {
@@ -3993,7 +3887,7 @@ export function App() {
                 else void loadProjectList();
               }}
             >
-              {text("重试", "Try again")}
+              {"Try again"}
             </button>
           </div>
         )}
@@ -4044,11 +3938,8 @@ export function App() {
           && selectedProject
           && aiImportReadyProjectId === selectedProject.id ? (
           <div className="page-empty">
-            <h2>{text("当前项目还没有任务", "This project has no issues yet")}</h2>
-            <p>{text(
-              "让 Codex 检查当前项目目录对应的对话，并整理任务状态。",
-              "Ask Codex to inspect conversations for this project directory and organize their task status.",
-            )}</p>
+            <h2>{"This project has no issues yet"}</h2>
+            <p>{"Ask Codex to inspect conversations for this project directory and organize their task status."}</p>
             <div className="page-empty-actions">
               <button
                 className="button primary"
@@ -4058,22 +3949,19 @@ export function App() {
                   setAiOpenThreadRequest({
                     projectId: selectedProject.id,
                     issueId: null,
-                    composerText: text(
-                      "只检查当前项目目录对应的 Codex 对话。请将其中已完成、处理中和待执行的任务整理并导入当前项目的 Taskboard。",
-                      "Only inspect Codex conversations associated with this project directory. Organize completed, in-progress, and pending tasks, then import them into this project's Taskboard.",
-                    ),
+                    composerText: "Only inspect Codex conversations associated with this project directory. Organize completed, in-progress, and pending tasks, then import them into this project's Taskboard.",
                     requestId: aiOpenThreadRequestSequenceRef.current,
                   });
                 }}
               >
-                {text("导入当前项目任务状态", "Import current project task status")}
+                {"Import current project task status"}
               </button>
               <button
                 className="button secondary"
                 type="button"
                 onClick={() => setEditor({ status: "todo" })}
               >
-                {text("添加议题", "Add issue")}
+                {"Add issue"}
               </button>
             </div>
           </div>
@@ -4113,7 +4001,7 @@ export function App() {
             onUpdate={updateTaskProperties}
           />
         ) : boardView === "gantt" ? (
-          <Suspense fallback={<div className="board-view-loading">{text("正在打开甘特图…", "Opening Gantt…")}</div>}>
+          <Suspense fallback={<div className="board-view-loading">{"Opening Gantt…"}</div>}>
             <GanttView
               tasks={filteredTasks}
               presentations={taskPresentations}
@@ -4137,7 +4025,7 @@ export function App() {
             } as CSSProperties}
           >
             {tasksLoading && !hasLoadedTasks ? (
-              <div className="loading-board" aria-label={text("正在加载议题", "Loading issues")} aria-busy="true">
+              <div className="loading-board" aria-label="Loading issues" aria-busy="true">
                 {mainBoardItems.map((item) => (
                   <div className="loading-column" key={item}>
                     <span /><div /><div />
@@ -4146,7 +4034,7 @@ export function App() {
               </div>
             ) : (
               <>
-                <div ref={boardScrollRef} className="board-scroll" aria-label={text("议题看板", "Issue board")}>
+                <div ref={boardScrollRef} className="board-scroll" aria-label="Issue board">
                   <div className="board">
                     {mainBoardItems.map((item) => item === "archived" ? (
                       <ArchivedTasksColumn
@@ -4168,8 +4056,8 @@ export function App() {
                         tasks={tasksByStatus[item]}
                         presentations={taskPresentations}
                         emptyMessage={hasActiveTaskFilters
-                          ? text("当前筛选下无匹配议题", "No issues match the current filters")
-                          : text("暂无议题", "No issues")}
+                          ? "No issues match the current filters"
+                          : "No issues"}
                         isDropTarget={dropTarget === item}
                         draggedTaskId={draggedTaskId}
                         movingTaskId={movingTaskId}
@@ -4247,10 +4135,7 @@ export function App() {
           className="task-context-menu project-context-menu"
           data-project-context-menu
           role="menu"
-          aria-label={text(
-            `项目“${projectContextMenu.project.name}”`,
-            `Project “${projectContextMenu.project.name}”`,
-          )}
+          aria-label={`Project “${projectContextMenu.project.name}”`}
           style={{ left: projectContextMenu.x, top: projectContextMenu.y }}
         >
           <button
@@ -4260,7 +4145,7 @@ export function App() {
             onClick={() => requestProjectDelete(projectContextMenu.project)}
           >
             <span className="context-menu-icon" aria-hidden="true"><DeleteIcon color="currentColor" /></span>
-            <span className="context-menu-label">{text("删除项目", "Delete project")}</span>
+            <span className="context-menu-label">{"Delete project"}</span>
           </button>
         </div>
       )}
@@ -4297,9 +4182,9 @@ export function App() {
               if (event.key === "Escape") closeCreateProjectDialog();
             }}
           >
-            <h2 id="project-create-title">{text("创建 Codex 本机项目", "Create local Codex project")}</h2>
+            <h2 id="project-create-title">{"Create local Codex project"}</h2>
             <label>
-              <span>{text("项目名称", "Project name")}</span>
+              <span>{"Project name"}</span>
               <input
                 autoFocus
                 maxLength={120}
@@ -4316,7 +4201,7 @@ export function App() {
                 disabled={openingProjectId !== null}
                 onClick={closeCreateProjectDialog}
               >
-                {text("取消", "Cancel")}
+                {"Cancel"}
               </button>
               <button
                 className="button primary"
@@ -4324,8 +4209,8 @@ export function App() {
                 disabled={!projectName.trim() || openingProjectId !== null}
               >
                 {openingProjectId
-                  ? text("创建中…", "Creating…")
-                  : text("创建", "Create")}
+                  ? "Creating…"
+                  : "Create"}
               </button>
             </div>
           </form>
@@ -4350,14 +4235,8 @@ export function App() {
           >
             {projectDeleteIssueCount === null ? (
               <>
-                <h2 id="project-delete-title">{text(
-                  `删除项目“${pendingProjectDelete.name}”？`,
-                  `Delete project “${pendingProjectDelete.name}”?`,
-                )}</h2>
-                <p>{text(
-                  "仅空项目可以删除。删除后无法恢复。",
-                  "Only empty projects can be deleted. This cannot be undone.",
-                )}</p>
+                <h2 id="project-delete-title">{`Delete project “${pendingProjectDelete.name}”?`}</h2>
+                <p>{"Only empty projects can be deleted. This cannot be undone."}</p>
                 <div>
                   <button
                     className="button secondary"
@@ -4365,7 +4244,7 @@ export function App() {
                     disabled={deletingProjectId !== null}
                     onClick={closeProjectDeleteDialog}
                   >
-                    {text("取消", "Cancel")}
+                    {"Cancel"}
                   </button>
                   <button
                     className="button danger"
@@ -4374,24 +4253,18 @@ export function App() {
                     onClick={() => void deletePendingProject()}
                   >
                     {deletingProjectId
-                      ? text("删除中…", "Deleting…")
-                      : text("删除项目", "Delete project")}
+                      ? "Deleting…"
+                      : "Delete project"}
                   </button>
                 </div>
               </>
             ) : (
               <>
-                <h2 id="project-delete-title">{text(
-                  `无法删除项目“${pendingProjectDelete.name}”`,
-                  `Cannot delete project “${pendingProjectDelete.name}”`,
-                )}</h2>
-                <p>{text(
-                  `该项目还有 ${projectDeleteIssueCount} 个议题（包含已归档议题）。请先移动或删除这些议题。`,
-                  `This project still has ${projectDeleteIssueCount} issues, including archived issues. Move or delete them first.`,
-                )}</p>
+                <h2 id="project-delete-title">{`Cannot delete project “${pendingProjectDelete.name}”`}</h2>
+                <p>{`This project still has ${projectDeleteIssueCount} issues, including archived issues. Move or delete them first.`}</p>
                 <div>
                   <button className="button primary" type="button" onClick={closeProjectDeleteDialog}>
-                    {text("知道了", "Got it")}
+                    {"Got it"}
                   </button>
                 </div>
               </>
@@ -4420,14 +4293,8 @@ export function App() {
               }
             }}
           >
-            <h2 id="archived-task-delete-title">{text(
-              `永久删除 ${pendingArchivedTaskDelete.identifier}？`,
-              `Permanently delete ${pendingArchivedTaskDelete.identifier}?`,
-            )}</h2>
-            <p>{text(
-              `“${pendingArchivedTaskDelete.title}”及其评论和附件将被永久删除，此操作无法撤销。`,
-              `“${pendingArchivedTaskDelete.title}” and its comments and attachments will be permanently deleted. This cannot be undone.`,
-            )}</p>
+            <h2 id="archived-task-delete-title">{`Permanently delete ${pendingArchivedTaskDelete.identifier}?`}</h2>
+            <p>{`“${pendingArchivedTaskDelete.title}” and its comments and attachments will be permanently deleted. This cannot be undone.`}</p>
             <div>
               <button
                 className="button secondary"
@@ -4435,7 +4302,7 @@ export function App() {
                 disabled={deletingArchivedTaskId !== null}
                 onClick={() => setPendingArchivedTaskDelete(null)}
               >
-                {text("取消", "Cancel")}
+                {"Cancel"}
               </button>
               <button
                 className="button danger"
@@ -4444,8 +4311,8 @@ export function App() {
                 onClick={() => void deletePendingArchivedTask()}
               >
                 {deletingArchivedTaskId
-                  ? text("删除中…", "Deleting…")
-                  : text("永久删除", "Delete permanently")}
+                  ? "Deleting…"
+                  : "Delete permanently"}
               </button>
             </div>
           </div>
@@ -4541,6 +4408,6 @@ export function App() {
 
       <Toasts />
       </div>
-    </TaskboardLanguageProvider>
+    </>
   );
 }

@@ -8,9 +8,7 @@ import { test } from "node:test";
 import { CodexAppServer } from "../../../server/codex-app-server.mjs";
 import { TaskboardDatabase } from "../../../server/database.mjs";
 
-test("managed chat context refresh is per chat and never starts a turn", {
-  skip: process.platform === "win32",
-}, async t => {
+test("managed chat context refresh is per chat and never starts a turn", async t => {
   const home=mkdtempSync(join(tmpdir(),"board-refresh-"));
   const old={...process.env};
   Object.assign(process.env,{HOME:home,CODEX_HOME:join(home,".codex"),

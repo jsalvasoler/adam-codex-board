@@ -149,16 +149,17 @@ From the repository root, use Node 24 and npm.
 ```sh
 npm ci
 npm ci --prefix plugins/joans-taskboard
-npm run typecheck
-npm run build --prefix plugins/joans-taskboard
+npm run check
 ```
 
 The [marketplace](.agents/plugins/marketplace.json) installs the built files in [plugins/joans-taskboard/package](plugins/joans-taskboard/package). When releasing a change, bump the plugin and manifest versions, rebuild, and commit the generated package alongside the source.
+
+See the [maintenance guide](docs/maintenance.md) for the runtime layout, isolated checks and release procedure.
 
 ## Repository provenance
 
 [Joan’s Dashboard](https://github.com/jsalvasoler/adam-codex-board) is a fork of [Adam Dashboard by adamleex](https://github.com/adamleex/adam-codex-board). The original project provided the taskboard, task and comment storage, and Codex integration. This fork packages the board as a native desktop plugin and adds per-task chat links, local and SSH workspace selection, and agent reports on task cards.
 
-The [original English README at the fork point](https://github.com/adamleex/adam-codex-board/blob/82ff51940629994e55a503e0435a72b9f8bcb730/README.md) covers the original launcher, CLI and sharing workflows. Its [acknowledgements](https://github.com/adamleex/adam-codex-board/blob/82ff51940629994e55a503e0435a72b9f8bcb730/README.md#acknowledgements) credit [Lingshan21](https://github.com/Lingshan21) for contributions to project completion and priority ordering. The original [Simplified Chinese guide](README.zh-CN.md) is also available.
+The [original English README at the fork point](https://github.com/adamleex/adam-codex-board/blob/82ff51940629994e55a503e0435a72b9f8bcb730/README.md) covers the original launcher, CLI and sharing workflows. Its [acknowledgements](https://github.com/adamleex/adam-codex-board/blob/82ff51940629994e55a503e0435a72b9f8bcb730/README.md#acknowledgements) credit [Lingshan21](https://github.com/Lingshan21) for contributions to project completion and priority ordering.
 
 This repository retains the [Apache License 2.0](LICENSE).

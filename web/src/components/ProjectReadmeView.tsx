@@ -6,7 +6,6 @@ import {
   saveProjectReadme,
   uploadProjectReadmeAttachment,
 } from "../api";
-import { useTaskboardI18n } from "../i18n";
 import type { Project, ProjectReadme, Task, TaskRelationSummary } from "../types";
 import { DescriptionDocument } from "./DescriptionDocument";
 import {
@@ -19,7 +18,7 @@ import { InlineMediaComposer, type InlineMediaComposerHandle } from "./InlineMed
 import { LinearIcon } from "./LinearIcon";
 import "./ProjectReadmeView.css";
 
-type ProjectReadmeError = string | readonly [string, string];
+type ProjectReadmeError = string;
 
 interface ProjectReadmeViewProps {
   project: Project;
@@ -38,7 +37,6 @@ export function ProjectReadmeView({
   onOpenTask,
   onError,
 }: ProjectReadmeViewProps) {
-  const { text } = useTaskboardI18n();
   const [readme, setReadme] = useState<ProjectReadme | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -125,10 +123,7 @@ export function ProjectReadmeView({
       setEditing(false);
     } catch (err) {
       if (err instanceof ApiError && err.code === "VERSION_CONFLICT") {
-        setSaveError(text(
-          "项目文档已被其他协作者或 Agent 更新，请刷新后重试。",
-          "Project Docs were modified elsewhere. Please refresh and try again.",
-        ));
+        setSaveError("Project Docs were modified elsewhere. Please refresh and try again.");
       } else {
         const message = err instanceof Error ? err.message : String(err);
         setSaveError(message);
@@ -143,7 +138,7 @@ export function ProjectReadmeView({
     return (
       <div className="project-readme-loading">
         <div className="project-readme-spinner" />
-        <p>{text("正在加载项目文档…", "Loading Project Docs…")}</p>
+        <p>{"Loading Project Docs…"}</p>
       </div>
     );
   }
@@ -160,7 +155,7 @@ export function ProjectReadmeView({
             setLoadRequest((current) => current + 1);
           }}
         >
-          {text("重试", "Try again")}
+          {"Try again"}
         </button>
       </div>
     );
@@ -190,7 +185,7 @@ export function ProjectReadmeView({
                 setLoadRequest((current) => current + 1);
               }}
             >
-              {text("重试", "Try again")}
+              {"Try again"}
             </button>
           </div>
         )}
@@ -212,8 +207,8 @@ export function ProjectReadmeView({
                 projectId: project.id,
                 surface: "issue-description",
               }}
-              placeholder={text("添加说明...", "Add notes...")}
-              ariaLabel={text("项目文档", "Project Docs")}
+              placeholder="Add notes..."
+              ariaLabel="Project Docs"
               disabled={saving}
               onChange={setSegments}
               onError={(message) => onError?.(message)}
@@ -231,7 +226,7 @@ export function ProjectReadmeView({
             className={`issue-description-read${content ? "" : " empty"}`}
             role="button"
             tabIndex={0}
-            aria-label={text("编辑项目文档", "Edit Project Docs")}
+            aria-label="Edit Project Docs"
             onClick={() => {
               if (window.getSelection()?.isCollapsed === false) return;
               startEditing();
@@ -249,7 +244,7 @@ export function ProjectReadmeView({
                   referenceTasks={referenceTasks}
                   onOpenTask={onOpenTask}
                 />
-              : text("添加说明...", "Add notes...")}
+              : "Add notes..."}
           </div>
         )}
       </div>

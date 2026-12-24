@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useTaskboardI18n } from "../i18n";
 import {
   ConversationIcon,
   ProjectIcon,
@@ -48,7 +47,6 @@ export function ComposerCompletionMenu({
   onSelect,
   onClose,
 }: ComposerCompletionMenuProps) {
-  const { text } = useTaskboardI18n();
   const menuRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ left: 0, top: 0 });
   const portalTarget = anchor.closest("dialog") ?? document.body;
@@ -118,7 +116,7 @@ export function ComposerCompletionMenu({
       ref={menuRef}
       className="ai-chat-skill-menu issue-mention-menu composer-completion-menu"
       role="listbox"
-      aria-label={text("Composer 补全", "Composer completions")}
+      aria-label="Composer completions"
       aria-busy={loading}
       style={{ position: "fixed", left: position.left, top: position.top }}
       onPointerDown={(event) => event.preventDefault()}
@@ -157,7 +155,7 @@ export function ComposerCompletionMenu({
       ))}
       {loading && (
         <p className="composer-completion-state" role="status">
-          {text("正在读取补全…", "Loading completions…")}
+          {"Loading completions…"}
         </p>
       )}
       {!loading && error && (
@@ -166,10 +164,10 @@ export function ComposerCompletionMenu({
       {!loading && !error && !hasOptions && (
         <div className="composer-completion-empty" role="status">
           <p className="composer-completion-state">
-            {text("没有匹配的可选项", "No matching completions")}
+            {"No matching completions"}
           </p>
           {emptyDiagnostics.length > 0 && (
-            <ul className="composer-completion-diagnostics" aria-label={text("来源状态", "Source status")}>
+            <ul className="composer-completion-diagnostics" aria-label="Source status">
               {emptyDiagnostics.map((diagnostic) => <li key={diagnostic}>{diagnostic}</li>)}
             </ul>
           )}

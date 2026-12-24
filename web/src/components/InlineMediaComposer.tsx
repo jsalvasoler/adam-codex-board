@@ -68,7 +68,6 @@ import {
   type PersistedAttachmentSegment,
   type PersistedImageSegment,
 } from "../documentModel";
-import { useTaskboardI18n } from "../i18n";
 import { STATUS_DETAILS } from "./BoardColumn";
 import { LinearIcon } from "./LinearIcon";
 import { MermaidDiagram } from "./MarkdownDocument";
@@ -90,7 +89,7 @@ function fileKey(file: File): string {
   return `${file.name}:${file.size}:${file.lastModified}`;
 }
 
-type InlineMediaError = string | readonly [string, string];
+type InlineMediaError = string;
 
 export interface InlineMediaComposerHandle {
   focus: () => void;
@@ -148,7 +147,6 @@ function PendingImageBlock({
   onRemove: () => void;
 }) {
   const [previewUrl, setPreviewUrl] = useState("");
-  const { text } = useTaskboardI18n();
 
   useLayoutEffect(() => {
     const url = URL.createObjectURL(segment.file);
@@ -166,7 +164,7 @@ function PendingImageBlock({
       <button
         type="button"
         disabled={disabled}
-        aria-label={text(`移除 ${segment.file.name}`, `Remove ${segment.file.name}`)}
+        aria-label={`Remove ${segment.file.name}`}
         onClick={onRemove}
       >
         <LinearIcon name="close" />
@@ -184,7 +182,6 @@ function PersistedImageBlock({
   disabled: boolean;
   onRemove: () => void;
 }) {
-  const { text } = useTaskboardI18n();
 
   return (
     <figure
@@ -196,7 +193,7 @@ function PersistedImageBlock({
       <button
         type="button"
         disabled={disabled}
-        aria-label={text(`移除 ${segment.alt || "图片"}`, `Remove ${segment.alt || "image"}`)}
+        aria-label={`Remove ${segment.alt || "image"}`}
         onClick={onRemove}
       >
         <LinearIcon name="close" />
@@ -215,7 +212,6 @@ function PendingVideoBlock({
   onRemove: () => void;
 }) {
   const [previewUrl, setPreviewUrl] = useState("");
-  const { text } = useTaskboardI18n();
 
   useLayoutEffect(() => {
     const url = URL.createObjectURL(segment.file);
@@ -233,7 +229,7 @@ function PendingVideoBlock({
       <button
         type="button"
         disabled={disabled}
-        aria-label={text(`移除 ${segment.file.name}`, `Remove ${segment.file.name}`)}
+        aria-label={`Remove ${segment.file.name}`}
         onClick={onRemove}
       >
         <LinearIcon name="close" />
@@ -251,7 +247,6 @@ function PersistedVideoBlock({
   disabled: boolean;
   onRemove: () => void;
 }) {
-  const { text } = useTaskboardI18n();
 
   return (
     <figure
@@ -267,7 +262,7 @@ function PersistedVideoBlock({
       <button
         type="button"
         disabled={disabled}
-        aria-label={text(`移除 ${segment.filename}`, `Remove ${segment.filename}`)}
+        aria-label={`Remove ${segment.filename}`}
         onClick={onRemove}
       >
         <LinearIcon name="close" />
@@ -285,7 +280,6 @@ function AttachmentBlock({
   disabled: boolean;
   onRemove: () => void;
 }) {
-  const { text } = useTaskboardI18n();
   const filename = segment.type === "pending-attachment" ? segment.file.name : segment.filename;
   const size = segment.type === "pending-attachment" ? segment.file.size : segment.size;
 
@@ -305,7 +299,7 @@ function AttachmentBlock({
       <button
         type="button"
         disabled={disabled}
-        aria-label={text(`移除 ${filename}`, `Remove ${filename}`)}
+        aria-label={`Remove ${filename}`}
         onClick={onRemove}
       >
         <LinearIcon name="close" />
@@ -331,7 +325,6 @@ function IssueReferenceChip({
   disabled: boolean;
   onRemove: () => void;
 }) {
-  const { text } = useTaskboardI18n();
   const displayIdentifier = task?.externalKey ?? segment.identifier;
 
   return (
@@ -344,14 +337,8 @@ function IssueReferenceChip({
       data-taskboard-inline-media-markdown={segment.markdown}
       aria-disabled={disabled}
       aria-label={task
-        ? text(
-            `${displayIdentifier} ${task.title}，按退格键或删除键移除`,
-            `${displayIdentifier} ${task.title}, press Backspace or Delete to remove`,
-          )
-        : text(
-            `${displayIdentifier}，按退格键或删除键移除`,
-            `${displayIdentifier}, press Backspace or Delete to remove`,
-          )}
+        ? `${displayIdentifier} ${task.title}, press Backspace or Delete to remove`
+        : `${displayIdentifier}, press Backspace or Delete to remove`}
       onKeyDown={(event) => {
         if (disabled) return;
         if (event.defaultPrevented) return;
@@ -382,12 +369,11 @@ function ComposerReferenceChip({
   disabled: boolean;
   onRemove: () => void;
 }) {
-  const { text } = useTaskboardI18n();
   const kind = segment.type === "skill-reference"
-    ? text("Skill", "Skill")
+    ? "Skill"
     : segment.type === "agent-reference"
-      ? text("Agent", "Agent")
-      : text("不支持的引用", "Unsupported reference");
+      ? "Agent"
+      : "Unsupported reference";
 
   return (
     <button
@@ -397,10 +383,7 @@ function ComposerReferenceChip({
       data-inline-media-segment={segment.id}
       data-taskboard-inline-media-markdown={segment.markdown}
       disabled={disabled}
-      aria-label={text(
-        `${kind} ${segment.label}，按退格键或删除键移除`,
-        `${kind} ${segment.label}, press Backspace or Delete to remove`,
-      )}
+      aria-label={`${kind} ${segment.label}, press Backspace or Delete to remove`}
       onKeyDown={(event) => {
         if (event.defaultPrevented) return;
         if (event.key !== "Backspace" && event.key !== "Delete") return;
@@ -1113,7 +1096,6 @@ export const InlineMediaComposer = forwardRef<InlineMediaComposerHandle, InlineM
     onError,
     onKeyDown,
   }, ref) {
-    const { text } = useTaskboardI18n();
     const editorElement = useRef<HTMLDivElement>(null);
     const viewRef = useRef<EditorView | null>(null);
     const atomSegments = useRef(new Map<string, InlineMediaSegment>());
@@ -1196,7 +1178,7 @@ export const InlineMediaComposer = forwardRef<InlineMediaComposerHandle, InlineM
       for (const selection of completionSelections) {
         const candidate = selection.type === "candidate" ? selection.candidate : null;
         const groupId = candidate ? `codex:${candidate.group}` : "taskboard:issues";
-        const groupLabel = candidate?.group ?? text("Taskboard 议题", "Taskboard issues");
+        const groupLabel = candidate?.group ?? "Taskboard issues";
         let group = groupsById.get(groupId);
         if (!group) {
           group = { id: groupId, label: groupLabel, options: [] };
@@ -1222,7 +1204,7 @@ export const InlineMediaComposer = forwardRef<InlineMediaComposerHandle, InlineM
         selectableIndex += 1;
       }
       return groups;
-    }, [completionSelections, text]);
+    }, [completionSelections]);
 
     const completionDiagnostics = useMemo(() => (
       completionResponse?.sources
@@ -1394,10 +1376,7 @@ export const InlineMediaComposer = forwardRef<InlineMediaComposerHandle, InlineM
 
       const oversized = selected.find((file) => file.size > MAX_ATTACHMENT_SIZE);
       if (oversized) {
-        onErrorRef.current([
-          `“${oversized.name}” 超过 25 MB，无法上传。`,
-          `“${oversized.name}” is larger than 25 MB and cannot be uploaded.`,
-        ]);
+        onErrorRef.current(`“${oversized.name}” is larger than 25 MB and cannot be uploaded.`);
         return;
       }
 
@@ -1798,10 +1777,7 @@ export const InlineMediaComposer = forwardRef<InlineMediaComposerHandle, InlineM
         setCompletionLoading(false);
       }, (error: unknown) => {
         if (controller.signal.aborted || requestSequence.current !== sequence) return;
-        setCompletionError(error instanceof Error ? error.message : text(
-          "补全来源暂时不可用",
-          "Completion sources are temporarily unavailable.",
-        ));
+        setCompletionError(error instanceof Error ? error.message : "Completion sources are temporarily unavailable.");
         setCompletionLoading(false);
       });
       return () => controller.abort();
@@ -1811,7 +1787,6 @@ export const InlineMediaComposer = forwardRef<InlineMediaComposerHandle, InlineM
       completionContext?.threadId,
       completionQuery?.query,
       completionQuery?.trigger,
-      text,
     ]);
 
     useImperativeHandle(ref, () => ({

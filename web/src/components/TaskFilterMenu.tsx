@@ -14,8 +14,6 @@ import { labelDisplayName, labelPresentation } from "../labels";
 import {
   taskPriorityLabel,
   taskStatusLabel,
-  useTaskboardI18n,
-  type TaskboardLanguage,
 } from "../i18n";
 import {
   EMPTY_TASK_FILTERS,
@@ -61,20 +59,18 @@ interface FilterOption {
 }
 
 function LabelGlyph({ label }: { label: string }) {
-  const { language } = useTaskboardI18n();
-  const presentation = labelPresentation(label, language);
+  const presentation = labelPresentation(label);
   if (!presentation.tone) return null;
   return <span className="filter-label-glyph" style={{ "--label-color": presentation.color } as CSSProperties} aria-hidden="true" />;
 }
 
-function joinSummary(values: string[], noun: string, language: TaskboardLanguage): string | null {
+function joinSummary(values: string[], noun: string): string | null {
   if (!values.length) return null;
-  if (values.length <= 2) return values.join(language === "zh" ? "、" : ", ");
-  return language === "zh" ? `${values.length} 个${noun}` : `${values.length} ${noun}`;
+  if (values.length <= 2) return values.join(", ");
+  return (`${values.length} ${noun}`);
 }
 
 export function TaskFilterMenu({ tasks, search, labels, filters, onChange, sort, onSortChange }: TaskFilterMenuProps) {
-  const { language, text } = useTaskboardI18n();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const submenuRef = useRef<HTMLDivElement>(null);
@@ -120,9 +116,9 @@ export function TaskFilterMenu({ tasks, search, labels, filters, onChange, sort,
   const searchMatches = useMemo(() => {
     if (!open) return [];
     const contentFilters = { ...EMPTY_TASK_FILTERS, content: filters.content };
-    return tasks.filter((task) => matchesTaskSearch(task, search, language)
+    return tasks.filter((task) => matchesTaskSearch(task, search)
       && matchesTaskFilters(task, contentFilters));
-  }, [filters.content, language, open, search, tasks]);
+  }, [filters.content, open, search, tasks]);
 
   const counts = useMemo(() => {
     const statuses = new Map<TaskStatus, number>();
@@ -168,35 +164,35 @@ export function TaskFilterMenu({ tasks, search, labels, filters, onChange, sort,
 
   const statusOptions = useMemo<FilterOption[]>(() => TASK_STATUSES.map((status) => ({
     id: `status-${status}`,
-    label: taskStatusLabel(language, status),
-    category: text("状态", "Status"),
+    label: taskStatusLabel(status),
+    category: "Status",
     keywords: status,
     count: counts.statuses.get(status) ?? 0,
     selected: filters.statuses.includes(status),
     icon: <span className="filter-status-icon"><StatusIcon status={status} color="currentColor" /></span>,
     toggle: () => toggleStatus(status),
-  })), [counts, filters, language, text]);
+  })), [counts, filters]);
 
   const priorityOptions = useMemo<FilterOption[]>(() => TASK_PRIORITIES.map((priority) => ({
     id: `priority-${priority}`,
-    label: taskPriorityLabel(language, priority),
-    category: text("优先级", "Priority"),
+    label: taskPriorityLabel(priority),
+    category: "Priority",
     keywords: priority,
     count: counts.priorities.get(priority) ?? 0,
     selected: filters.priorities.includes(priority),
     icon: <PriorityIcon priority={priority} />,
     toggle: () => togglePriority(priority),
-  })), [counts, filters, language, text]);
+  })), [counts, filters]);
 
   const labelOptions = useMemo<FilterOption[]>(() => labels.map((label) => ({
     id: `label-${label}`,
-    label: labelDisplayName(label, language),
-    category: text("标签", "Label"),
+    label: labelDisplayName(label),
+    category: "Label",
     count: counts.labels.get(label) ?? 0,
     selected: filters.labels.includes(label),
     icon: <LabelGlyph label={label} />,
     toggle: () => toggleLabel(label),
-  })), [counts, filters, labels, language, text]);
+  })), [counts, filters, labels]);
 
   const optionsBySubmenu: Partial<Record<SubmenuName, FilterOption[]>> = {
     statuses: statusOptions,
@@ -205,49 +201,46 @@ export function TaskFilterMenu({ tasks, search, labels, filters, onChange, sort,
   };
 
   const sortOptions: { value: TaskSort; label: string }[] = [
-    { value: "default", label: text("默认排序", "Default order") },
-    { value: "name", label: text("名称排序", "Name order") },
-    { value: "priority", label: text("优先级排序", "Priority order") },
+    { value: "default", label: "Default order" },
+    { value: "name", label: "Name order" },
+    { value: "priority", label: "Priority order" },
   ];
 
   const categories = [
     {
       id: "statuses" as const,
-      label: text("状态", "Status"),
+      label: "Status",
       keywords: "status state",
       icon: <StatusIcon status="todo" color="currentColor" />,
       summary: joinSummary(
-        filters.statuses.map((status) => taskStatusLabel(language, status)),
-        text("状态", "statuses"),
-        language,
+        filters.statuses.map((status) => taskStatusLabel(status)),
+        "statuses",
       ),
     },
     {
       id: "priorities" as const,
-      label: text("优先级", "Priority"),
+      label: "Priority",
       keywords: "priority urgent high medium low",
       icon: <PriorityIcon color="currentColor" />,
       summary: joinSummary(
-        filters.priorities.map((priority) => taskPriorityLabel(language, priority)),
-        text("优先级", "priorities"),
-        language,
+        filters.priorities.map((priority) => taskPriorityLabel(priority)),
+        "priorities",
       ),
     },
     {
       id: "labels" as const,
-      label: text("标签", "Labels"),
+      label: "Labels",
       keywords: "label tag",
       icon: <LabelIcon color="currentColor" />,
       summary: joinSummary(
-        filters.labels.map((label) => labelDisplayName(label, language)),
-        text("标签", "labels"),
-        language,
+        filters.labels.map((label) => labelDisplayName(label)),
+        "labels",
       ),
     },
     {
       id: "sort" as const,
-      label: text("排序", "Sort"),
-      keywords: "sort order name priority 默认 名称 优先级",
+      label: "Sort",
+      keywords: "sort order name priority",
       icon: <LinearIcon name="displayOptions" />,
       summary: sortOptions.find((option) => option.value === sort)?.label ?? null,
     },
@@ -446,23 +439,23 @@ export function TaskFilterMenu({ tasks, search, labels, filters, onChange, sort,
     return (
       <>
         <label className="task-filter-search submenu-filter-search">
-          <span className="sr-only">{text("筛选值", "Filter values")}</span>
+          <span className="sr-only">{"Filter values"}</span>
           <input
             data-filter-level="submenu"
             value={submenuQuery}
             onChange={(event) => setSubmenuQuery(event.target.value)}
-            placeholder={text("筛选…", "Filter…")}
+            placeholder="Filter…"
           />
         </label>
         <div className="task-filter-scroll" role="menu">
           {matching.map((option) => renderOption(option, "submenu"))}
           {unmatched.length > 0 && (
             <>
-              <div className="task-filter-section-label">{text("当前视图中无匹配", "No matches in this view")}</div>
+              <div className="task-filter-section-label">{"No matches in this view"}</div>
               <div className="task-filter-unmatched">{unmatched.map((option) => renderOption(option, "submenu"))}</div>
             </>
           )}
-          {visible.length === 0 && <div className="task-filter-no-results">{text("没有匹配的筛选值", "No matching filter values")}</div>}
+          {visible.length === 0 && <div className="task-filter-no-results">{"No matching filter values"}</div>}
         </div>
       </>
     );
@@ -478,7 +471,7 @@ export function TaskFilterMenu({ tasks, search, labels, filters, onChange, sort,
       onKeyDown={handleMenuKeyDown}
     >
       <label className="task-filter-search root-filter-search">
-        <span className="sr-only">{text("添加筛选", "Add filter")}</span>
+        <span className="sr-only">{"Add filter"}</span>
         <input
           data-filter-level="root"
           value={rootQuery}
@@ -486,7 +479,7 @@ export function TaskFilterMenu({ tasks, search, labels, filters, onChange, sort,
             setRootQuery(event.target.value);
             setSubmenu(null);
           }}
-          placeholder={text("添加筛选…", "Add filter…")}
+          placeholder="Add filter…"
         />
         <kbd>F</kbd>
       </label>
@@ -526,13 +519,13 @@ export function TaskFilterMenu({ tasks, search, labels, filters, onChange, sort,
 
         {quickOptions.length > 0 && (
           <>
-            {visibleCategories.length > 0 && <div className="task-filter-section-label">{text("筛选值", "Filter values")}</div>}
+            {visibleCategories.length > 0 && <div className="task-filter-section-label">{"Filter values"}</div>}
             {quickOptions.map((option) => renderOption(option, "root"))}
           </>
         )}
 
         {visibleCategories.length === 0 && quickOptions.length === 0 && (
-          <div className="task-filter-no-results">{text("没有匹配的筛选项", "No matching filters")}</div>
+          <div className="task-filter-no-results">{"No matching filters"}</div>
         )}
       </div>
 
@@ -544,7 +537,7 @@ export function TaskFilterMenu({ tasks, search, labels, filters, onChange, sort,
             data-filter-level="root"
             onClick={() => onChange(EMPTY_TASK_FILTERS)}
           >
-            {text("清除所有筛选", "Clear all filters")}
+            {"Clear all filters"}
             <span>{activeCount}</span>
           </button>
         </div>
@@ -560,13 +553,13 @@ export function TaskFilterMenu({ tasks, search, labels, filters, onChange, sort,
         type="button"
         className={`task-filter-trigger${activeCount ? " is-active" : ""}${open ? " is-open" : ""}`}
         aria-label={activeCount
-          ? text(`筛选议题，已启用 ${activeCount} 个条件`, `Filter issues, ${activeCount} active`)
-          : text("筛选议题", "Filter issues")}
+          ? `Filter issues, ${activeCount} active`
+          : "Filter issues"}
         aria-haspopup="menu"
         aria-expanded={open}
         title={activeCount
-          ? text(`已启用 ${activeCount} 个筛选条件 (F)`, `${activeCount} active filters (F)`)
-          : text("筛选议题 (F)", "Filter issues (F)")}
+          ? `${activeCount} active filters (F)`
+          : "Filter issues (F)"}
         onClick={() => open ? closeMenu() : openMenu()}
       >
         <TaskboardIcon name="filter" className="filter-icon" />

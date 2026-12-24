@@ -1,10 +1,10 @@
+import { locale } from "../i18n";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { LinearIcon } from "./LinearIcon";
 import { ProjectIcon, RecurrenceIcon } from "./SemanticIcons";
 import { TaskPropertyPicker } from "./TaskPropertyPicker";
 import { TaskboardIcon } from "./TaskboardIcon";
-import { useTaskboardI18n } from "../i18n";
 import { listenForMenuViewportChange, listenForOutsidePointerDown } from "../menuEvents";
 import type { AiChatModel } from "../types";
 
@@ -41,13 +41,13 @@ interface ProjectAutomationMenuProps {
   onChange: (options: AutomationOptions) => void;
 }
 
-const EFFORT_LABELS: Record<string, readonly [string, string]> = {
-  low: ["轻度", "Low"],
-  medium: ["中", "Medium"],
-  high: ["高", "High"],
-  xhigh: ["极高 (xhigh)", "Extra high (xhigh)"],
-  max: ["最高", "Maximum"],
-  ultra: ["极高 (ultra)", "Ultra"],
+const EFFORT_LABELS: Record<string, string> = {
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+  xhigh: "Extra high (xhigh)",
+  max: "Maximum",
+  ultra: "Ultra",
 };
 
 function automationOptions(
@@ -76,7 +76,6 @@ export function ProjectAutomationMenu({
   onOpen,
   onChange,
 }: ProjectAutomationMenuProps) {
-  const { locale, text } = useTaskboardI18n();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const wasPendingRef = useRef(pending);
@@ -87,21 +86,21 @@ export function ProjectAutomationMenu({
   const status = automation?.status ?? "PAUSED";
   const quota = automation?.quota;
   const idleLabel = automation?.enabledByUser && automation.idleReason === "checking-todos"
-    ? text("正在判断待办", "Checking todos")
+    ? "Checking todos"
     : automation?.enabledByUser && automation.idleReason === "waiting-todos"
-      ? text("等待任务条件", "Waiting for task conditions")
+      ? "Waiting for task conditions"
       : null;
   const stateLabel = idleLabel ?? (!automation?.enabledByUser
-    ? text("已暂停", "Paused")
+    ? "Paused"
     : automation.quotaAware && quota?.state === "blocked"
-      ? text("额度暂停", "Paused by quota")
+      ? "Paused by quota"
       : automation.quotaAware && quota?.state === "unavailable"
-        ? text("额度不可用", "Quota unavailable")
+        ? "Quota unavailable"
         : automation.quotaAware && (!quota || quota.state === "unknown")
-          ? text("额度未知", "Quota unknown")
+          ? "Quota unknown"
           : status === "ACTIVE"
-            ? text("运行中", "Running")
-            : text("已暂停", "Paused"));
+            ? "Running"
+            : "Paused");
   const selectedModel = models.find((model) => model.slug === draft.model) ?? models[0];
   const disabled = pending || !selectedModel || Boolean(unavailableReason);
 
@@ -162,17 +161,17 @@ export function ProjectAutomationMenu({
       ref={menuRef}
       className="project-automation-menu no-drag"
       role="dialog"
-      aria-label={text("自动认领待办设置", "Auto-claim settings")}
+      aria-label="Auto-claim settings"
       style={{ left: position.left, top: position.top, visibility: position.ready ? "visible" : "hidden" }}
     >
       <div className="project-automation-menu-heading">
-        <strong>{text("自动认领待办", "Auto-claim tasks")}</strong>
+        <strong>{"Auto-claim tasks"}</strong>
         <span className={status === "ACTIVE" ? "is-active" : "is-paused"}>
           {stateLabel}
         </span>
       </div>
       <div className="project-automation-switch">
-        <span>{text("自动认领开关", "Auto-claim")}</span>
+        <span>{"Auto-claim"}</span>
         <button
           type="button"
           className={`board-setting-switch${draft.enabledByUser ? " is-on" : ""}`}
@@ -188,7 +187,7 @@ export function ProjectAutomationMenu({
         </button>
       </div>
       <div className="project-automation-switch">
-        <span>{text("根据额度启用/关闭", "Use quota limits")}</span>
+        <span>{"Use quota limits"}</span>
         <button
           type="button"
           className={`board-setting-switch${draft.quotaAware ? " is-on" : ""}`}
@@ -205,43 +204,34 @@ export function ProjectAutomationMenu({
       </div>
       {draft.quotaAware && (
         <div className={`project-automation-quota is-${quota?.state ?? "unknown"}`}>
-          {quota?.state === "available" && text("当前额度可用", "Quota is available")}
+          {quota?.state === "available" && "Quota is available"}
           {quota?.state === "blocked" && (
             quota.resetsAt
-              ? text(
-                `额度已用尽，预计 ${formatResetTime(quota.resetsAt, locale)} 恢复`,
-                `Quota is exhausted. Expected reset: ${formatResetTime(quota.resetsAt, locale)}.`,
-              )
-              : text("额度已用尽，自动认领已暂停", "Quota is exhausted. Auto-claim is paused.")
+              ? `Quota is exhausted. Expected reset: ${formatResetTime(quota.resetsAt, locale)}.`
+              : "Quota is exhausted. Auto-claim is paused."
           )}
           {quota?.state === "unavailable" && (
             quota.reason === "api-key"
-              ? text(
-                "API Key 模式不支持读取 Codex App 额度",
-                "API key mode cannot read the Codex app quota.",
-              )
-              : text("当前账户无法读取额度", "This account cannot read quota information.")
+              ? "API key mode cannot read the Codex app quota."
+              : "This account cannot read quota information."
           )}
-          {(!quota || quota.state === "unknown") && text(
-            "额度状态未知，自动认领已暂停",
-            "Quota status is unknown. Auto-claim is paused.",
-          )}
+          {(!quota || quota.state === "unknown") && "Quota status is unknown. Auto-claim is paused."}
         </div>
       )}
       <div className="project-automation-field">
-        <span>{text("间隔", "Interval")}</span>
+        <span>{"Interval"}</span>
         <TaskPropertyPicker
           value={String(draft.intervalMinutes)}
           options={[5, 10, 15, 30, 60].map((minutes) => ({
             value: String(minutes),
-            label: text(`${minutes} 分钟`, `${minutes} min`),
+            label: `${minutes} min`,
             icon: <RecurrenceIcon color="currentColor" size={14} />,
           }))}
           open={pickerMenu === "interval"}
           disabled={disabled}
           className="project-automation-picker"
           triggerClassName="project-automation-picker-trigger"
-          ariaLabel={text("间隔", "Interval")}
+          ariaLabel="Interval"
           onOpenChange={(open) => setPickerMenu(open ? "interval" : null)}
           onChange={(value) => submitChange({
             ...draft,
@@ -252,7 +242,7 @@ export function ProjectAutomationMenu({
       {selectedModel && (
         <>
           <div className="project-automation-field">
-            <span>{text("模型", "Model")}</span>
+            <span>{"Model"}</span>
             <TaskPropertyPicker
               value={draft.model}
               options={models.map((model) => ({
@@ -264,7 +254,7 @@ export function ProjectAutomationMenu({
               disabled={disabled}
               className="project-automation-picker"
               triggerClassName="project-automation-picker-trigger"
-              ariaLabel={text("模型", "Model")}
+              ariaLabel="Model"
               onOpenChange={(open) => setPickerMenu(open ? "model" : null)}
               onChange={(value) => {
                 const model = models.find((candidate) => candidate.slug === value);
@@ -280,19 +270,19 @@ export function ProjectAutomationMenu({
             />
           </div>
           <div className="project-automation-field">
-            <span>{text("推理强度", "Reasoning effort")}</span>
+            <span>{"Reasoning effort"}</span>
             <TaskPropertyPicker
               value={draft.reasoningEffort}
               options={selectedModel.supportedReasoningEfforts.map((effort) => ({
                 value: effort,
-                label: EFFORT_LABELS[effort] ? text(...EFFORT_LABELS[effort]) : effort,
+                label: EFFORT_LABELS[effort] ? EFFORT_LABELS[effort] : effort,
                 icon: <LinearIcon name="displayOptions" />,
               }))}
               open={pickerMenu === "reasoning"}
               disabled={disabled}
               className="project-automation-picker"
               triggerClassName="project-automation-picker-trigger"
-              ariaLabel={text("推理强度", "Reasoning effort")}
+              ariaLabel="Reasoning effort"
               onOpenChange={(open) => setPickerMenu(open ? "reasoning" : null)}
               onChange={(value) => submitChange({
                 ...draft,
@@ -305,14 +295,8 @@ export function ProjectAutomationMenu({
       {idleLabel && (
         <p className="project-automation-note" role="status">
           {automation?.idleReason === "waiting-todos"
-            ? text(
-              "当前待办任务都需要等待，已暂停本轮自动认领。新增可执行任务，或更新任务说明、最新评论后，将自动重新判断。",
-              "Current tasks need to wait, so auto-claim is paused for now. New actionable tasks or changes to task descriptions or latest comments will trigger a new check.",
-            )
-            : text(
-              "正在确认待办任务是否可以开始，确认前暂停自动认领。",
-              "Checking whether tasks can start. Auto-claim is paused until the check is complete.",
-            )}
+            ? "Current tasks need to wait, so auto-claim is paused for now. New actionable tasks or changes to task descriptions or latest comments will trigger a new check."
+            : "Checking whether tasks can start. Auto-claim is paused until the check is complete."}
         </p>
       )}
       {unavailableReason && <p className="project-automation-note">{unavailableReason}</p>}
@@ -328,14 +312,14 @@ export function ProjectAutomationMenu({
         type="button"
         className={`project-automation-trigger no-drag ${status === "ACTIVE" ? "is-active" : "is-paused"}`}
         aria-label={idleLabel ?? (status === "ACTIVE"
-          ? text("自动认领中", "Auto-claiming")
-          : text("自动化", "Automation"))}
+          ? "Auto-claiming"
+          : "Automation")}
         aria-busy={pending}
         aria-haspopup="dialog"
         aria-expanded={open}
         title={idleLabel ?? (status === "ACTIVE"
-          ? text("自动认领中", "Auto-claiming")
-          : text("自动化", "Automation"))}
+          ? "Auto-claiming"
+          : "Automation")}
         onClick={() => {
           if (!open) {
             setPosition((current) => ({ ...current, ready: false }));
@@ -346,8 +330,8 @@ export function ProjectAutomationMenu({
       >
         <TaskboardIcon name={status === "ACTIVE" ? "automationPause" : "automationPlay"} />
         <span>{idleLabel ?? (status === "ACTIVE"
-          ? text("自动认领中", "Auto-claiming")
-          : text("自动化", "Automation"))}</span>
+          ? "Auto-claiming"
+          : "Automation")}</span>
       </button>
       {menu}
     </>

@@ -19,7 +19,6 @@ import { decodeString } from "micromark-util-decode-string";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 import { resolvePersistedAttachmentUrl } from "../api";
-import { useTaskboardI18n } from "../i18n";
 
 interface MarkdownAstNode {
   type: string;
@@ -379,15 +378,11 @@ function codeBlockLanguage(children: ReactNode): { language: string | null; sour
 }
 
 function MermaidFallback({ source, error }: { source: string; error?: boolean }) {
-  const { text } = useTaskboardI18n();
   return (
     <div className="markdown-mermaid-fallback" role={error ? "alert" : undefined}>
-      {error && <p>{text(
-        "无法渲染 Mermaid 图，下面显示图表源码。",
-        "Unable to render Mermaid diagram. Showing its source instead.",
-      )}</p>}
+      {error && <p>{"Unable to render Mermaid diagram. Showing its source instead."}</p>}
       <details open={error}>
-        <summary>{text("Mermaid 源码", "Mermaid source")}</summary>
+        <summary>{"Mermaid source"}</summary>
         <pre><code className="language-mermaid">{source}</code></pre>
       </details>
     </div>
@@ -395,7 +390,6 @@ function MermaidFallback({ source, error }: { source: string; error?: boolean })
 }
 
 export function MermaidDiagram({ source }: { source: string }) {
-  const { text } = useTaskboardI18n();
   const reactId = useId();
   const renderId = `taskboard-mermaid-${reactId.replace(/[^A-Za-z0-9_-]/g, "")}`;
   const [theme, setTheme] = useState<"light" | "dark">(() => (
@@ -492,7 +486,7 @@ export function MermaidDiagram({ source }: { source: string }) {
     <div
       className="markdown-mermaid"
       role="img"
-      aria-label={text("Mermaid 图", "Mermaid diagram")}
+      aria-label="Mermaid diagram"
       dangerouslySetInnerHTML={{ __html: currentDiagram.svg }}
     />
   );

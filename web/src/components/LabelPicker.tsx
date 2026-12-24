@@ -1,7 +1,6 @@
 import { listenForOutsidePointerDown } from "../menuEvents";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { labelDisplayName, labelPresentation } from "../labels";
-import { useTaskboardI18n } from "../i18n";
 import { LinearIcon } from "./LinearIcon";
 import { DeleteIcon, LabelIcon } from "./SemanticIcons";
 
@@ -38,8 +37,7 @@ export function LabelPicker({
   onCreateLabel,
   onDeleteLabel,
 }: LabelPickerProps) {
-  const { language, text } = useTaskboardI18n();
-  const resolvedPlaceholder = placeholder ?? text("标签", "Labels");
+  const resolvedPlaceholder = placeholder ?? "Labels";
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [search, setSearch] = useState("");
@@ -48,11 +46,11 @@ export function LabelPicker({
   const filteredLabels = availableLabels.filter((label) => (
     !normalizedSearch
     || label.toLocaleLowerCase().includes(normalizedSearch.toLocaleLowerCase())
-    || labelDisplayName(label, language).toLocaleLowerCase().includes(normalizedSearch.toLocaleLowerCase())
+    || labelDisplayName(label).toLocaleLowerCase().includes(normalizedSearch.toLocaleLowerCase())
   ));
   const canCreateLabel = Boolean(normalizedSearch) && !availableLabels.some((label) => (
     label === normalizedSearch
-    || labelDisplayName(label, language).toLocaleLowerCase() === normalizedSearch.toLocaleLowerCase()
+    || labelDisplayName(label).toLocaleLowerCase() === normalizedSearch.toLocaleLowerCase()
   ));
 
   useEffect(() => {
@@ -117,7 +115,7 @@ export function LabelPicker({
         type="button"
         className={triggerClassName}
         disabled={disabled}
-        aria-label={text("选择或创建标签", "Select or create labels")}
+        aria-label="Select or create labels"
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => onOpenChange(!open)}
@@ -127,7 +125,7 @@ export function LabelPicker({
           {selectedLabels.length > 0 && showSelectedAsChips ? (
             <span className="label-trigger-chips">
               {selectedLabels.map((label) => {
-                const presentation = labelPresentation(label, language);
+                const presentation = labelPresentation(label);
                 return (
                   <span className="label-trigger-chip" key={label}>
                     {presentation.tone && <i style={{ background: presentation.color }} />}
@@ -138,23 +136,23 @@ export function LabelPicker({
             </span>
           ) : (
             <span>{selectedLabels.length > 0
-              ? selectedLabels.map((label) => labelDisplayName(label, language)).join(", ")
+              ? selectedLabels.map((label) => labelDisplayName(label)).join(", ")
               : resolvedPlaceholder}</span>
           )}
         </>}
       </button>
       {open && (
-        <div className="composer-popover label-popover" role="dialog" aria-label={text("选择或创建标签", "Select or create labels")}>
+        <div className="composer-popover label-popover" role="dialog" aria-label="Select or create labels">
           <input
             autoFocus
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder={text("添加标签…", "Add labels…")}
-            aria-label={text("搜索标签", "Search labels")}
+            placeholder="Add labels…"
+            aria-label="Search labels"
           />
-          <div className="label-options" role="listbox" aria-label={text("可用标签", "Available labels")} aria-multiselectable="true">
+          <div className="label-options" role="listbox" aria-label="Available labels" aria-multiselectable="true">
             {filteredLabels.map((label) => {
-              const presentation = labelPresentation(label, language);
+              const presentation = labelPresentation(label);
               return (
                 <div className="label-option-row" role="presentation" key={label}>
                   <button
@@ -173,8 +171,8 @@ export function LabelPicker({
                       type="button"
                       className="label-delete-button"
                       disabled={disabled || pendingLabel !== null}
-                      aria-label={text(`删除标签 ${presentation.name}`, `Delete label ${presentation.name}`)}
-                      title={text("删除标签", "Delete label")}
+                      aria-label={`Delete label ${presentation.name}`}
+                      title="Delete label"
                       onClick={() => void deleteLabel(label)}
                     >
                       <DeleteIcon color="currentColor" />
@@ -190,11 +188,11 @@ export function LabelPicker({
                 onClick={() => void createLabel()}
               >
                 <i style={{
-                  background: labelPresentation(normalizedSearch, language).tone
-                    ? labelPresentation(normalizedSearch, language).color
+                  background: labelPresentation(normalizedSearch).tone
+                    ? labelPresentation(normalizedSearch).color
                     : "transparent",
                 }} />
-                <span>{text(`创建 “${normalizedSearch}”`, `Create “${normalizedSearch}”`)}</span>
+                <span>{`Create “${normalizedSearch}”`}</span>
               </button>
             )}
           </div>

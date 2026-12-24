@@ -11,25 +11,9 @@ function executableFile(candidate) {
   }
 }
 
-function executableOnPath(env, platform) {
+function executableOnPath(env) {
   for (const directory of (env.PATH || "").split(path.delimiter)) {
     if (!directory) continue;
-    if (platform === "win32") {
-      const nativeExecutable = executableFile(path.join(directory, "codex.exe"));
-      if (nativeExecutable) return nativeExecutable;
-
-      const npmEntry = executableFile(path.join(
-        directory,
-        "node_modules",
-        "@openai",
-        "codex",
-        "bin",
-        "codex.js",
-      ));
-      if (npmEntry) return npmEntry;
-      continue;
-    }
-
     const executable = executableFile(path.join(directory, "codex"));
     if (executable) return executable;
   }
@@ -37,9 +21,6 @@ function executableOnPath(env, platform) {
 }
 
 export function codexExecutableInApp(appPath, platform = process.platform) {
-  if (platform === "win32") {
-    return path.win32.join(path.win32.dirname(appPath), "resources", "codex.exe");
-  }
   if (platform === "linux") return "/usr/lib/chatgpt/resources/codex";
   const bundledCli = executableFile(path.join(
     appPath, "Contents", "Resources", "codex-cli", "CodexCLI.app", "Contents", "MacOS", "codex",
@@ -62,7 +43,7 @@ export function resolveCodexExecutable({
     if (bundled) return bundled;
   }
 
-  const installedCli = executableOnPath(env, platform);
+  const installedCli = executableOnPath(env);
   if (installedCli) return installedCli;
 
   if (platform === "darwin") {

@@ -1,8 +1,9 @@
+import { locale } from "../i18n";
 import type { CSSProperties, DragEvent } from "react";
 import { useTaskCardDragPreview } from "../useTaskCardDragPreview";
 import type { ActorIdentity, Task, TaskDraft, TaskStatus } from "../types";
 import type { TaskCardPresentation, TaskConversationItem } from "../taskConversations";
-import { taskStatusLabel, useTaskboardI18n } from "../i18n";
+import { taskStatusLabel } from "../i18n";
 import type { OtherTaskTab } from "../issueBoardStatuses";
 import { LinearIcon } from "./LinearIcon";
 import { DeleteIcon, PlusIcon, RefreshIcon, StatusIcon } from "./SemanticIcons";
@@ -11,12 +12,11 @@ import { TaskCard } from "./TaskCard";
 function archivedDate(
   value: string | null,
   locale: string,
-  text: (chinese: string, english: string) => string,
 ) {
   if (!value) return "";
   const formatted = new Intl.DateTimeFormat(locale, { month: "numeric", day: "numeric" })
     .format(new Date(value));
-  return text(`${formatted}归档`, `Archived ${formatted}`);
+  return `Archived ${formatted}`;
 }
 
 interface ArchivedTaskCardProps {
@@ -34,19 +34,18 @@ function ArchivedTaskCard({
   onRestore,
   onDelete,
 }: ArchivedTaskCardProps) {
-  const { language, locale, text } = useTaskboardI18n();
   const displayIdentifier = task.externalKey ?? task.identifier;
   return (
     <article className={`task-card task-card-sidebar archived-task-card status-${task.status}`}>
       <div className="card-topline">
         <span className="task-identifier">ID: {displayIdentifier}</span>
-        <span className="archived-task-date">{archivedDate(task.archivedAt, locale, text)}</span>
+        <span className="archived-task-date">{archivedDate(task.archivedAt, locale)}</span>
       </div>
       <h3>{task.title}</h3>
       <div className="archived-task-footer">
         <span className="archived-task-status">
           <StatusIcon status={task.status} size={14} />
-          {taskStatusLabel(language, task.status)}
+          {taskStatusLabel(task.status)}
         </span>
         {task.source !== "jira" && (
           <>
@@ -57,13 +56,13 @@ function ArchivedTaskCard({
               onClick={() => onRestore(task)}
             >
               <RefreshIcon color="currentColor" />
-              {restoring ? text("恢复中…", "Restoring…") : text("恢复", "Restore")}
+              {restoring ? "Restoring…" : "Restore"}
             </button>
             <button
               className="archived-task-action archived-task-delete"
               type="button"
-              aria-label={text(`永久删除 ${displayIdentifier}`, `Permanently delete ${displayIdentifier}`)}
-              title={text("永久删除", "Delete permanently")}
+              aria-label={`Permanently delete ${displayIdentifier}`}
+              title="Delete permanently"
               disabled={busy}
               onClick={() => onDelete(task)}
             >
@@ -93,7 +92,6 @@ export function ArchivedTasksColumn({
   onRestore,
   onDelete,
 }: ArchivedTasksColumnProps) {
-  const { text } = useTaskboardI18n();
   return (
     <section className="board-column status-archived" aria-labelledby="column-archived">
       <header className="column-header">
@@ -102,7 +100,7 @@ export function ArchivedTasksColumn({
             <DeleteIcon color="var(--column-status-color)" size={14} />
           </span>
           <h2 id="column-archived">
-            {text("已归档", "Archived")}{tasks.length > 0 ? ` ${tasks.length}` : ""}
+            {"Archived"}{tasks.length > 0 ? ` ${tasks.length}` : ""}
           </h2>
         </div>
       </header>
@@ -120,8 +118,8 @@ export function ArchivedTasksColumn({
         {tasks.length === 0 && (
           <div className="column-empty">
             {hasActiveFilters
-              ? text("当前筛选下无匹配议题", "No issues match the current filters")
-              : text("没有已归档议题。", "There are no archived issues.")}
+              ? "No issues match the current filters"
+              : "There are no archived issues."}
           </div>
         )}
       </div>
@@ -200,11 +198,10 @@ export function OtherTasksPanel({
   onDrop,
   onOpenConversation,
 }: OtherTasksPanelProps) {
-  const { language, text } = useTaskboardI18n();
   const archived = activeTab === "archived";
   const activeLabel = archived
-    ? text("已归档", "Archived")
-    : taskStatusLabel(language, activeTab);
+    ? "Archived"
+    : taskStatusLabel(activeTab);
   const tasks = archived ? archivedTasks : tasksByStatus[activeTab];
   const { findDropBefore, clearDropPreview, updateDropPreview, leaveDropPreview, dropMarker } =
     useTaskCardDragPreview({ tasks, draggedTaskId, isDropTarget });
@@ -223,19 +220,19 @@ export function OtherTasksPanel({
     <aside
       className={`other-tasks-panel${open ? " is-open" : ""}`}
       id="other-tasks-panel"
-      aria-label={text("其他任务", "Other issues")}
+      aria-label="Other issues"
       aria-hidden={!open}
     >
       <div
         className="other-tasks-tabs"
         role="tablist"
-        aria-label={text("其他任务状态", "Other issue statuses")}
+        aria-label="Other issue statuses"
         style={{ "--other-task-tab-count": tabs.length } as CSSProperties}
       >
         {tabs.map((tab) => {
           const label = tab === "archived"
-            ? text("已归档", "Archived")
-            : taskStatusLabel(language, tab);
+            ? "Archived"
+            : taskStatusLabel(tab);
           const count = tab === "archived" ? archivedTasks.length : tasksByStatus[tab].length;
           const selected = tab === activeTab;
           return (
@@ -251,7 +248,7 @@ export function OtherTasksPanel({
               onClick={() => onTabChange(tab)}
             >
               <span className="other-tasks-tab-label">{label}</span>
-              <span className="other-tasks-tab-count" aria-label={text(`${count} 个议题`, `${count} issues`)}>
+              <span className="other-tasks-tab-count" aria-label={`${count} issues`}>
                 {count}
               </span>
             </button>
@@ -263,8 +260,8 @@ export function OtherTasksPanel({
         <button
           className="other-tasks-add"
           type="button"
-          aria-label={text(`在${activeLabel}中新建议题`, `Create issue in ${activeLabel}`)}
-          title={text(`添加到${activeLabel}`, `Add to ${activeLabel}`)}
+          aria-label={`Create issue in ${activeLabel}`}
+          title={`Add to ${activeLabel}`}
           onClick={() => onCreate(activeTab)}
         >
           <PlusIcon color="currentColor" size={11} />
@@ -333,14 +330,14 @@ export function OtherTasksPanel({
                 ? <DeleteIcon color="currentColor" />
                 : <LinearIcon name="panel" />}
             <strong>{hasActiveFilters
-              ? text("当前筛选下无匹配议题", "No issues match the current filters")
-              : text("暂无议题", "No issues")}</strong>
+              ? "No issues match the current filters"
+              : "No issues"}</strong>
             <span>
               {hasActiveFilters
-                ? text("搜索和筛选会同步作用于所有状态。", "Search and filters apply to every status.")
+                ? "Search and filters apply to every status."
                 : archived
-                  ? text("没有已归档议题。", "There are no archived issues.")
-                  : text(`没有${activeLabel}。`, `There are no issues in ${activeLabel}.`)}
+                  ? "There are no archived issues."
+                  : `There are no issues in ${activeLabel}.`}
             </span>
           </div>
         )}

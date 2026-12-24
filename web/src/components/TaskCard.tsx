@@ -1,3 +1,4 @@
+import { locale } from "../i18n";
 import { ChatActivityButton } from "./ChatActivity";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import remarkGfm from "remark-gfm";
@@ -13,7 +14,7 @@ import {
   type TaskPriority,
 } from "../types";
 import { labelPresentation } from "../labels";
-import { taskPriorityLabel, useTaskboardI18n } from "../i18n";
+import { taskPriorityLabel } from "../i18n";
 import { CODEX_AGENT_ACTOR, actorKey, assigneeTargetForActor } from "../actors";
 import type {
   TaskCardPresentation,
@@ -89,10 +90,10 @@ function calendarDate(value: string, locale: string) {
     .format(new Date(`${value}T12:00:00`));
 }
 
-function createdDate(value: string, locale: string, text: (chinese: string, english: string) => string) {
+function createdDate(value: string, locale: string) {
   const formatted = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" })
     .format(new Date(value));
-  return text(`${formatted}创建`, `Created ${formatted}`);
+  return `Created ${formatted}`;
 }
 
 function elapsedTime(startedAt: string | null, now: number) {
@@ -170,7 +171,6 @@ function ProcessingProgress({
 }: {
   presentation: TaskCardPresentation;
 }) {
-  const { text } = useTaskboardI18n();
   const { processing } = presentation;
   const hasProgress = processing.total !== null
     && processing.total > 0
@@ -179,7 +179,7 @@ function ProcessingProgress({
 
   const total = processing.total!;
   const completed = Math.max(0, Math.min(processing.completed!, total));
-  const label = text(`处理进度 ${completed}/${total}`, `Processing progress ${completed}/${total}`);
+  const label = `Processing progress ${completed}/${total}`;
 
   return (
     <div className="card-progress-row">
@@ -197,7 +197,6 @@ function ProcessingProgress({
 }
 
 function ProcessingLabel({ processing }: { processing: TaskCardPresentation["processing"] }) {
-  const { text } = useTaskboardI18n();
   const { running, startedAt } = processing;
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -210,8 +209,8 @@ function ProcessingLabel({ processing }: { processing: TaskCardPresentation["pro
   return (
     <span className="task-processing-label">
       {running
-        ? (elapsed ? text(`已处理 ${elapsed}...`, `Processing for ${elapsed}...`) : text("正在处理...", "Processing..."))
-        : text("暂停处理", "Processing paused")}
+        ? (elapsed ? `Processing for ${elapsed}...` : "Processing...")
+        : "Processing paused"}
     </span>
   );
 }
@@ -240,15 +239,11 @@ function ProcessingStatusRow({
 }
 
 function ParticipantAvatars({ participants }: { participants: ActorIdentity[] }) {
-  const { text } = useTaskboardI18n();
   if (participants.length === 0) return null;
   return (
     <span
       className="task-participants"
-      aria-label={text(
-        `参与人：${participants.map((participant) => participant.name).join("、")}`,
-        `Participants: ${participants.map((participant) => participant.name).join(", ")}`,
-      )}
+      aria-label={`Participants: ${participants.map((participant) => participant.name).join(", ")}`}
     >
       {participants.map((participant) => (
         <ActorAvatar
@@ -262,11 +257,10 @@ function ParticipantAvatars({ participants }: { participants: ActorIdentity[] })
 }
 
 function TaskLabels({ task }: { task: Task }) {
-  const { language } = useTaskboardI18n();
   return (
     <>
       {task.labels.slice(0, 2).map((label) => {
-        const presentation = labelPresentation(label, language);
+        const presentation = labelPresentation(label);
         return (
           <span className={`label-chip${presentation.tone ? ` label-chip-${presentation.tone}` : ""}`} key={label}>
             {presentation.tone && <i aria-hidden="true" />}
@@ -275,7 +269,7 @@ function TaskLabels({ task }: { task: Task }) {
         );
       })}
       {task.labels.length > 2 && (
-        <span className="label-more" title={task.labels.slice(2).map((label) => labelPresentation(label, language).name).join(", ")}>
+        <span className="label-more" title={task.labels.slice(2).map((label) => labelPresentation(label).name).join(", ")}>
           +{task.labels.length - 2}
         </span>
       )}
@@ -296,14 +290,13 @@ function PriorityControl({
   onOpenChange: (open: boolean) => void;
   onChange: (priority: TaskPriority) => void;
 }) {
-  const { language, text } = useTaskboardI18n();
   const displayIdentifier = task.externalKey ?? task.identifier;
   return (
     <TaskPropertyPicker
       value={task.priority}
       options={TASK_PRIORITIES.map((priority) => ({
         value: priority,
-        label: taskPriorityLabel(language, priority),
+        label: taskPriorityLabel(priority),
         icon: <PriorityIcon priority={priority} size={14} />,
         className: `priority-${priority}`,
       }))}
@@ -311,11 +304,8 @@ function PriorityControl({
       disabled={disabled}
       className="card-property-control"
       triggerClassName={`priority-chip priority-chip-${task.priority}`}
-      ariaLabel={text(`${displayIdentifier} 优先级`, `${displayIdentifier} priority`)}
-      title={text(
-        `优先级：${taskPriorityLabel(language, task.priority)}`,
-        `Priority: ${taskPriorityLabel(language, task.priority)}`,
-      )}
+      ariaLabel={`${displayIdentifier} priority`}
+      title={`Priority: ${taskPriorityLabel(task.priority)}`}
       onOpenChange={onOpenChange}
       onChange={onChange}
     />
@@ -331,15 +321,14 @@ function DueDateControl({
   disabled: boolean;
   onChange: (dueDate: string | null) => void;
 }) {
-  const { locale, text } = useTaskboardI18n();
   const displayIdentifier = task.externalKey ?? task.identifier;
   if (!task.dueDate) return null;
   return (
-    <label className="due-date-chip card-property-control" title={text(`截止日期 ${task.dueDate}`, `Due date ${task.dueDate}`)}>
+    <label className="due-date-chip card-property-control" title={`Due date ${task.dueDate}`}>
       <DueDateIcon color="currentColor" size={12} /> {calendarDate(task.dueDate, locale)}
       <input
         type="date"
-        aria-label={text(`${displayIdentifier} 截止日期`, `${displayIdentifier} due date`)}
+        aria-label={`${displayIdentifier} due date`}
         value={task.dueDate}
         disabled={disabled}
         onChange={(event) => onChange(event.target.value || null)}
@@ -365,7 +354,6 @@ function AssigneeControl({
   onOpenChange: (open: boolean) => void;
   onChange: (target: AssigneeTarget) => void;
 }) {
-  const { text } = useTaskboardI18n();
   const displayIdentifier = task.externalKey ?? task.identifier;
   const currentUserKey = actorKey(currentUser);
   const assignee = actorKey(task.assignee) === currentUserKey ? currentUser : task.assignee;
@@ -381,7 +369,7 @@ function AssigneeControl({
       value={actorKey(task.assignee)}
       options={options.map((actor) => ({
         value: actorKey(actor),
-        label: actorKey(actor) === currentUserKey ? text(`${actor.name}（我）`, `${actor.name} (me)`) : actor.name,
+        label: actorKey(actor) === currentUserKey ? `${actor.name} (me)` : actor.name,
         icon: <ActorAvatar actor={actor} className="task-property-assignee-avatar" />,
       }))}
       open={open}
@@ -389,8 +377,8 @@ function AssigneeControl({
       className="task-participants-control card-property-control"
       triggerClassName="task-assignee-trigger"
       triggerContent={<ParticipantAvatars participants={participants} />}
-      ariaLabel={text(`${displayIdentifier} 负责人`, `${displayIdentifier} assignee`)}
-      title={text(`负责人：${assignee.name}`, `Assignee: ${assignee.name}`)}
+      ariaLabel={`${displayIdentifier} assignee`}
+      title={`Assignee: ${assignee.name}`}
       onOpenChange={onOpenChange}
       onChange={(value) => {
         const selected = options.find((actor) => actorKey(actor) === value);
@@ -425,7 +413,6 @@ export function TaskCard({
   onDragEnd,
   onOpenConversation,
 }: TaskCardProps) {
-  const { locale, text } = useTaskboardI18n();
   const displayIdentifier = task.externalKey ?? task.identifier;
   const [propertyMenu, setPropertyMenu] = useState<"priority" | "labels" | "assignee" | null>(null);
   const [savingProperty, setSavingProperty] = useState<"priority" | "labels" | "dueDate" | "assignee" | null>(null);
@@ -487,7 +474,7 @@ export function TaskCard({
       <button
         className="task-card-open"
         type="button"
-        aria-label={text(`打开 ${displayIdentifier}: ${task.title}`, `Open ${displayIdentifier}: ${task.title}`)}
+        aria-label={`Open ${displayIdentifier}: ${task.title}`}
         onClick={() => onEdit(task)}
       />
 
@@ -495,13 +482,13 @@ export function TaskCard({
         <span className="card-reference">
           <span className="task-identifier">ID: {displayIdentifier}</span>
         </span>
-        {presentation.unread && <span className="task-unread-dot" aria-label={text("有未读更新", "Unread updates")} />}
+        {presentation.unread && <span className="task-unread-dot" aria-label="Unread updates" />}
         {task.status === "in_review" && onComplete && (
           <button
             className="task-card-complete"
             type="button"
-            aria-label={text(`完成 ${displayIdentifier}`, `Complete ${displayIdentifier}`)}
-            title={text("完成", "Complete")}
+            aria-label={`Complete ${displayIdentifier}`}
+            title="Complete"
             onClick={(event) => {
               event.stopPropagation();
               const card = event.currentTarget.closest<HTMLElement>(".task-card")!;
@@ -514,7 +501,7 @@ export function TaskCard({
             }}
           >
             <img src={completeIcon} alt="" aria-hidden="true" />
-            <span>{text("完成", "Complete")}</span>
+            <span>{"Complete"}</span>
           </button>
         )}
         {variant === "sidebar" && (
@@ -541,7 +528,7 @@ export function TaskCard({
       )}
 
       {showsProperties && (
-        <div className="card-properties" aria-label={text("议题属性", "Issue properties")}>
+        <div className="card-properties" aria-label="Issue properties">
           {projectName && (
             <span className="project-chip" title={projectName}>
               <ProjectIcon color="currentColor" />
@@ -614,7 +601,7 @@ export function TaskCard({
       )}
       {showCreatedAt && (
         <time className="task-card-created-at" dateTime={task.createdAt}>
-          {createdDate(task.createdAt, locale, text)}
+          {createdDate(task.createdAt, locale)}
         </time>
       )}
     </article>

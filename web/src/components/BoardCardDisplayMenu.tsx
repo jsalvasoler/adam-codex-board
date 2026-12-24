@@ -2,7 +2,7 @@ import { listenForOutsidePointerDown } from "../menuEvents";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { DragEvent } from "react";
 import { createPortal } from "react-dom";
-import { taskStatusLabel, useTaskboardI18n } from "../i18n";
+import { taskStatusLabel } from "../i18n";
 import {
   MAIN_STATUSES,
   SECONDARY_STATUSES,
@@ -43,7 +43,6 @@ export function BoardCardDisplayMenu({
   onChange,
   onReset,
 }: BoardCardDisplayMenuProps) {
-  const { language, text } = useTaskboardI18n();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -172,19 +171,19 @@ export function BoardCardDisplayMenu({
       ref={menuRef}
       className="project-automation-menu board-display-menu no-drag"
       role="dialog"
-      aria-label={text("显示设置", "Display settings")}
+      aria-label="Display settings"
       style={{ left: position.left, top: position.top, visibility: position.ready ? "visible" : "hidden" }}
     >
       <div className="project-automation-menu-heading">
-        <strong>{text("显示设置", "Display settings")}</strong>
+        <strong>{"Display settings"}</strong>
       </div>
       <div className="project-automation-switch">
-        <span>{text("封面", "Cover")}</span>
+        <span>{"Cover"}</span>
         <button
           type="button"
           className={"board-setting-switch" + (settings.cover ? " is-on" : "")}
           role="switch"
-          aria-label={text("显示封面", "Show cover")}
+          aria-label="Show cover"
           aria-checked={settings.cover}
           onClick={() => onChange({ ...settings, cover: !settings.cover })}
         >
@@ -192,12 +191,12 @@ export function BoardCardDisplayMenu({
         </button>
       </div>
       <div className="project-automation-switch">
-        <span>{text("正文", "Body")}</span>
+        <span>{"Body"}</span>
         <button
           type="button"
           className={"board-setting-switch" + (settings.body ? " is-on" : "")}
           role="switch"
-          aria-label={text("显示正文", "Show body")}
+          aria-label="Show body"
           aria-checked={settings.body}
           onClick={() => onChange({ ...settings, body: !settings.body })}
         >
@@ -205,12 +204,12 @@ export function BoardCardDisplayMenu({
         </button>
       </div>
       <div className="project-automation-switch">
-        <span>{text("创建时间", "Creation date")}</span>
+        <span>{"Creation date"}</span>
         <button
           type="button"
           className={"board-setting-switch" + (settings.createdAt ? " is-on" : "")}
           role="switch"
-          aria-label={text("显示创建时间", "Show creation date")}
+          aria-label="Show creation date"
           aria-checked={Boolean(settings.createdAt)}
           onClick={() => onChange({ ...settings, createdAt: !settings.createdAt })}
         >
@@ -226,7 +225,7 @@ export function BoardCardDisplayMenu({
           setDialogOpen(true);
         }}
       >
-        <span>{text("更多显示设置", "More display settings")}</span>
+        <span>{"More display settings"}</span>
         <span aria-hidden="true">›</span>
       </button>
     </div>,
@@ -247,12 +246,12 @@ export function BoardCardDisplayMenu({
         aria-labelledby="display-settings-title"
       >
         <header className="display-settings-header">
-          <h2 id="display-settings-title">{text("更多显示设置", "More display settings")}</h2>
+          <h2 id="display-settings-title">{"More display settings"}</h2>
           <button
             ref={closeRef}
             className="icon-button display-settings-close"
             type="button"
-            aria-label={text("关闭显示设置", "Close display settings")}
+            aria-label="Close display settings"
             onClick={closeDialog}
           >
             <LinearIcon name="close" />
@@ -261,9 +260,9 @@ export function BoardCardDisplayMenu({
 
         <div className="display-settings-columns">
           {([
-            ["main", text("正常显示", "Main board")],
-            ["sidebar", text("侧边栏显示", "Sidebar")],
-            ["hidden", text("隐藏", "Hidden")],
+            ["main", "Main board"],
+            ["sidebar", "Sidebar"],
+            ["hidden", "Hidden"],
           ] as const).map(([placement, label]) => (
             <section
               className={"display-settings-column" + (
@@ -320,10 +319,10 @@ export function BoardCardDisplayMenu({
                         ? <DeleteIcon color="var(--display-status-color)" size={15} />
                         : <StatusIcon status={status as TaskStatus} color="var(--display-status-color)" size={15} />}
                       <span>{status === "archived"
-                        ? text("已归档", "Archived")
+                        ? "Archived"
                         : status === "blocked"
-                          ? text("遇到阻碍（默认隐藏）", "Blocked (hidden by default)")
-                        : taskStatusLabel(language, status)}</span>
+                          ? "Blocked (hidden by default)"
+                        : taskStatusLabel(status)}</span>
                     </div>
                   );
                 })}
@@ -334,7 +333,7 @@ export function BoardCardDisplayMenu({
 
         <footer className="display-settings-footer">
           <button className="button secondary" type="button" onClick={onReset}>
-            {text("重置为默认", "Reset to default")}
+            {"Reset to default"}
           </button>
         </footer>
       </div>
@@ -350,10 +349,10 @@ export function BoardCardDisplayMenu({
           menuOpen || dialogOpen ? " is-open" : ""
         )}
         type="button"
-        aria-label={text("显示设置", "Display settings")}
+        aria-label="Display settings"
         aria-haspopup="dialog"
         aria-expanded={menuOpen}
-        title={text("显示设置", "Display settings")}
+        title="Display settings"
         onClick={() => {
           if (!menuOpen) setPosition({ left: 0, top: 0, ready: false });
           setMenuOpen((current) => !current);

@@ -1,3 +1,4 @@
+import { locale } from "../i18n";
 import type { TaskCardPresentation } from "../taskConversations";
 import { ChatActivityButton } from "./ChatActivity";
 import { agentPlatformLabel, sessionResumeCommand } from "../agentSessions";
@@ -34,8 +35,6 @@ import {
 import {
   taskPriorityLabel,
   taskStatusLabel,
-  useTaskboardI18n,
-  type TaskboardLanguage,
 } from "../i18n";
 import { TASK_PRIORITIES, TASK_STATUSES } from "../types";
 import type {
@@ -105,7 +104,7 @@ import copyIdIcon from "../assets/figma-taskboard/copy-id.svg";
 import copyLinkIcon from "../assets/figma-taskboard/copy-link.svg";
 import { DescriptionDocument } from "./DescriptionDocument";
 
-type TaskDetailError = string | readonly [string, string];
+type TaskDetailError = string;
 
 interface TaskDetailProps {
   projectOptions: { id: string; label: string }[];
@@ -152,15 +151,12 @@ interface TaskDetailProps {
 function messageFor(error: unknown): TaskDetailError {
   if (error instanceof ApiError) return error.message;
   if (error instanceof Error) return error.message;
-  return ["操作未完成，请重试。", "The action could not be completed. Try again."];
+  return "The action could not be completed. Try again.";
 }
 
 function issueMessageFor(error: unknown): TaskDetailError {
   if (error instanceof ApiError && error.code === "VERSION_CONFLICT") {
-    return [
-      "该议题已在其他位置更新，请刷新后重试。",
-      "This issue changed elsewhere. Refresh and try again.",
-    ];
+    return "This issue changed elsewhere. Refresh and try again.";
   }
   return messageFor(error);
 }
@@ -224,59 +220,56 @@ function contextValue(context: DevelopmentContext | null): string {
 
 function contextLabel(
   context: DevelopmentContext,
-  text: (chinese: string, english: string) => string,
 ): string {
   if (context.type === "branch") return context.branch;
   const folder = context.path.split(/[\\/]/).filter(Boolean).at(-1) ?? context.path;
-  return `${context.branch ?? text("分离 HEAD", "detached")} · ${folder}`;
+  return `${context.branch ?? "detached"} · ${folder}`;
 }
 
-const ACTIVITY_FIELD_LABELS: Record<string, readonly [string, string]> = {
-  projectId: ["项目", "project"],
-  title: ["标题", "title"],
-  description: ["描述", "description"],
-  status: ["状态", "status"],
-  priority: ["优先级", "priority"],
-  labels: ["标签", "labels"],
-  assignee: ["负责人", "assignee"],
-  developmentContext: ["开发上下文", "development context"],
-  startDate: ["开始日期", "start date"],
-  dueDate: ["截止日期", "due date"],
-  recurrence: ["重复", "recurrence"],
-  archivedAt: ["归档状态", "archive status"],
-  relation: ["关系", "relation"],
+const ACTIVITY_FIELD_LABELS: Record<string, string> = {
+  projectId: "project",
+  title: "title",
+  description: "description",
+  status: "status",
+  priority: "priority",
+  labels: "labels",
+  assignee: "assignee",
+  developmentContext: "development context",
+  startDate: "start date",
+  dueDate: "due date",
+  recurrence: "recurrence",
+  archivedAt: "archive status",
+  relation: "relation",
 };
 
-const RELATION_LABELS: Record<IssueRelationType, readonly [string, string]> = {
-  parent: ["父议题", "Parent issue"],
-  blocks: ["阻塞", "Blocks"],
-  blocked_by: ["阻塞于", "Blocked by"],
-  related: ["相关议题", "Related issue"],
+const RELATION_LABELS: Record<IssueRelationType, string> = {
+  parent: "Parent issue",
+  blocks: "Blocks",
+  blocked_by: "Blocked by",
+  related: "Related issue",
 };
 
 function activityValue(
   field: string,
   value: unknown,
-  language: TaskboardLanguage,
   locale: string,
-  text: (chinese: string, english: string) => string,
 ): string {
   if (field === "archivedAt") {
     return typeof value === "string"
-      ? text(`已归档（${exactTime(value, locale)}）`, `Archived (${exactTime(value, locale)})`)
-      : text("未归档", "Not archived");
+      ? `Archived (${exactTime(value, locale)})`
+      : "Not archived";
   }
-  if (value === null || value === "") return text("未设置", "Not set");
+  if (value === null || value === "") return "Not set";
   if (field === "status" && typeof value === "string" && value in STATUS_DETAILS) {
-    return taskStatusLabel(language, value as TaskStatus);
+    return taskStatusLabel(value as TaskStatus);
   }
   if (field === "priority" && typeof value === "string" && TASK_PRIORITIES.includes(value as TaskPriority)) {
-    return taskPriorityLabel(language, value as TaskPriority);
+    return taskPriorityLabel(value as TaskPriority);
   }
   if (field === "labels" && Array.isArray(value)) {
     return value.length > 0
-      ? value.join(language === "zh" ? "、" : ", ")
-      : text("无标签", "No labels");
+      ? value.join(", ")
+      : "No labels";
   }
   if (field === "assignee" && typeof value === "object") {
     const actor = value as ActorIdentity;
@@ -284,23 +277,20 @@ function activityValue(
   }
   if (field === "developmentContext" && typeof value === "object") {
     const context = value as { type: string; branch?: string | null; path?: string | null };
-    if (context.type === "branch") return context.branch ?? text("未设置", "Not set");
+    if (context.type === "branch") return context.branch ?? "Not set";
     const folder = context.path?.split(/[\\/]/).filter(Boolean).at(-1);
-    return `${context.branch ?? text("分离 HEAD", "detached")}${folder ? ` · ${folder}` : ""}`;
+    return `${context.branch ?? "detached"}${folder ? ` · ${folder}` : ""}`;
   }
   if (field === "recurrence" && typeof value === "object") {
     const recurrence = value as Recurrence;
-    const units: Record<Recurrence["unit"], readonly [string, string]> = {
-      day: ["天", "day"],
-      week: ["周", "week"],
-      month: ["月", "month"],
-      year: ["年", "year"],
+    const units: Record<Recurrence["unit"], string> = {
+      day: "day",
+      week: "week",
+      month: "month",
+      year: "year",
     };
-    const [chineseUnit, englishUnit] = units[recurrence.unit];
-    return text(
-      recurrence.interval === 1 ? `每${chineseUnit}` : `每 ${recurrence.interval} ${chineseUnit}`,
-      `Every ${recurrence.interval === 1 ? "" : `${recurrence.interval} `}${englishUnit}${recurrence.interval === 1 ? "" : "s"}`,
-    );
+    const unit = units[recurrence.unit];
+    return `Every ${recurrence.interval === 1 ? "" : `${recurrence.interval} `}${unit}${recurrence.interval === 1 ? "" : "s"}`;
   }
   if (field === "relation" && typeof value === "object") {
     const relation = value as {
@@ -309,10 +299,10 @@ function activityValue(
       externalKey?: string | null;
       title: string;
     };
-    const [chineseLabel, englishLabel] = RELATION_LABELS[relation.type];
-    return `${text(chineseLabel, englishLabel)} ${relation.externalKey ?? relation.identifier} · ${relation.title}`;
+    const label = RELATION_LABELS[relation.type];
+    return `${label} ${relation.externalKey ?? relation.identifier} · ${relation.title}`;
   }
-  if (Array.isArray(value)) return value.join(language === "zh" ? "、" : ", ");
+  if (Array.isArray(value)) return value.join(", ");
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
 }
@@ -358,7 +348,6 @@ function ConversationLink({
   onOpen?: () => void;
   onCopy: (text: string, announcement: string) => void;
 }) {
-  const { text } = useTaskboardI18n();
   const platform = agentPlatform ?? "codex";
   const label = agentPlatformLabel(platform);
   const command = sessionResumeCommand(platform, threadId);
@@ -374,29 +363,29 @@ function ConversationLink({
         <button
           className="issue-conversation-link"
           type="button"
-          title={text("查看对话", "View conversation")}
+          title="View conversation"
           onClick={onOpen}
         >
           <ConversationIcon color="currentColor" size={16} />
-          <strong>{text("查看对话", "View conversation")}</strong>
+          <strong>{"View conversation"}</strong>
         </button>
       )}
       <button
         className="issue-conversation-copy"
         type="button"
-        title={`${text("复制恢复命令（POSIX shell）", "Copy resume command (POSIX shell)")}: ${command}`}
+        title={`${"Copy resume command (POSIX shell)"}: ${command}`}
         aria-label={agentPlatform
-          ? text(`复制 ${label} 恢复命令`, `Copy ${label} resume command`)
+          ? `Copy ${label} resume command`
           : undefined}
         onClick={() => onCopy(
           command,
-          text(`${label} 恢复命令已复制。`, `${label} resume command copied.`),
+          `${label} resume command copied.`,
         )}
       >
         {agentPlatform
           ? <img src={copyIdIcon} width={16} height={16} alt="" />
           : <CodexResumeIcon />}
-        <span>{text("复制终端命令", "Copy terminal command")}</span>
+        <span>{"Copy terminal command"}</span>
       </button>
     </div>
   );
@@ -433,7 +422,6 @@ export function TaskDetail({
   openingThread,
   onError,
 }: TaskDetailProps) {
-  const { language, locale, text } = useTaskboardI18n();
   const [currentTask, setCurrentTask] = useState(task);
   const [title, setTitle] = useState(task.title);
   const [description, setDescription] = useState(task.description);
@@ -597,7 +585,7 @@ export function TaskDetail({
       if (event.data.type !== "taskboard:attachment-open-error") return;
       setAttachmentsError(typeof event.data.payload?.error === "string"
         ? event.data.payload.error
-        : ["无法打开附件，请重试。", "Could not open the attachment. Try again."]);
+        : "Could not open the attachment. Try again.");
     }
     window.addEventListener("message", receiveAttachmentOpenError);
     return () => window.removeEventListener("message", receiveAttachmentOpenError);
@@ -824,7 +812,7 @@ export function TaskDetail({
     const normalized = title.trim();
     if (!normalized) {
       setTitle(currentTask.title);
-      onError(["议题标题不能为空。", "Issue title cannot be empty."]);
+      onError("Issue title cannot be empty.");
       return;
     }
     if (normalized === currentTask.title) {
@@ -1105,19 +1093,19 @@ export function TaskDetail({
   return (
     <section
       className="issue-detail"
-      aria-label={text(`${displayIdentifier} 议题详情`, `${displayIdentifier} issue details`)}
+      aria-label={`${displayIdentifier} issue details`}
     >
       <div className="issue-detail-scroll">
         <div className="issue-detail-layout">
           <div className="issue-detail-main">
-            <article className="issue-editor" aria-label={text("议题内容", "Issue content")}>
+            <article className="issue-editor" aria-label="Issue content">
               <div className="issue-editor-content">
                 <textarea
                   ref={titleRef}
                   className="issue-title-input"
                   rows={1}
                   value={title}
-                  aria-label={text("议题标题", "Issue title")}
+                  aria-label="Issue title"
                   disabled={savingProperty === "title"}
                   onChange={(event) => {
                     setTitle(event.target.value.replace(/\n/g, ""));
@@ -1163,8 +1151,8 @@ export function TaskDetail({
                         projectId: currentTask.projectId,
                         surface: "issue-description",
                       }}
-                      placeholder={text("添加描述…", "Add description…")}
-                      ariaLabel={text("议题描述", "Issue description")}
+                      placeholder="Add description…"
+                      ariaLabel="Issue description"
                       disabled={savingProperty === "description"}
                       allowAttachments
                       onChange={setDescriptionSegments}
@@ -1186,8 +1174,8 @@ export function TaskDetail({
                       className="comment-attach-button issue-description-attach-button"
                       type="button"
                       disabled={savingProperty === "description"}
-                      aria-label={text("添加描述附件", "Add description attachments")}
-                      title={text("添加附件", "Add attachments")}
+                      aria-label="Add description attachments"
+                      title="Add attachments"
                       onClick={() => {
                         const input = attachmentInputRef.current;
                         if (!input) return;
@@ -1224,7 +1212,7 @@ export function TaskDetail({
                     className={`issue-description-read${descriptionDocument ? "" : " empty"}`}
                     role="button"
                     tabIndex={0}
-                    aria-label={text("编辑议题描述", "Edit issue description")}
+                    aria-label="Edit issue description"
                     onClick={(event) => {
                       if (event.target instanceof Element && event.target.closest("a, button, video")) return;
                       if (window.getSelection()?.isCollapsed === false) return;
@@ -1279,13 +1267,13 @@ export function TaskDetail({
                           onOpenAttachment={handleAttachmentDownload}
                           onCopyAttachmentPath={onCopy}
                         />
-                      : text("添加描述…", "Add description…")}
+                      : "Add description…"}
                   </div>
                 )}
                 {(currentTask.agentSession || currentTask.threadBinding || currentTask.legacyLocalThreadId) && (
                   <div
                     className="issue-conversation-list"
-                    aria-label={text("处理此议题的对话", "Conversations for this issue")}
+                    aria-label="Conversations for this issue"
                   >
                     {currentTask.agentSession && (
                       <ConversationLink
@@ -1308,9 +1296,7 @@ export function TaskDetail({
               </div>
               {attachmentsError && (
                 <div className="attachments-error" role="alert">
-                  {typeof attachmentsError === "string"
-                    ? attachmentsError
-                    : text(attachmentsError[0], attachmentsError[1])}
+                  {attachmentsError}
                 </div>
               )}
             </article>
@@ -1330,7 +1316,7 @@ export function TaskDetail({
 
             <section className="activity-section" aria-labelledby="activity-heading">
               <header className="activity-heading">
-                <h2 id="activity-heading">{text("活动", "Activity")}</h2>
+                <h2 id="activity-heading">{"Activity"}</h2>
                 <span>{activityTimeline.length}</span>
               </header>
 
@@ -1349,33 +1335,26 @@ export function TaskDetail({
                   </span>
                   <p>
                     <strong>{currentTask.creatorName}</strong>
-                    {text(" 创建了此议题", " created this issue")}
+                    {" created this issue"}
                     <time title={exactTime(currentTask.createdAt, locale)}>{relativeTime(currentTask.createdAt, locale)}</time>
                   </p>
                 </div>
 
                 {commentsLoading ? (
-                  <div className="comments-loading" aria-label={text("正在加载活动", "Loading activity")} aria-busy="true"><i /><i /></div>
+                  <div className="comments-loading" aria-label="Loading activity" aria-busy="true"><i /><i /></div>
                 ) : activityTimeline.map((item) => {
                   if (item.kind === "change") {
                     const { activity, change } = item;
-                    const fieldLabels = ACTIVITY_FIELD_LABELS[change.field];
-                    const fieldLabel = fieldLabels
-                      ? text(fieldLabels[0], fieldLabels[1])
-                      : change.field;
+                    const fieldLabel = ACTIVITY_FIELD_LABELS[change.field] ?? change.field;
                     const beforeValue = activityValue(
                       change.field,
                       change.before,
-                      language,
                       locale,
-                      text,
                     );
                     const afterValue = activityValue(
                       change.field,
                       change.after,
-                      language,
                       locale,
-                      text,
                     );
                     return (
                       <article
@@ -1393,26 +1372,19 @@ export function TaskDetail({
                           <strong>{activity.actorName}</strong>
                           {" "}
                           {change.field === "description" ? (
-                            <>{text("更新了描述", "updated the description")}</>
+                            <>{"updated the description"}</>
                           ) : change.field === "relation" && change.before === null ? (
-                            <>{text("添加了 ", "added ")}<span className="activity-change-value">{afterValue}</span></>
+                            <>{"added "}<span className="activity-change-value">{afterValue}</span></>
                           ) : change.field === "relation" && change.after === null ? (
-                            <>{text("移除了 ", "removed ")}<span className="activity-change-value">{beforeValue}</span></>
-                          ) : language === "zh" ? (
-                            <>
-                              将{fieldLabel}从
-                              <span className="activity-change-value">{beforeValue}</span>
-                              改为
-                              <span className="activity-change-value">{afterValue}</span>
-                            </>
-                          ) : (
+                            <>{"removed "}<span className="activity-change-value">{beforeValue}</span></>
+                          ) : ((
                             <>
                               {`changed ${fieldLabel} from `}
                               <span className="activity-change-value">{beforeValue}</span>
                               {" to "}
                               <span className="activity-change-value">{afterValue}</span>
                             </>
-                          )}
+                          ))}
                           <time title={exactTime(activity.createdAt, locale)}>{relativeTime(activity.createdAt, locale)}</time>
                         </p>
                       </article>
@@ -1446,12 +1418,9 @@ export function TaskDetail({
                         {comment.version > 1 && (
                           <span
                             className="comment-edited"
-                            title={text(
-                              `编辑于 ${exactTime(comment.updatedAt, locale)}`,
-                              `Edited ${exactTime(comment.updatedAt, locale)}`,
-                            )}
+                            title={`Edited ${exactTime(comment.updatedAt, locale)}`}
                           >
-                            {text("已编辑", "Edited")}
+                            {"Edited"}
                           </span>
                         )}
                         {editingId !== comment.id && (
@@ -1459,7 +1428,7 @@ export function TaskDetail({
                             <button
                               type="button"
                               className="comment-menu-trigger"
-                              aria-label={text("评论操作", "Comment actions")}
+                              aria-label="Comment actions"
                               aria-haspopup="menu"
                               aria-expanded={activeMenuId === comment.id}
                               onClick={() => setActiveMenuId((current) => current === comment.id ? null : comment.id)}
@@ -1475,7 +1444,7 @@ export function TaskDetail({
                                   onClick={(event) => beginEdit(comment, event.currentTarget)}
                                 >
                                   <EditIcon color="currentColor" />
-                                  {text("编辑评论", "Edit comment")}
+                                  {"Edit comment"}
                                 </button>
                                 <button
                                   type="button"
@@ -1484,7 +1453,7 @@ export function TaskDetail({
                                   onClick={() => { setPendingDelete(comment); setActiveMenuId(null); }}
                                 >
                                   <DeleteIcon color="currentColor" />
-                                  {text("删除评论", "Delete comment")}
+                                  {"Delete comment"}
                                 </button>
                               </div>
                             )}
@@ -1504,8 +1473,8 @@ export function TaskDetail({
                               projectId: currentTask.projectId,
                               surface: "comment",
                             }}
-                            placeholder={text("编辑评论", "Edit comment")}
-                            ariaLabel={text("编辑评论", "Edit comment")}
+                            placeholder="Edit comment"
+                            ariaLabel="Edit comment"
                             disabled={savingCommentId === comment.id}
                             allowAttachments
                             onChange={setEditingSegments}
@@ -1529,8 +1498,8 @@ export function TaskDetail({
                                 className="comment-attach-button"
                                 type="button"
                                 disabled={savingCommentId === comment.id}
-                                aria-label={text("添加评论附件", "Add comment attachments")}
-                                title={text("添加附件", "Add attachments")}
+                                aria-label="Add comment attachments"
+                                title="Add attachments"
                                 onClick={() => editCommentAttachmentInputRef.current?.click()}
                               >
                                 <AttachmentIcon color="currentColor" />
@@ -1555,7 +1524,7 @@ export function TaskDetail({
                                 disabled={savingCommentId === comment.id}
                                 onClick={endCommentEdit}
                               >
-                                {text("取消", "Cancel")}
+                                {"Cancel"}
                               </button>
                               <button
                                 className="button primary"
@@ -1564,8 +1533,8 @@ export function TaskDetail({
                                 onClick={() => void saveComment(comment)}
                               >
                                 {savingCommentId === comment.id
-                                  ? text("保存中…", "Saving…")
-                                  : text("保存", "Save")}
+                                  ? "Saving…"
+                                  : "Save"}
                               </button>
                             </div>
                           </div>
@@ -1613,9 +1582,7 @@ export function TaskDetail({
 
               {commentsError && (
                 <div className="comments-error" role="alert">
-                  {typeof commentsError === "string"
-                    ? commentsError
-                    : text(commentsError[0], commentsError[1])}
+                  {commentsError}
                 </div>
               )}
 
@@ -1638,8 +1605,8 @@ export function TaskDetail({
                     projectId: currentTask.projectId,
                     surface: "comment",
                   }}
-                  placeholder={text("留下评论…", "Leave a comment…")}
-                  ariaLabel={text("留下评论", "Leave a comment")}
+                  placeholder="Leave a comment…"
+                  ariaLabel="Leave a comment"
                   allowAttachments
                   onChange={setCommentSegments}
                   onError={setCommentsError}
@@ -1651,8 +1618,8 @@ export function TaskDetail({
                       className="comment-attach-button"
                       type="button"
                       disabled={submitting}
-                      aria-label={text("添加评论附件", "Add comment attachments")}
-                      title={text("添加附件", "Add attachments")}
+                      aria-label="Add comment attachments"
+                      title="Add attachments"
                       onClick={() => commentAttachmentInputRef.current?.click()}
                     >
                       <AttachmentIcon color="currentColor" />
@@ -1672,7 +1639,7 @@ export function TaskDetail({
                   </div>
                   <div>
                     {currentTask.status !== "todo" && <div className="comment-status-action">
-                      <span>{text("改变状态为-等待认领", "Change status to Todo")}</span>
+                      <span>{"Change status to Todo"}</span>
                       <button
                         type="button"
                         className={`board-setting-switch${changeStatusToTodo ? " is-on" : ""}`}
@@ -1693,7 +1660,7 @@ export function TaskDetail({
                         && commentInlineFiles.length === 0
                       ) || submitting}
                     >
-                      {submitting ? text("发布中…", "Posting…") : text("评论", "Comment")}
+                      {submitting ? "Posting…" : "Comment"}
                     </button>
                   </div>
                 </footer>
@@ -1701,7 +1668,7 @@ export function TaskDetail({
             </section>
           </div>
 
-          <aside className="issue-properties" aria-label={text("议题属性", "Issue properties")}>
+          <aside className="issue-properties" aria-label="Issue properties">
             <div className="detail-primary-actions">
               <button
                 className="detail-open-thread-action"
@@ -1711,8 +1678,8 @@ export function TaskDetail({
               >
                 <NewConversationIcon color="currentColor" />
                 <span>{openingThread
-                  ? text("正在打开…", "Opening…")
-                  : text("打开任务会话", "Open task conversation")}</span>
+                  ? "Opening…"
+                  : "Open task conversation"}</span>
               </button>
               <ChatActivityButton activity={linkedActivity} detail />
               {onLinkedChats && <button type="button" className="detail-copy-action" disabled={openingThread}
@@ -1729,23 +1696,20 @@ export function TaskDetail({
                   <span className="detail-copy-action-icon" aria-hidden="true">
                     <LinearIcon name="openExternal" />
                   </span>
-                  <span className="detail-copy-action-label">{text("打开 Jira", "Open Jira")}</span>
+                  <span className="detail-copy-action-label">{"Open Jira"}</span>
                 </a>
               )}
               <button
                 className="detail-copy-action"
                 type="button"
-                title={text(
-                  `复制议题 ID ${displayIdentifier}`,
-                  `Copy issue ID ${displayIdentifier}`,
-                )}
+                title={`Copy issue ID ${displayIdentifier}`}
                 onClick={() => onCopy(
                   displayIdentifier,
-                  text(`${displayIdentifier} 已复制。`, `${displayIdentifier} copied.`),
+                  `${displayIdentifier} copied.`,
                 )}
               >
                 <span className="detail-copy-action-icon" aria-hidden="true"><img src={copyIdIcon} alt="" /></span>
-                <span className="detail-copy-action-label">{text("复制 ID", "Copy ID")}</span>
+                <span className="detail-copy-action-label">{"Copy ID"}</span>
                 <span className="detail-copy-identifier">{displayIdentifier}</span>
               </button>
               <button
@@ -1757,19 +1721,19 @@ export function TaskDetail({
                     currentTask.projectId,
                     currentTask.identifier,
                   ).href,
-                  text("议题链接已复制。", "Issue link copied."),
+                  "Issue link copied.",
                 )}
               >
                 <span className="detail-copy-action-icon" aria-hidden="true"><img src={copyLinkIcon} alt="" /></span>
-                <span className="detail-copy-action-label">{text("复制链接", "Copy link")}</span>
+                <span className="detail-copy-action-label">{"Copy link"}</span>
               </button>
             </div>
-            <h2>{text("属性", "Properties")}</h2>
+            <h2>{"Properties"}</h2>
             {!onNewChat && <div className="detail-property-row">
-              <span className="detail-property-label">{text("项目", "Project")}</span>
+              <span className="detail-property-label">{"Project"}</span>
               <select
                 className="task-project-select"
-                aria-label={text("项目", "Project")}
+                aria-label="Project"
                 value={currentTask.projectId}
                 disabled={savingProperty === "project"}
                 onChange={(event) => event.target.value === "__create__"
@@ -1780,26 +1744,26 @@ export function TaskDetail({
                   <option value={currentTask.projectId}>{currentTask.projectId}</option>
                 )}
                 {projectOptions.map(project => <option key={project.id} value={project.id}>{project.label}</option>)}
-                <option value="__create__">{text("＋ 新建 Codex 本机项目…", "+ New local Codex project…")}</option>
+                <option value="__create__">{"+ New local Codex project…"}</option>
               </select>
             </div>}
             {creatingProject && (
               <form className="task-project-create" onSubmit={event => { event.preventDefault(); void createTaskProject(); }}>
-                <input autoFocus maxLength={120} aria-label={text("新项目名称", "New project name")} placeholder={text("项目名称", "Project name")}
+                <input autoFocus maxLength={120} aria-label="New project name" placeholder="Project name"
                   value={newProjectName} onChange={event => setNewProjectName(event.target.value)} disabled={savingProperty === "project"} />
-                <button type="submit" disabled={!newProjectName.trim() || savingProperty === "project"}>{text("创建并选择", "Create and select")}</button>
-                <button type="button" onClick={() => setCreatingProject(false)} disabled={savingProperty === "project"}>{text("取消", "Cancel")}</button>
+                <button type="submit" disabled={!newProjectName.trim() || savingProperty === "project"}>{"Create and select"}</button>
+                <button type="button" onClick={() => setCreatingProject(false)} disabled={savingProperty === "project"}>{"Cancel"}</button>
               </form>
             )}
-            {currentTask.threadBinding && <p className="task-project-note">{text("更换项目只移动任务，已有执行会话保持原绑定。", "Changing project moves the task; its existing execution conversation stays bound.")}</p>}
+            {currentTask.threadBinding && <p className="task-project-note">{"Changing project moves the task; its existing execution conversation stays bound."}</p>}
 
             <div className="detail-property-row">
-              <span className="detail-property-label">{text("状态", "Status")}</span>
+              <span className="detail-property-label">{"Status"}</span>
               <TaskPropertyPicker
                 value={currentTask.status}
                 options={TASK_STATUSES.map((status) => ({
                   value: status,
-                  label: taskStatusLabel(language, status),
+                  label: taskStatusLabel(status),
                   icon: <StatusIcon status={status} color="currentColor" size={14} />,
                 }))}
                 open={propertyMenu === "status"}
@@ -1812,22 +1776,22 @@ export function TaskDetail({
                       <StatusIcon status={currentTask.status} color="currentColor" size={14} />
                     </span>
                     <span className="task-property-trigger-label">
-                      {taskStatusLabel(language, currentTask.status)}
+                      {taskStatusLabel(currentTask.status)}
                     </span>
                   </>
                 )}
-                ariaLabel={text("状态", "Status")}
+                ariaLabel="Status"
                 onOpenChange={(open) => setPropertyMenu(open ? "status" : null)}
                 onChange={(status) => void saveTask({ status }, "status")}
               />
             </div>
             <div className="detail-property-row">
-              <span className="detail-property-label">{text("优先级", "Priority")}</span>
+              <span className="detail-property-label">{"Priority"}</span>
               <TaskPropertyPicker
                 value={currentTask.priority}
                 options={TASK_PRIORITIES.map((priority) => ({
                   value: priority,
-                  label: taskPriorityLabel(language, priority),
+                  label: taskPriorityLabel(priority),
                   icon: <PriorityIcon priority={priority} size={14} />,
                   className: `priority-${priority}`,
                 }))}
@@ -1835,19 +1799,19 @@ export function TaskDetail({
                 disabled={savingProperty === "priority"}
                 className="detail-property-picker"
                 triggerClassName="detail-property-trigger"
-                ariaLabel={text("优先级", "Priority")}
+                ariaLabel="Priority"
                 onOpenChange={(open) => setPropertyMenu(open ? "priority" : null)}
                 onChange={(priority) => void saveTask({ priority }, "priority")}
               />
             </div>
             <div className="detail-property-row assignee-property">
-              <span className="detail-property-label">{text("负责人", "Assignee")}</span>
+              <span className="detail-property-label">{"Assignee"}</span>
               <TaskPropertyPicker
                 value={actorKey(displayAssignee)}
                 options={assigneeOptions.map((actor) => ({
                   value: actorKey(actor),
                   label: actorKey(actor) === actorKey(currentUser)
-                    ? `${actor.name}${text("（我）", " (me)")}`
+                    ? `${actor.name}${" (me)"}`
                     : actor.name,
                   icon: <ActorAvatar actor={actor} className="task-property-assignee-avatar" />,
                 }))}
@@ -1855,7 +1819,7 @@ export function TaskDetail({
                 disabled={currentTask.source === "jira" || savingProperty === "assignee"}
                 className="detail-property-picker"
                 triggerClassName="detail-property-trigger"
-                ariaLabel={text("负责人", "Assignee")}
+                ariaLabel="Assignee"
                 onOpenChange={(open) => setPropertyMenu(open ? "assignee" : null)}
                 onChange={(value) => {
                   const selected = assigneeOptions.find((actor) => actorKey(actor) === value);
@@ -1870,7 +1834,7 @@ export function TaskDetail({
               <span className="detail-property-icon" aria-hidden="true">
                 <LabelIcon color="currentColor" size={14} />
               </span>
-              <span className="detail-property-label">{text("标签", "Labels")}</span>
+              <span className="detail-property-label">{"Labels"}</span>
               <LabelPicker
                 availableLabels={availableLabels}
                 selectedLabels={currentTask.labels}
@@ -1879,7 +1843,7 @@ export function TaskDetail({
                 className="detail-label-picker"
                 triggerClassName="detail-label-trigger"
                 showSelectedAsChips
-                placeholder={text("添加标签…", "Add labels…")}
+                placeholder="Add labels…"
                 onOpenChange={(open) => setPropertyMenu(open ? "labels" : null)}
                 onChange={(nextLabels) => void saveTask({ labels: nextLabels }, "labels")}
                 onCreateLabel={onCreateLabel}
@@ -1887,20 +1851,20 @@ export function TaskDetail({
               />
             </div>
             <div className="detail-property-row development-property">
-              <span className="detail-property-label">{text("开发上下文", "Development context")}</span>
+              <span className="detail-property-label">{"Development context"}</span>
               <TaskPropertyPicker
                 value={contextValue(currentTask.developmentContext)}
                 options={[
                   {
                     value: "",
                     label: developmentScanLoading
-                      ? text("正在扫描 Git…", "Scanning Git…")
-                      : text("未绑定", "Not linked"),
+                      ? "Scanning Git…"
+                      : "Not linked",
                     icon: <BranchIcon color="currentColor" size={14} />,
                   },
                   ...developmentOptions.map((context) => ({
                     value: contextValue(context),
-                    label: contextLabel(context, text),
+                    label: contextLabel(context),
                     icon: context.type === "branch"
                       ? <BranchIcon color="currentColor" size={14} />
                       : <LinearIcon name="folder" />,
@@ -1911,7 +1875,7 @@ export function TaskDetail({
                 className="detail-property-picker"
                 popoverClassName="development-context-popover"
                 triggerClassName="detail-property-trigger"
-                ariaLabel={text("开发上下文", "Development context")}
+                ariaLabel="Development context"
                 title={currentTask.developmentContext?.type === "worktree" ? currentTask.developmentContext.path : undefined}
                 onOpenChange={(open) => setPropertyMenu(open ? "development" : null)}
                 onChange={(value) => void saveTask({
@@ -1924,7 +1888,7 @@ export function TaskDetail({
               onClick={(event) => openDatePicker("startDate", event)}
             >
               <span className="detail-property-icon" aria-hidden="true"><DueDateIcon color="currentColor" size={14} /></span>
-              <span className="detail-property-label">{text("开始日期", "Start date")}</span>
+              <span className="detail-property-label">{"Start date"}</span>
               <input
                 type="date"
                 value={currentTask.startDate ?? ""}
@@ -1939,7 +1903,7 @@ export function TaskDetail({
               onClick={(event) => openDatePicker("dueDate", event)}
             >
               <span className="detail-property-icon" aria-hidden="true"><DueDateIcon color="currentColor" size={14} /></span>
-              <span className="detail-property-label">{text("截止日期", "Due date")}</span>
+              <span className="detail-property-label">{"Due date"}</span>
               <input
                 type="date"
                 value={currentTask.dueDate ?? ""}
@@ -1951,21 +1915,21 @@ export function TaskDetail({
               />
             </label>
             <div className="detail-property-row">
-              <span className="detail-property-label">{text("重复", "Recurrence")}</span>
+              <span className="detail-property-label">{"Recurrence"}</span>
               <TaskPropertyPicker
                 value={currentTask.recurrence?.unit ?? ""}
                 options={[
-                  { value: "", label: text("不重复", "Does not repeat"), icon: <RecurrenceIcon color="currentColor" size={14} /> },
-                  { value: "day", label: text("每天", "Daily"), icon: <RecurrenceIcon color="currentColor" size={14} /> },
-                  { value: "week", label: text("每周", "Weekly"), icon: <RecurrenceIcon color="currentColor" size={14} /> },
-                  { value: "month", label: text("每月", "Monthly"), icon: <RecurrenceIcon color="currentColor" size={14} /> },
-                  { value: "year", label: text("每年", "Yearly"), icon: <RecurrenceIcon color="currentColor" size={14} /> },
+                  { value: "", label: "Does not repeat", icon: <RecurrenceIcon color="currentColor" size={14} /> },
+                  { value: "day", label: "Daily", icon: <RecurrenceIcon color="currentColor" size={14} /> },
+                  { value: "week", label: "Weekly", icon: <RecurrenceIcon color="currentColor" size={14} /> },
+                  { value: "month", label: "Monthly", icon: <RecurrenceIcon color="currentColor" size={14} /> },
+                  { value: "year", label: "Yearly", icon: <RecurrenceIcon color="currentColor" size={14} /> },
                 ]}
                 open={propertyMenu === "recurrence"}
                 disabled={savingProperty === "recurrence"}
                 className="detail-property-picker"
                 triggerClassName="detail-property-trigger"
-                ariaLabel={text("重复", "Recurrence")}
+                ariaLabel="Recurrence"
                 onOpenChange={(open) => setPropertyMenu(open ? "recurrence" : null)}
                 onChange={(value) => {
                   const unit = value as Recurrence["unit"] | "";
@@ -1994,14 +1958,8 @@ export function TaskDetail({
               )}
             />
             <div className="detail-timestamps">
-              <span>{text(
-                `创建于 ${exactTime(currentTask.createdAt, locale)}`,
-                `Created ${exactTime(currentTask.createdAt, locale)}`,
-              )}</span>
-              {currentTask.updatedAt !== currentTask.createdAt && <span>{text(
-                `更新于 ${exactTime(currentTask.updatedAt, locale)}`,
-                `Updated ${exactTime(currentTask.updatedAt, locale)}`,
-              )}</span>}
+              <span>{`Created ${exactTime(currentTask.createdAt, locale)}`}</span>
+              {currentTask.updatedAt !== currentTask.createdAt && <span>{`Updated ${exactTime(currentTask.updatedAt, locale)}`}</span>}
             </div>
           </aside>
         </div>
@@ -2012,11 +1970,11 @@ export function TaskDetail({
           if (event.target === event.currentTarget && !deleting) setPendingDelete(null);
         }}>
           <div className="delete-dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-comment-title">
-            <h2 id="delete-comment-title">{text("删除这条评论？", "Delete this comment?")}</h2>
-            <p>{text("此操作无法撤销。", "This action cannot be undone.")}</p>
+            <h2 id="delete-comment-title">{"Delete this comment?"}</h2>
+            <p>{"This action cannot be undone."}</p>
             <div>
-              <button className="button secondary" type="button" disabled={deleting} onClick={() => setPendingDelete(null)}>{text("取消", "Cancel")}</button>
-              <button className="button danger" type="button" disabled={deleting} onClick={() => void confirmDelete()}>{deleting ? text("删除中…", "Deleting…") : text("删除评论", "Delete comment")}</button>
+              <button className="button secondary" type="button" disabled={deleting} onClick={() => setPendingDelete(null)}>{"Cancel"}</button>
+              <button className="button danger" type="button" disabled={deleting} onClick={() => void confirmDelete()}>{deleting ? "Deleting…" : "Delete comment"}</button>
             </div>
           </div>
         </div>

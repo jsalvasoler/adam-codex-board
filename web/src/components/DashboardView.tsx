@@ -1,3 +1,4 @@
+import { locale } from "../i18n";
 import codexAgentLogo from "../assets/codex-agent-logo.png";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -6,7 +7,7 @@ import dueDoneIcon from "../assets/figma-taskboard/dashboard-due-done.svg";
 import dueEditIcon from "../assets/figma-taskboard/dashboard-due-edit.svg";
 import processingAnimation from "../assets/figma-taskboard/loading-16.svg";
 import { getProjectSummary } from "../api";
-import { taskPriorityLabel, taskStatusLabel, useTaskboardI18n } from "../i18n";
+import { taskPriorityLabel, taskStatusLabel } from "../i18n";
 import { labelPresentation } from "../labels";
 import { actorKey } from "../actors";
 import type {
@@ -211,7 +212,6 @@ function DashboardSummary({
   summary: string;
   summaryReady: boolean;
 }) {
-  const { text } = useTaskboardI18n();
   const [displayedSummary, setDisplayedSummary] = useState("");
   const [summaryTyping, setSummaryTyping] = useState(true);
   const [animateSummaryOnMount] = useState(animateSummary);
@@ -268,11 +268,11 @@ function DashboardSummary({
   }, [animateSummaryOnMount, projectId, summary, summaryReady]);
 
   return (
-    <section className="dashboard-codex-summary" aria-label={text("Codex 项目总结", "Codex project summary")}>
+    <section className="dashboard-codex-summary" aria-label="Codex project summary">
       <div className="dashboard-summary-bubble">
         <p
           className={summaryTyping ? "is-typing" : undefined}
-          aria-label={summaryReady ? summary : text("Codex 正在整理项目总结", "Codex is preparing the project summary")}
+          aria-label={summaryReady ? summary : "Codex is preparing the project summary"}
         >{displayedSummary}</p>
       </div>
       <img className="dashboard-codex-mark" src={codexAgentLogo} alt="" aria-hidden="true" />
@@ -284,7 +284,6 @@ function DashboardProgressChart({ progressData, todayValue }: {
   progressData: ReturnType<typeof buildProgressData>;
   todayValue: number;
 }) {
-  const { locale, text } = useTaskboardI18n();
   const [progressHoverIndex, setProgressHoverIndex] = useState<number | null>(null);
   const rangeEnd = new Date(todayValue);
   rangeEnd.setMonth(rangeEnd.getMonth() + 3);
@@ -339,12 +338,12 @@ function DashboardProgressChart({ progressData, todayValue }: {
     <section className="dashboard-panel dashboard-tertiary-panel dashboard-progress-panel">
       <header className="dashboard-progress-header">
         <div className="dashboard-progress-title">
-          <span>{text("累计进度", "Cumulative progress")}</span>
+          <span>{"Cumulative progress"}</span>
         </div>
         <div className="dashboard-progress-legend">
-          <span className="tone-scope"><i />{text("范围", "Scope")} <strong>{progressData.scope}</strong></span>
-          <span className="tone-started"><i />{text("已开始", "Started")} <strong>{progressData.started}</strong></span>
-          <span className="tone-completed"><i />{text("已完成", "Completed")} <strong>{progressData.completed}</strong></span>
+          <span className="tone-scope"><i />{"Scope"} <strong>{progressData.scope}</strong></span>
+          <span className="tone-started"><i />{"Started"} <strong>{progressData.started}</strong></span>
+          <span className="tone-completed"><i />{"Completed"} <strong>{progressData.completed}</strong></span>
         </div>
       </header>
       <div className="dashboard-progress-body">
@@ -352,10 +351,7 @@ function DashboardProgressChart({ progressData, todayValue }: {
           className="dashboard-progress-chart"
           viewBox="0 0 426 272"
           role="img"
-          aria-label={text(
-            `项目累计进度：范围 ${progressData.scope}，已开始 ${progressData.started}，已完成 ${progressData.completed}`,
-            `Cumulative project progress: scope ${progressData.scope}, started ${progressData.started}, completed ${progressData.completed}`,
-          )}
+          aria-label={`Cumulative project progress: scope ${progressData.scope}, started ${progressData.started}, completed ${progressData.completed}`}
         >
           <defs>
             <linearGradient id="dashboard-progress-area" x1="0" y1="0" x2="0" y2="1">
@@ -443,9 +439,9 @@ function DashboardProgressChart({ progressData, todayValue }: {
                 <text className="dashboard-progress-tooltip-date" x="12" y="20">
                   {chartDate(hoveredProgressPoint.timestamp, locale)}
                 </text>
-                <text x="12" y="40">{text("范围", "Scope")} {hoveredProgressPoint.scope}</text>
-                <text x="12" y="58">{text("已开始", "Started")} {Math.max(0, hoveredProgressPoint.started - hoveredProgressPoint.completed)}</text>
-                <text x="88" y="58">{text("已完成", "Completed")} {hoveredProgressPoint.completed}</text>
+                <text x="12" y="40">{"Scope"} {hoveredProgressPoint.scope}</text>
+                <text x="12" y="58">{"Started"} {Math.max(0, hoveredProgressPoint.started - hoveredProgressPoint.completed)}</text>
+                <text x="88" y="58">{"Completed"} {hoveredProgressPoint.completed}</text>
                 <text className="dashboard-progress-tooltip-delta" x="88" y="40">
                   Δ {hoveredProgressPoint.scope - (progressChart.points[Math.max(0, progressHoverIndex! - 1)]?.scope ?? hoveredProgressPoint.scope)}
                 </text>
@@ -465,10 +461,7 @@ function DashboardProgressChart({ progressData, todayValue }: {
                 fill="transparent"
                 role="button"
                 tabIndex={0}
-                aria-label={text(
-                  `${chartDate(point.timestamp, locale)}：范围 ${point.scope}，已开始 ${Math.max(0, point.started - point.completed)}，已完成 ${point.completed}`,
-                  `${chartDate(point.timestamp, locale)}: scope ${point.scope}, started ${Math.max(0, point.started - point.completed)}, completed ${point.completed}`,
-                )}
+                aria-label={`${chartDate(point.timestamp, locale)}: scope ${point.scope}, started ${Math.max(0, point.started - point.completed)}, completed ${point.completed}`}
                 onMouseEnter={() => setProgressHoverIndex(index)}
                 onMouseLeave={() => setProgressHoverIndex(null)}
                 onFocus={() => setProgressHoverIndex(index)}
@@ -509,7 +502,6 @@ export function DashboardView({
   onOpenTask,
   onOpenConversation,
 }: DashboardViewProps) {
-  const { language, locale, text } = useTaskboardI18n();
   const [projectSummary, setProjectSummary] = useState<ProjectSummary | null>(null);
   const [summaryLoadFailed, setSummaryLoadFailed] = useState(false);
   useEffect(() => {
@@ -581,7 +573,7 @@ export function DashboardView({
 
     const priorityCounts = PRIORITIES.map((priority) => ({
       priority,
-      label: taskPriorityLabel(language, priority),
+      label: taskPriorityLabel(priority),
       count: tasks.filter((task) => task.priority === priority).length,
     }));
 
@@ -596,7 +588,7 @@ export function DashboardView({
         label,
         count,
         sortName: labelPresentation(label).name,
-        presentation: labelPresentation(label, language),
+        presentation: labelPresentation(label),
       }))
       .sort((left, right) => (
         right.count - left.count
@@ -613,8 +605,8 @@ export function DashboardView({
             label: "__other__",
             count: labelCounts.slice(11).reduce((total, item) => total + item.count, 0),
             presentation: {
-              ...labelPresentation("其他"),
-              name: text(`其他（${labelCounts.length - 11}个）`, `Other (${labelCounts.length - 11})`),
+              ...labelPresentation("Other"),
+              name: `Other (${labelCounts.length - 11})`,
             },
           },
         ]
@@ -662,23 +654,23 @@ export function DashboardView({
 
     const metrics = [
       {
-        label: taskStatusLabel(language, "in_progress"),
+        label: taskStatusLabel("in_progress"),
         value: tasks.filter((task) => task.status === "in_progress").length,
         tone: "progress",
       },
       {
-        label: taskStatusLabel(language, "in_review"),
+        label: taskStatusLabel("in_review"),
         value: tasks.filter((task) => task.status === "in_review").length,
         tone: "review",
       },
       {
-        label: taskStatusLabel(language, "blocked"),
+        label: taskStatusLabel("blocked"),
         value: tasks.filter((task) => task.status === "blocked").length,
         tone: "blocked",
       },
-      { label: text("已逾期", "Overdue"), value: overdueTasks.length, tone: "overdue" },
+      { label: "Overdue", value: overdueTasks.length, tone: "overdue" },
       {
-        label: taskStatusLabel(language, "backlog"),
+        label: taskStatusLabel("backlog"),
         value: tasks.filter((task) => task.status === "backlog").length,
         tone: "backlog",
       },
@@ -690,7 +682,7 @@ export function DashboardView({
       visibleLabelCounts, maximumVisibleLabelCount, contributionWeeks, contributionMaximum,
       contributionDateFormatter, monthMarkers, metrics,
     };
-  }, [language, locale, tasks, text, todayValue]);
+  }, [locale, tasks, todayValue]);
 
   const progressData = useMemo(() => {
     const aggregateCreatedAt = isAllProjects
@@ -720,28 +712,19 @@ export function DashboardView({
     .slice(0, 5), [activeTasks, presentations]);
 
   const summaryBody = isAllProjects
-    ? text(
-        `所有项目共有 ${tasks.length} 个议题，${completedTasks.length} 个已完成，${activeTasks.length} 个尚未结束；当前 ${tasks.filter((task) => task.status === "blocked").length} 个遇到阻碍，${overdueTasks.length} 个已逾期。`,
-        `Across all projects, ${tasks.length} issues are tracked: ${completedTasks.length} completed and ${activeTasks.length} still open; ${tasks.filter((task) => task.status === "blocked").length} are blocked and ${overdueTasks.length} overdue.`,
-      )
+    ? `Across all projects, ${tasks.length} issues are tracked: ${completedTasks.length} completed and ${activeTasks.length} still open; ${tasks.filter((task) => task.status === "blocked").length} are blocked and ${overdueTasks.length} overdue.`
     : projectSummary?.summary
       ?? (projectSummary?.refreshing
-        ? text(
-            "Codex 正在整理当前项目的进展、风险和下一步重点…",
-            "Codex is reviewing the project's progress, risks, and next steps…",
-          )
+        ? "Codex is reviewing the project's progress, risks, and next steps…"
         : summaryLoadFailed || projectSummary?.error
-          ? text("Codex 暂时无法生成项目总结。", "Codex cannot generate the project summary now.")
-          : text(
-              "Codex 正在整理当前项目的进展、风险和下一步重点…",
-              "Codex is reviewing the project's progress, risks, and next steps…",
-            ));
+          ? "Codex cannot generate the project summary now."
+          : "Codex is reviewing the project's progress, risks, and next steps…");
   const hour = new Date().getHours();
   const greeting = hour < 12
-    ? text("上午好", "Good morning")
+    ? "Good morning"
     : hour < 18
-      ? text("下午好", "Good afternoon")
-      : text("晚上好", "Good evening");
+      ? "Good afternoon"
+      : "Good evening";
   const summaryDate = new Intl.DateTimeFormat(locale, { month: "long", day: "numeric" }).format(today);
   const summary = `${greeting}, ${currentUser.name}. Today is ${summaryDate}. ${summaryBody}`;
   const summaryReady = isAllProjects || projectSummary !== null || summaryLoadFailed;
@@ -751,17 +734,12 @@ export function DashboardView({
       <div className="dashboard-content">
         <div className="dashboard-overview">
           <header className="dashboard-heading">
-            <h1>{text("项目完成度", "Project completion")}</h1>
+            <h1>{"Project completion"}</h1>
             <div className="dashboard-hero-value">
               <strong>{projectCompletion.percentage}%</strong>
-              <span>{text(
-                projectCompletion.parentCount > 0
-                  ? `${projectCompletion.completedParents}/${projectCompletion.parentCount} 个顶层议题完成 · ${completedTasks.length} 个议题已完成`
-                  : "暂无可计算的议题",
-                projectCompletion.parentCount > 0
+              <span>{(projectCompletion.parentCount > 0
                   ? `${projectCompletion.completedParents}/${projectCompletion.parentCount} top-level issues complete · ${completedTasks.length} issues complete`
-                  : "No issues to calculate",
-              )}</span>
+                  : "No issues to calculate")}</span>
             </div>
           </header>
 
@@ -793,12 +771,12 @@ export function DashboardView({
         </div>
 
         <div className="dashboard-analysis-heading">
-          <h2>{text("项目分析", "Project analysis")}</h2>
+          <h2>{"Project analysis"}</h2>
         </div>
 
         <div className="dashboard-grid">
           <section className="dashboard-panel dashboard-primary-panel dashboard-priority-panel">
-            <header><span>{text("优先级", "Priority")}</span></header>
+            <header><span>{"Priority"}</span></header>
             <div className="dashboard-priority-list">
               {priorityCounts.map((item) => (
                 <div className={`dashboard-priority-row priority-${item.priority}`} key={item.priority}>
@@ -816,7 +794,7 @@ export function DashboardView({
           </section>
 
           <section className="dashboard-panel dashboard-primary-panel dashboard-attention-panel">
-            <header><span>{text("需要关注（未读、阻塞）", "Needs attention (unread, blocked)")}</span></header>
+            <header><span>{"Needs attention (unread, blocked)"}</span></header>
             <div className="dashboard-task-list">
               {attentionItems.length ? attentionItems.map((task) => (
                 <button
@@ -832,13 +810,13 @@ export function DashboardView({
                   <small>ID: {task.externalKey ?? task.identifier}</small>
                 </button>
               )) : (
-                <div className="dashboard-empty">{text("当前没有需要关注的议题", "No issues need attention")}</div>
+                <div className="dashboard-empty">{"No issues need attention"}</div>
               )}
             </div>
           </section>
 
           <section className="dashboard-panel dashboard-primary-panel dashboard-running-panel">
-            <header><span>{text("运行中对话", "Active conversations")}</span></header>
+            <header><span>{"Active conversations"}</span></header>
             <div className="dashboard-task-list">
               {runningTasks.length ? runningTasks.map((task) => (
                 <article
@@ -860,7 +838,7 @@ export function DashboardView({
                   <div className="dashboard-running-footer">
                     <span className="task-processing is-running">
                       <img className="task-processing-glyph" src={processingAnimation} alt="" aria-hidden="true" />
-                      <span className="task-processing-label">{text("正在处理…", "Processing…")}</span>
+                      <span className="task-processing-label">{"Processing…"}</span>
                     </span>
                     <TaskConversationMenu
                       conversations={presentations[task.id].conversations}
@@ -869,13 +847,13 @@ export function DashboardView({
                   </div>
                 </article>
               )) : (
-                <div className="dashboard-empty">{text("当前没有运行中的对话", "No active conversations")}</div>
+                <div className="dashboard-empty">{"No active conversations"}</div>
               )}
             </div>
           </section>
 
           <section className="dashboard-panel dashboard-secondary-panel dashboard-role-panel">
-            <header><span>{text("角色贡献", "Role contributions")}</span><b>{roleContributions.length}</b></header>
+            <header><span>{"Role contributions"}</span><b>{roleContributions.length}</b></header>
             {roleContributions.length ? (
               <div className="dashboard-role-body">
                 <div className="dashboard-role-stack" aria-hidden="true">
@@ -893,10 +871,7 @@ export function DashboardView({
                       <ActorAvatar actor={actorKey(item.actor) === actorKey(currentUser) ? currentUser : item.actor} />
                       <span className="dashboard-role-copy">
                         <strong>{item.actor.name}</strong>
-                        <small>{text(
-                          `${item.count} 个已完成议题`,
-                          `${item.count} completed ${item.count === 1 ? "issue" : "issues"}`,
-                        )}</small>
+                        <small>{`${item.count} completed ${item.count === 1 ? "issue" : "issues"}`}</small>
                       </span>
                       <span className={`dashboard-role-share tone-${index % 5}`}>
                         {Math.round((item.count / completedTotal) * 100)}%
@@ -906,12 +881,12 @@ export function DashboardView({
                 </div>
               </div>
             ) : (
-              <div className="dashboard-empty">{text("当前没有角色数据", "No role data")}</div>
+              <div className="dashboard-empty">{"No role data"}</div>
             )}
           </section>
 
           <section className="dashboard-panel dashboard-secondary-panel dashboard-contribution-panel">
-            <header><span>{text("贡献图", "Contribution chart")}</span></header>
+            <header><span>{"Contribution chart"}</span></header>
             <div className="dashboard-contribution-body">
               <div className="dashboard-contribution-chart">
                 <div className="dashboard-contribution-months" aria-hidden="true">
@@ -926,11 +901,11 @@ export function DashboardView({
                 </div>
                 <div className="dashboard-contribution-main">
                   <div className="dashboard-contribution-weekdays" aria-hidden="true">
-                    <span style={{ gridRow: 2 }}>{text("一", "M")}</span>
-                    <span style={{ gridRow: 4 }}>{text("三", "W")}</span>
-                    <span style={{ gridRow: 6 }}>{text("五", "F")}</span>
+                    <span style={{ gridRow: 2 }}>{"M"}</span>
+                    <span style={{ gridRow: 4 }}>{"W"}</span>
+                    <span style={{ gridRow: 6 }}>{"F"}</span>
                   </div>
-                  <div className="dashboard-contribution-grid" aria-label={text("过去一年议题贡献图", "Issue contributions over the past year")}>
+                  <div className="dashboard-contribution-grid" aria-label="Issue contributions over the past year">
                     {contributionWeeks.flat().map((day) => {
                       const level = day.count === 0
                         ? 0
@@ -938,29 +913,26 @@ export function DashboardView({
                       return (
                         <span
                           className={`dashboard-contribution-cell level-${level}${day.future ? " is-future" : ""}`}
-                          title={day.future ? undefined : text(
-                            `${contributionDateFormatter.format(day.date)} · ${day.count} 个议题更新`,
-                            `${contributionDateFormatter.format(day.date)} · ${day.count} issue ${day.count === 1 ? "update" : "updates"}`,
-                          )}
+                          title={day.future ? undefined : `${contributionDateFormatter.format(day.date)} · ${day.count} issue ${day.count === 1 ? "update" : "updates"}`}
                           key={day.key}
                         />
                       );
                     })}
                   </div>
                 </div>
-                <div className="dashboard-contribution-legend" aria-label={text("贡献强度图例", "Contribution intensity legend")}>
-                  <span>{text("少", "Less")}</span>
+                <div className="dashboard-contribution-legend" aria-label="Contribution intensity legend">
+                  <span>{"Less"}</span>
                   {[0, 1, 2, 3, 4].map((level) => (
                     <i className={`dashboard-contribution-cell level-${level}`} key={level} />
                   ))}
-                  <span>{text("多", "More")}</span>
+                  <span>{"More"}</span>
                 </div>
               </div>
             </div>
           </section>
 
           <section className="dashboard-panel dashboard-tertiary-panel dashboard-upcoming-panel">
-            <header><span>{text("即将到期", "Due soon")}</span></header>
+            <header><span>{"Due soon"}</span></header>
             <div className="dashboard-task-list">
               {upcomingTasks.length ? upcomingTasks.map((task) => (
                 <button
@@ -978,13 +950,13 @@ export function DashboardView({
                   <time>ID: {task.externalKey ?? task.identifier} | {shortDate(task.dueDate!, locale)}</time>
                 </button>
               )) : (
-                <div className="dashboard-empty">{text("近期没有到期议题", "No issues are due soon")}</div>
+                <div className="dashboard-empty">{"No issues are due soon"}</div>
               )}
             </div>
           </section>
 
           <section className="dashboard-panel dashboard-tertiary-panel dashboard-label-panel">
-            <header><span>{text("标签分布", "Label distribution")} {Math.min(12, labelCounts.length)}</span></header>
+            <header><span>{"Label distribution"} {Math.min(12, labelCounts.length)}</span></header>
             {visibleLabelCounts.length ? (
               <div className="dashboard-label-chart">
                 {visibleLabelCounts.map((item) => (
@@ -1002,7 +974,7 @@ export function DashboardView({
                 ))}
               </div>
             ) : (
-              <div className="dashboard-empty">{text("当前没有标签数据", "No label data")}</div>
+              <div className="dashboard-empty">{"No label data"}</div>
             )}
           </section>
 

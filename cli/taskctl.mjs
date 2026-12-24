@@ -1,11 +1,9 @@
 #!/usr/bin/env node
 
-import { execFile, spawn } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 
 import { parseAgentSession } from "../shared/task-input.mjs";
 import { normalizeCloudUrl } from "../server/cloud-config.mjs";
@@ -19,7 +17,6 @@ import {
 export const SCHEMA_VERSION = 2;
 export const DEFAULT_API_URL = "http://127.0.0.1:47823";
 
-const execFileAsync = promisify(execFile);
 
 const sourceRuntimeFile = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -142,7 +139,7 @@ Commands:
   attachment upload --file PATH (--task ISSUE_ID | --comment COMMENT_ID)
 
 Global options:
-  --runtime-file FILE  Use an explicit launcher runtime descriptor
+  --runtime-file FILE  Use an explicit board runtime descriptor
   --json               Make the JSON output contract explicit
   --help               Show help for a supported command level
 
@@ -508,12 +505,8 @@ async function execute(parsed, overrides) {
 
 function createApiClient(overrides, {
   url: explicitBaseUrl,
-  windowsTransport = false,
 } = {}) {
-  const fetchImplementation = overrides.fetch
-    ?? (windowsTransport
-      ? (url, init) => fetchThroughWindows(url, init, overrides)
-      : globalThis.fetch);
+  const fetchImplementation = overrides.fetch ?? globalThis.fetch;
   if (typeof fetchImplementation !== "function") {
     throw new TaskctlError("fetch is not available", {
       code: "CLIENT_UNAVAILABLE",
@@ -965,7 +958,7 @@ function threadBindingFromOptions(options) {
   ) {
     throw usageError("--binding-codex-host-id does not match the project kind");
   }
-  if (!path.posix.isAbsolute(workspacePath) && !path.win32.isAbsolute(workspacePath)) {
+  if (!path.posix.isAbsolute(workspacePath)) {
     throw usageError("--binding-workspace-path must be absolute");
   }
   return { threadId, codexProjectId, codexProjectKind, codexHostId, workspacePath };
@@ -1238,172 +1231,35 @@ function resolveApiUrl(baseUrl, pathname) {
 
 async function resolveTaskboardBaseUrl(env, overrides) {
   if (env.CODEX_TASKBOARD_URL !== undefined) {
-    return { url: env.CODEX_TASKBOARD_URL, windowsTransport: false };
+    return { url: env.CODEX_TASKBOARD_URL };
   }
   const configuredDescriptorPath = env.CODEX_TASKBOARD_RUNTIME_FILE;
-  const isWsl = isWslEnvironment(env);
-  const wslRuntimeFile = env.CODEX_TASKBOARD_WSL_RUNTIME_FILE;
-  const descriptorCandidates = configuredDescriptorPath !== undefined
-    ? [{
-      path: configuredDescriptorPath,
-      read: overrides.readFile ?? readFile,
-      required: true,
-      windowsTransport: false,
-    }]
-    : isWsl && wslRuntimeFile !== undefined
-      ? [{
-        path: wslRuntimeFile,
-        read: overrides.readFile ?? readFile,
-        required: true,
-        windowsTransport: true,
-      }]
-      : [
-        ...([isWsl ? await resolveWslRuntimeFile(overrides) : undefined]
-          .filter(Boolean)
-          .map((descriptorPath) => ({
-            path: descriptorPath,
-            read: overrides.readFile ?? readFile,
-            required: false,
-            windowsTransport: true,
-          }))),
-        {
-          path: sourceRuntimeFile,
-          read: readFile,
-          required: false,
-          windowsTransport: false,
-        },
-      ];
-
-  for (const {
-    path: descriptorPath,
-    read,
-    required,
-    windowsTransport,
-  } of descriptorCandidates) {
-    try {
-      const descriptor = JSON.parse(await read(descriptorPath, "utf8"));
-      if (descriptor?.version !== 1 || typeof descriptor.url !== "string") {
-        throw new TaskctlError("The active Taskboard launcher endpoint is invalid", {
-          code: "INVALID_RESPONSE",
-          exitCode: 4,
-        });
-      }
-      return { url: descriptor.url, windowsTransport };
-    } catch (error) {
-      if (!required && error?.code === "ENOENT") continue;
-      if (error instanceof TaskctlError) throw error;
-      throw new TaskctlError("Cannot read the active Taskboard launcher endpoint", {
-        code: "SERVICE_UNAVAILABLE",
-        exitCode: 3,
-        details: error instanceof Error ? error.message : String(error),
+  const required = configuredDescriptorPath !== undefined;
+  const descriptorPath = configuredDescriptorPath ?? sourceRuntimeFile;
+  const read = required ? overrides.readFile ?? readFile : readFile;
+  try {
+    const descriptor = JSON.parse(await read(descriptorPath, "utf8"));
+    if (descriptor?.version !== 1 || typeof descriptor.url !== "string") {
+      throw new TaskctlError("The active Taskboard endpoint is invalid", {
+        code: "INVALID_RESPONSE",
+        exitCode: 4,
       });
     }
-  }
-
-  return { url: DEFAULT_API_URL, windowsTransport: false };
-}
-
-function isWslEnvironment(env) {
-  return env.WSL_DISTRO_NAME !== undefined || env.WSL_INTEROP !== undefined;
-}
-
-async function resolveWslRuntimeFile(overrides) {
-  const run = overrides.execFile ?? execFileAsync;
-  try {
-    const windowsAppData = await run(
-      "cmd.exe",
-      ["/d", "/u", "/s", "/c", "set APPDATA"],
-      { encoding: "buffer" },
-    );
-    const appDataLine = windowsAppData.stdout
-      .toString("utf16le")
-      .split(/\r?\n/)
-      .find((line) => line.toUpperCase().startsWith("APPDATA="));
-    const windowsAppDataPath = appDataLine?.slice("APPDATA=".length);
-    if (windowsAppDataPath === undefined) return undefined;
-    const appData = await run(
-      "wslpath",
-      ["-u", windowsAppDataPath],
-      { encoding: "utf8" },
-    );
-    const appDataPath = appData.stdout.trim();
-    return appDataPath
-      ? path.join(appDataPath, "Codex Taskboard", "launcher-runtime.json")
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-async function fetchThroughWindows(url, init, overrides) {
-  const run = overrides.spawn ?? spawn;
-  const marker = "__CODEX_TASKBOARD_CURL_RESPONSE__";
-  const args = [
-    "--disable",
-    "--noproxy",
-    "*",
-    "--silent",
-    "--show-error",
-    "--request",
-    init?.method ?? "GET",
-  ];
-  for (const [name, value] of new Headers(init?.headers)) {
-    args.push("--header", `${name}: ${value}`);
-  }
-  if (init?.body !== undefined) args.push("--data-binary", "@-");
-  args.push(
-    "--write-out",
-    `%{stderr}${marker}%{http_code}\t%{content_type}\t%{size_download}`,
-    "--url",
-    url.toString(),
-  );
-
-  return new Promise((resolve, reject) => {
-    const child = run("curl.exe", args, {
-      stdio: ["pipe", "pipe", "pipe"],
-      windowsHide: true,
+    return { url: descriptor.url };
+  } catch (error) {
+    if (!required && error?.code === "ENOENT") return { url: DEFAULT_API_URL };
+    if (error instanceof TaskctlError) throw error;
+    throw new TaskctlError("Cannot read the active Taskboard endpoint", {
+      code: "SERVICE_UNAVAILABLE",
+      exitCode: 3,
+      details: error instanceof Error ? error.message : String(error),
     });
-    const stdout = [];
-    const stderr = [];
-    child.stdout.on("data", (chunk) => stdout.push(chunk));
-    child.stderr.on("data", (chunk) => stderr.push(chunk));
-    child.stdin.on("error", reject);
-    child.once("error", reject);
-    child.once("close", (code) => {
-      const errorText = Buffer.concat(stderr).toString("utf8");
-      if (code !== 0) {
-        reject(new Error(errorText.trim() || `curl.exe exited with ${code}`));
-        return;
-      }
-      const markerIndex = errorText.lastIndexOf(marker);
-      if (markerIndex === -1) {
-        reject(new Error("curl.exe did not return HTTP response metadata"));
-        return;
-      }
-      const [statusText, contentType, contentLength] = errorText
-        .slice(markerIndex + marker.length)
-        .split("\t");
-      const status = Number(statusText);
-      if (!Number.isInteger(status) || status < 100 || status > 599) {
-        reject(new Error("curl.exe returned invalid HTTP response metadata"));
-        return;
-      }
-      const body = Buffer.concat(stdout);
-      resolve(new Response(body.length === 0 ? null : body, {
-        status,
-        headers: {
-          ...(contentType ? { "content-type": contentType } : {}),
-          ...(contentLength ? { "content-length": contentLength } : {}),
-        },
-      }));
-    });
-    child.stdin.end(init?.body);
-  });
+  }
 }
 
 async function resolveCompanionUrl(env, overrides) {
   const target = env.CODEX_TASKBOARD_COMPANION_URL !== undefined
-    ? { url: env.CODEX_TASKBOARD_COMPANION_URL, windowsTransport: false }
+    ? { url: env.CODEX_TASKBOARD_COMPANION_URL }
     : await resolveTaskboardBaseUrl(env, overrides);
   let url;
   try {
@@ -1430,7 +1286,6 @@ async function resolveCompanionUrl(env, overrides) {
   }
   return {
     url: url.toString().replace(/\/$/, ""),
-    windowsTransport: target.windowsTransport,
   };
 }
 

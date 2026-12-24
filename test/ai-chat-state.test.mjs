@@ -88,25 +88,25 @@ test("model and effort selections are restricted to the real catalog", () => {
 
 test("skill composer fragments keep opaque markers aligned with selected real ids", () => {
   assert.deepEqual(parseAiChatComposerFragment(JSON.stringify({
-    message: `请用 ${AI_CHAT_SKILL_MARKER} 检查`,
+    message: `Use ${AI_CHAT_SKILL_MARKER} Check`,
     skillIds: ["cloudflare"],
   }), ["cloudflare"]), {
-    message: `请用 ${AI_CHAT_SKILL_MARKER} 检查`,
+    message: `Use ${AI_CHAT_SKILL_MARKER} Check`,
     skillIds: ["cloudflare"],
   });
 });
 
 test("turn input cannot contain cwd, hidden context, model overrides or arbitrary args", () => {
-  const input = buildTurnInput(`检查 ${AI_CHAT_SKILL_MARKER} LOCAL-103`, ["cloudflare"], false);
+  const input = buildTurnInput(`Check ${AI_CHAT_SKILL_MARKER} LOCAL-103`, ["cloudflare"], false);
   assert.deepEqual(input, {
-    message: `检查 ${AI_CHAT_SKILL_MARKER} LOCAL-103`,
+    message: `Check ${AI_CHAT_SKILL_MARKER} LOCAL-103`,
     skillIds: ["cloudflare"],
   });
   assert.equal(JSON.stringify(input).includes("workspacePath"), false);
   assert.equal(JSON.stringify(input).includes("manage-taskboard"), false);
   assert.equal(JSON.stringify(input).includes("model"), false);
-  assert.deepEqual(buildTurnInput("执行", [], true), {
-    message: "执行",
+  assert.deepEqual(buildTurnInput("Run", [], true), {
+    message: "Run",
     dangerFullAccessConfirmed: true,
   });
 });
@@ -117,14 +117,14 @@ test("visible activity keeps only the latest lifecycle item without merging mess
       id: "1",
       type: "agent_message",
       role: "assistant",
-      content: "公开回复一",
+      content: "First reply",
       data: { itemId: "shared-message" },
     },
     {
       id: "2",
       type: "agent_message",
       role: "assistant",
-      content: "公开回复二",
+      content: "Second reply",
       data: { itemId: "shared-message" },
     },
     {
@@ -148,10 +148,10 @@ test("visible activity keeps only the latest lifecycle item without merging mess
       content: "npm test",
       data: { itemId: "command-1", status: "completed" },
     },
-    { id: "6", type: "todo_list", role: "activity", content: "完成测试" },
-    { id: "7", type: "turn.failed", role: "error", content: "执行失败" },
-    { id: "8", type: "user_message", role: "user", content: "第一条", data: { itemId: "user-1" } },
-    { id: "9", type: "user_message", role: "user", content: "第二条", data: { itemId: "user-1" } },
+    { id: "6", type: "todo_list", role: "activity", content: "Tests complete" },
+    { id: "7", type: "turn.failed", role: "error", content: "Failed" },
+    { id: "8", type: "user_message", role: "user", content: "First", data: { itemId: "user-1" } },
+    { id: "9", type: "user_message", role: "user", content: "Second", data: { itemId: "user-1" } },
     { id: "10", type: "reasoning", role: "activity", content: "private chain of thought" },
     { id: "11", type: "raw_jsonl", role: "activity", content: "{\"secret\":true}" },
   ]);
@@ -223,7 +223,7 @@ test("snapshot hint refreshes allow one in-flight request and one queued request
 
 test("reasoning and raw JSONL events are excluded from the visible timeline", () => {
   const events = filterVisibleAiEvents([
-    { id: "1", type: "agent_message", role: "assistant", content: "公开回复" },
+    { id: "1", type: "agent_message", role: "assistant", content: "Reply" },
     { id: "2", type: "reasoning", role: "activity", content: "private chain of thought" },
     { id: "3", type: "raw_jsonl", role: "activity", content: "{\"secret\":true}" },
     { id: "4", type: "command", role: "activity", content: "npm test" },

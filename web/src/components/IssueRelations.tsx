@@ -11,7 +11,6 @@ import type {
   Task,
   TaskRelationSummary,
 } from "../types";
-import { useTaskboardI18n } from "../i18n";
 import { ActorAvatar } from "./ActorAvatar";
 import { LinearIcon } from "./LinearIcon";
 import {
@@ -39,7 +38,6 @@ export function IssuePickerContent({
   onSelect: (task: Task) => void | Promise<void>;
   onEscape: () => void;
 }) {
-  const { text } = useTaskboardI18n();
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -83,7 +81,7 @@ export function IssuePickerContent({
           aria-expanded="true"
           aria-controls="issue-relation-results"
           aria-activedescendant={results[activeIndex] ? `relation-option-${results[activeIndex].id}` : undefined}
-          placeholder={text("搜索议题…", "Search issues…")}
+          placeholder="Search issues…"
           onChange={(event) => {
             setQuery(event.target.value);
             setActiveIndex(0);
@@ -145,7 +143,7 @@ export function IssuePickerContent({
             </button>
           );
         }) : (
-          <p className="issue-relation-empty">{text("没有匹配的议题", "No matching issues")}</p>
+          <p className="issue-relation-empty">{"No matching issues"}</p>
         )}
       </div>
     </>
@@ -252,7 +250,6 @@ function IssueRelationRow({
   removing: boolean;
   showAssignee?: boolean;
 }) {
-  const { text } = useTaskboardI18n();
   return (
     <div className="issue-relation-row">
       <button className="issue-relation-target" type="button" onClick={onOpen}>
@@ -264,10 +261,7 @@ function IssueRelationRow({
       <button
         className="issue-relation-remove"
         type="button"
-        aria-label={text(
-          `移除 ${issue.externalKey ?? issue.identifier}`,
-          `Remove ${issue.externalKey ?? issue.identifier}`,
-        )}
+        aria-label={`Remove ${issue.externalKey ?? issue.identifier}`}
         disabled={removing}
         onClick={onRemove}
       >
@@ -284,7 +278,6 @@ export function IssueParentLink({
   onAddRelation,
   onRemoveRelation,
 }: RelationActions) {
-  const { text } = useTaskboardI18n();
   const [saving, setSaving] = useState(false);
   const parent = task.relations.parent;
   const excluded = descendantIds(task, tasks);
@@ -299,7 +292,7 @@ export function IssueParentLink({
     <div className={`issue-parent-link${parent ? " has-parent" : ""}`}>
       {parent && (
         <>
-          <span className="issue-parent-prefix">{text("子议题属于", "Sub-issue of")}</span>
+          <span className="issue-parent-prefix">{"Sub-issue of"}</span>
           <IssueRelationRow
             issue={parent}
             removing={saving}
@@ -315,8 +308,8 @@ export function IssueParentLink({
       )}
       <IssuePicker
         label={parent
-          ? text("更换父议题", "Change parent issue")
-          : text("设置父议题", "Set parent issue")}
+          ? "Change parent issue"
+          : "Set parent issue"}
         candidates={candidates}
         disabled={saving}
         onSelect={async (candidate) => {
@@ -340,7 +333,6 @@ export function IssueSubIssues({
   onRemoveRelation,
   onCreateChild,
 }: IssueSubIssuesProps) {
-  const { text } = useTaskboardI18n();
   const [savingId, setSavingId] = useState<string | null>(null);
   const subIssues = task.relations.subIssues;
   const done = subIssues.filter((issue) => issue.status === "done").length;
@@ -363,7 +355,7 @@ export function IssueSubIssues({
     <section className="issue-sub-issues" aria-labelledby="sub-issues-heading">
       <header>
         <div>
-          <h2 id="sub-issues-heading">{text("子议题", "Sub-issues")}</h2>
+          <h2 id="sub-issues-heading">{"Sub-issues"}</h2>
           {subIssues.length > 0 && (
             <span className="sub-issue-summary">
               <span
@@ -383,10 +375,10 @@ export function IssueSubIssues({
             onClick={onCreateChild}
           >
             <PlusIcon color="currentColor" size={13} />
-            <span>{text("新建子议题", "New sub-issue")}</span>
+            <span>{"New sub-issue"}</span>
           </button>
           <IssuePicker
-            label={text("添加子议题", "Add sub-issue")}
+            label="Add sub-issue"
             candidates={candidates}
             disabled={savingId !== null}
             onSelect={async (candidate) => {
@@ -428,9 +420,9 @@ export function IssueSubIssues({
 }
 
 const RELATION_GROUPS = [
-  { type: "blocked_by", field: "blockedBy", chineseLabel: "阻塞于", englishLabel: "Blocked by", chineseAddLabel: "添加阻塞议题", englishAddLabel: "Add blocker", tone: "blocked-by" },
-  { type: "blocks", field: "blocks", chineseLabel: "阻塞", englishLabel: "Blocks", chineseAddLabel: "添加被阻塞议题", englishAddLabel: "Add blocked issue", tone: "blocks" },
-  { type: "related", field: "related", chineseLabel: "相关议题", englishLabel: "Related issues", chineseAddLabel: "添加相关议题", englishAddLabel: "Add related issue", tone: "related" },
+  { type: "blocked_by", field: "blockedBy", label: "Blocked by", addLabel: "Add blocker", tone: "blocked-by" },
+  { type: "blocks", field: "blocks", label: "Blocks", addLabel: "Add blocked issue", tone: "blocks" },
+  { type: "related", field: "related", label: "Related issues", addLabel: "Add related issue", tone: "related" },
 ] as const;
 
 export function IssueRelationSidebar({
@@ -440,14 +432,13 @@ export function IssueRelationSidebar({
   onAddRelation,
   onRemoveRelation,
 }: RelationActions) {
-  const { text } = useTaskboardI18n();
   const [savingKey, setSavingKey] = useState<string | null>(null);
 
   return (
     <section className="issue-relation-sidebar" aria-labelledby="relations-heading">
-      <h2 id="relations-heading">{text("关系", "Relations")}</h2>
+      <h2 id="relations-heading">{"Relations"}</h2>
       {RELATION_GROUPS.map((group) => {
-        const label = text(group.chineseLabel, group.englishLabel);
+        const label = group.label;
         const issues = task.relations[group.field];
         const existing = new Set(issues.map((issue) => issue.id));
         const candidates = tasks.filter((candidate) => (
@@ -467,7 +458,7 @@ export function IssueRelationSidebar({
                 {label}
               </span>
               <IssuePicker
-                label={text(group.chineseAddLabel, group.englishAddLabel)}
+                label={group.addLabel}
                 candidates={candidates}
                 disabled={savingKey !== null}
                 onSelect={async (candidate) => {

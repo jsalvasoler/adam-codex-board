@@ -1,7 +1,7 @@
 import type { DragEvent } from "react";
 import { useTaskCardDragPreview } from "../useTaskCardDragPreview";
 import type { ActorIdentity, Task, TaskDraft, TaskStatus } from "../types";
-import { taskStatusLabel, useTaskboardI18n } from "../i18n";
+import { taskStatusLabel } from "../i18n";
 import type { TaskCardPresentation, TaskConversationItem } from "../taskConversations";
 import { TaskCard } from "./TaskCard";
 import { PlusIcon, StatusIcon } from "./SemanticIcons";
@@ -10,13 +10,13 @@ export const STATUS_DETAILS: Record<
   TaskStatus,
   { label: string; tone: string }
 > = {
-  backlog: { label: "待立项", tone: "backlog" },
-  todo: { label: "等待认领", tone: "todo" },
-  in_progress: { label: "处理中", tone: "progress" },
-  in_review: { label: "等你确认", tone: "review" },
-  blocked: { label: "遇到阻碍", tone: "blocked" },
-  done: { label: "完成", tone: "done" },
-  canceled: { label: "取消", tone: "canceled" },
+  backlog: { label: "Backlog", tone: "backlog" },
+  todo: { label: "To do", tone: "todo" },
+  in_progress: { label: "In progress", tone: "progress" },
+  in_review: { label: "In review", tone: "review" },
+  blocked: { label: "Blocked", tone: "blocked" },
+  done: { label: "Done", tone: "done" },
+  canceled: { label: "Canceled", tone: "canceled" },
 };
 
 interface BoardColumnProps {
@@ -80,9 +80,8 @@ export function BoardColumn({
   onDrop,
   onOpenConversation,
 }: BoardColumnProps) {
-  const { language, text } = useTaskboardI18n();
   const details = STATUS_DETAILS[status];
-  const label = taskStatusLabel(language, status);
+  const label = taskStatusLabel(status);
   const { findDropBefore, clearDropPreview, updateDropPreview, leaveDropPreview, dropMarker } =
     useTaskCardDragPreview({ tasks, draggedTaskId, isDropTarget });
 
@@ -122,8 +121,8 @@ export function BoardColumn({
               type="button"
               className="icon-button add-task-button"
               onClick={() => onCreate(status)}
-              aria-label={text(`在${label}中新建议题`, `Create issue in ${label}`)}
-              title={text(`添加到${label}`, `Add to ${label}`)}
+              aria-label={`Create issue in ${label}`}
+              title={`Add to ${label}`}
             >
               <PlusIcon color="var(--column-status-color)" size={12} />
             </button>

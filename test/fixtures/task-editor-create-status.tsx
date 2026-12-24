@@ -11,12 +11,12 @@ const currentUser: ActorIdentity = {
 };
 
 const oldTodoDraft: NewTaskEditorDraft = {
-  title: "保留的草稿标题",
-  descriptionSegments: [{ id: "draft-description", type: "text", text: "保留的草稿描述" }],
+  title: "Saved draft title",
+  descriptionSegments: [{ id: "draft-description", type: "text", text: "Saved draft description" }],
   status: "todo",
   priority: "high",
   assignee: currentUser,
-  selectedLabels: ["回归证据"],
+  selectedLabels: ["Evidence"],
   developmentContext: null,
   startDate: "",
   dueDate: "",
@@ -39,7 +39,7 @@ createRoot(document.getElementById("root")!).render(
     tasks={[]}
     initialStatus="in_progress"
     initialDraft={oldTodoDraft}
-    labels={["回归证据"]}
+    labels={["Evidence"]}
     currentUser={currentUser}
     developmentScan={{ workspacePath: null, contexts: [] }}
     developmentScanLoading={false}

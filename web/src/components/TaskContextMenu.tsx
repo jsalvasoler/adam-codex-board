@@ -17,7 +17,7 @@ import {
   type TaskStatus,
 } from "../types";
 import { labelPresentation } from "../labels";
-import { taskPriorityLabel, taskStatusLabel, useTaskboardI18n } from "../i18n";
+import { taskPriorityLabel, taskStatusLabel } from "../i18n";
 import { LinearIcon } from "./LinearIcon";
 import {
   DeleteIcon,
@@ -121,7 +121,6 @@ export function TaskContextMenu({
   onOpenInThread,
   onArchive,
 }: TaskContextMenuProps) {
-  const { language, text } = useTaskboardI18n();
   const displayIdentifier = task.externalKey ?? task.identifier;
   const menuRef = useRef<HTMLDivElement>(null);
   const submenuTimerRef = useRef<number | null>(null);
@@ -260,7 +259,7 @@ export function TaskContextMenu({
       ref={menuRef}
       className="task-context-menu"
       role="menu"
-      aria-label={text(`${displayIdentifier} 操作`, `${displayIdentifier} actions`)}
+      aria-label={`${displayIdentifier} actions`}
       data-submenu-side={submenuSide}
       style={{ left: placedPosition.x, top: placedPosition.y }}
       onKeyDown={handleKeyDown}
@@ -268,7 +267,7 @@ export function TaskContextMenu({
     >
       <div className="context-menu-group">
         <MenuItem
-          label={text("状态", "Status")}
+          label="Status"
           icon={<StatusIcon status={task.status} color="currentColor" />}
           shortcut="S"
           submenu="status"
@@ -282,7 +281,7 @@ export function TaskContextMenu({
               {TASK_STATUSES.map((status, index) => (
                 <MenuItem
                   key={status}
-                  label={taskStatusLabel(language, status)}
+                  label={taskStatusLabel(status)}
                   icon={<StatusIcon status={status} color="currentColor" />}
                   shortcut={String(index + 1)}
                   checked={task.status === status}
@@ -294,7 +293,7 @@ export function TaskContextMenu({
         </MenuItem>
 
         <MenuItem
-          label={text("优先级", "Priority")}
+          label="Priority"
           icon={<PriorityIcon priority={task.priority} />}
           shortcut="P"
           submenu="priority"
@@ -308,7 +307,7 @@ export function TaskContextMenu({
               {TASK_PRIORITIES.map((priority, index) => (
                 <MenuItem
                   key={priority}
-                  label={taskPriorityLabel(language, priority)}
+                  label={taskPriorityLabel(priority)}
                   icon={<PriorityIcon priority={priority} />}
                   shortcut={String(index)}
                   checked={task.priority === priority}
@@ -320,7 +319,7 @@ export function TaskContextMenu({
         </MenuItem>
 
         <MenuItem
-          label={text("标签", "Labels")}
+          label="Labels"
           icon={<LabelIcon color="currentColor" />}
           shortcut="L"
           submenu="labels"
@@ -333,7 +332,7 @@ export function TaskContextMenu({
             <div className="context-submenu labels-submenu" role="menu" data-submenu-panel="labels" style={{ "--submenu-shift": `${submenuShift}px` } as CSSProperties}>
               {labels.length ? labels.map((label) => {
                 const selected = task.labels.includes(label);
-                const presentation = labelPresentation(label, language);
+                const presentation = labelPresentation(label);
                 return (
                   <MenuItem
                     key={label}
@@ -353,11 +352,11 @@ export function TaskContextMenu({
                   />
                 );
               }) : (
-                <MenuItem label={text("暂无可用标签", "No labels available")} disabled />
+                <MenuItem label="No labels available" disabled />
               )}
               <div className="context-menu-divider" role="separator" />
               <MenuItem
-                label={text("在编辑器中管理…", "Manage in editor…")}
+                label="Manage in editor…"
                 icon={<EditIcon color="currentColor" />}
                 onClick={() => closeThen(() => onEdit(task))}
               />
@@ -370,7 +369,7 @@ export function TaskContextMenu({
 
       <div className="context-menu-group">
         <MenuItem
-          label={text("编辑议题", "Edit issue")}
+          label="Edit issue"
           icon={<EditIcon color="currentColor" />}
           shortcut="↵"
           onPointerEnter={closeSubmenu}
@@ -386,14 +385,14 @@ export function TaskContextMenu({
         </>}
         {task.source !== "jira" && (
           <MenuItem
-            label={text("创建副本", "Create copy")}
+            label="Create copy"
             icon={<LinearIcon name="copy" />}
             onPointerEnter={closeSubmenu}
             onClick={() => closeThen(() => onDuplicate(task))}
           />
         )}
         <MenuItem
-          label={text("复制", "Copy")}
+          label="Copy"
           icon={<LinearIcon name="copy" />}
           submenu="copy"
           submenuOpen={submenu === "copy"}
@@ -403,31 +402,31 @@ export function TaskContextMenu({
           {submenu === "copy" && (
             <div className="context-submenu" role="menu" data-submenu-panel="copy" style={{ "--submenu-shift": `${submenuShift}px` } as CSSProperties}>
               <MenuItem
-                label={text("复制议题 ID", "Copy issue ID")}
+                label="Copy issue ID"
                 onClick={() => closeThen(() => onCopy(
                   displayIdentifier,
-                  text(`${displayIdentifier} 已复制。`, `${displayIdentifier} copied.`),
+                  `${displayIdentifier} copied.`,
                 ))}
               />
               <MenuItem
-                label={text("复制标题", "Copy title")}
+                label="Copy title"
                 onClick={() => closeThen(() => onCopy(
                   task.title,
-                  text("议题标题已复制。", "Issue title copied."),
+                  "Issue title copied.",
                 ))}
               />
               <MenuItem
-                label={text("复制 Markdown", "Copy Markdown")}
+                label="Copy Markdown"
                 onClick={() => closeThen(() => onCopy(
                   `**${displayIdentifier}** ${task.title}`,
-                  text("Markdown 已复制。", "Markdown copied."),
+                  "Markdown copied.",
                 ))}
               />
             </div>
           )}
         </MenuItem>
         <MenuItem
-          label={text("打开任务会话", "Open task conversation")}
+          label="Open task conversation"
           icon={<NewConversationIcon color="currentColor" size={16} />}
           disabled={openInThreadDisabled}
           onPointerEnter={closeSubmenu}
@@ -442,7 +441,7 @@ export function TaskContextMenu({
           <div className="context-menu-divider" role="separator" />
           <div className="context-menu-group">
             <MenuItem
-              label={text("归档议题", "Archive issue")}
+              label="Archive issue"
               icon={<DeleteIcon color="currentColor" />}
               shortcut="⌘⌫"
               danger

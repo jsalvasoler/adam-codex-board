@@ -107,9 +107,7 @@ test("cloud config persists Basic Auth credentials and device mappings in a mode
       portfolio: "/Users/alice/Documents/portfolio",
     },
   });
-  if (process.platform !== "win32") {
-    assert.equal((await stat(configPath)).mode & 0o777, 0o600);
-  }
+  assert.equal((await stat(configPath)).mode & 0o777, 0o600);
   assert.deepEqual(JSON.parse(await readFile(configPath, "utf8")), await store.read());
 });
 
@@ -838,7 +836,7 @@ test("taskctl cloud status, logout, and project map use local companion endpoint
 
 test("taskctl companion-control commands use the tokenized launcher runtime endpoint", async () => {
   const calls = [];
-  const runtimeFile = "C:\\Users\\admin\\AppData\\Roaming\\Codex Taskboard\\launcher-runtime.json";
+  const runtimeFile = "/tmp/board/runtime.json";
   const instanceToken = "7a6f8d37-78ce-46c9-87a8-08e10db88da2";
   const overrides = {
     env: { CODEX_TASKBOARD_RUNTIME_FILE: runtimeFile },

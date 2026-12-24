@@ -1,10 +1,9 @@
+import { locale } from "../i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
 import {
   taskPriorityLabel,
   taskStatusLabel,
-  useTaskboardI18n,
-  type TaskboardLanguage,
 } from "../i18n";
 import {
   TASK_PRIORITIES,
@@ -51,22 +50,11 @@ import { InlineMediaComposer, type InlineMediaComposerHandle } from "./InlineMed
 import { TaskPropertyPicker } from "./TaskPropertyPicker";
 import { TaskboardIcon } from "./TaskboardIcon";
 
-const RECURRENCE_UNITS: Record<TaskboardLanguage, Record<Recurrence["unit"], string>> = {
-  zh: {
-    day: "天",
-    week: "周",
-    month: "月",
-    year: "年",
-  },
-  en: {
-    day: "day",
-    week: "week",
-    month: "month",
-    year: "year",
-  },
+const RECURRENCE_UNITS: Record<Recurrence["unit"], string> = {
+  day: "day", week: "week", month: "month", year: "year",
 };
 
-type TaskEditorError = string | readonly [string, string];
+type TaskEditorError = string;
 type DraftRelationMenu = "parent" | "related" | "subIssue";
 
 export interface NewTaskRelationDraft {
@@ -145,11 +133,10 @@ function contextValue(context: DevelopmentContext | null): string {
 
 function contextLabel(
   context: DevelopmentContext,
-  text: (chinese: string, english: string) => string,
 ): string {
   if (context.type === "branch") return context.branch;
   const folder = context.path.split(/[\\/]/).filter(Boolean).at(-1) ?? context.path;
-  return `${context.branch ?? text("分离 HEAD", "detached")} · ${folder}`;
+  return `${context.branch ?? "detached"} · ${folder}`;
 }
 
 export function TaskEditor({
@@ -168,7 +155,6 @@ export function TaskEditor({
   onCancel,
   onSave,
 }: TaskEditorProps) {
-  const { language, locale, text } = useTaskboardI18n();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const moreMenuRef = useRef<HTMLDivElement>(null);
   const backdropPointerRef = useRef({ down: false, up: false });
@@ -349,23 +335,17 @@ export function TaskEditor({
     if (!createSubmitIntentRef.current) return;
     createSubmitIntentRef.current = false;
     if (projectOptions && !projectId) {
-      setError(["请选择项目。", "Select a project."]);
+      setError("Select a project.");
       return;
     }
     const cleanTitle = title.trim();
     if (!cleanTitle) {
-      setError([
-        "请为议题填写一个简短、明确的标题。",
-        "Enter a short, clear issue title.",
-      ]);
+      setError("Enter a short, clear issue title.");
       titleRef.current?.focus();
       return;
     }
     if (recurrence && !dueDate) {
-      setError([
-        "重复议题需要先设置最早截止日期。",
-        "A recurring issue needs an initial due date.",
-      ]);
+      setError("A recurring issue needs an initial due date.");
       return;
     }
 
@@ -401,7 +381,7 @@ export function TaskEditor({
     } catch (caught) {
       setError(caught instanceof Error
         ? caught.message
-        : ["无法保存这个议题。", "Could not save this issue."]);
+        : "Could not save this issue.");
     } finally {
       setSaving(false);
     }
@@ -474,15 +454,15 @@ export function TaskEditor({
       <form className="task-form is-creating" onSubmit={handleSubmit} onKeyDown={handleKeyDown}>
         <header className="dialog-header">
           <div className="dialog-context">
-            <strong id="task-dialog-title">{text("新建议题", "New issue")}</strong>
+            <strong id="task-dialog-title">{"New issue"}</strong>
           </div>
           <div className="dialog-header-actions">
             <button
               type="button"
               className="icon-button dialog-expand"
               aria-label={expanded
-                ? text("收起编辑器", "Collapse editor")
-                : text("展开编辑器", "Expand editor")}
+                ? "Collapse editor"
+                : "Expand editor"}
               onClick={() => setExpanded((current) => !current)}
             >
               <LinearIcon name="expand" />
@@ -492,7 +472,7 @@ export function TaskEditor({
               className="icon-button dialog-close"
               onClick={cancelEditor}
               disabled={saving}
-              aria-label={text("关闭编辑器", "Close editor")}
+              aria-label="Close editor"
             >
               <LinearIcon name="close" />
             </button>
@@ -501,8 +481,8 @@ export function TaskEditor({
 
         <div className="form-body">
           <label className="composer-title">
-            <span className="sr-only">{text("标题", "Title")}</span>
-            <textarea ref={titleRef} rows={1} value={title} onChange={(event) => setTitle(event.target.value.replace(/\n/g, ""))} placeholder={text("议题标题", "Issue title")} maxLength={240} autoComplete="off" />
+            <span className="sr-only">{"Title"}</span>
+            <textarea ref={titleRef} rows={1} value={title} onChange={(event) => setTitle(event.target.value.replace(/\n/g, ""))} placeholder="Issue title" maxLength={240} autoComplete="off" />
           </label>
           <InlineMediaComposer
             ref={descriptionComposerRef}
@@ -511,8 +491,8 @@ export function TaskEditor({
             mentionTasks={tasks}
             referenceTasks={referenceTasks}
             completionContext={projectId ? { projectId, surface: "issue-description" } : undefined}
-            placeholder={text("添加描述…", "Add description…")}
-            ariaLabel={text("描述", "Description")}
+            placeholder="Add description…"
+            ariaLabel="Description"
             disabled={saving}
             allowAttachments
             onChange={setDescriptionSegments}
@@ -529,7 +509,7 @@ export function TaskEditor({
                 options={[
                   {
                     value: "",
-                    label: text("项目", "Project"),
+                    label: "Project",
                     icon: <TaskboardIcon name="projectFolder" />,
                   },
                   ...projectOptions.map((project) => ({
@@ -540,7 +520,7 @@ export function TaskEditor({
                 ]}
                 open={menu === "project"}
                 triggerClassName="property-control property-project"
-                ariaLabel={text("项目", "Project")}
+                ariaLabel="Project"
                 onOpenChange={(open) => setMenu(open ? "project" : null)}
                 onChange={(value) => {
                   const nextProjectId = value || null;
@@ -553,12 +533,12 @@ export function TaskEditor({
               value={status}
               options={TASK_STATUSES.map((value) => ({
                 value,
-                label: taskStatusLabel(language, value),
+                label: taskStatusLabel(value),
                 icon: <StatusIcon status={value} color="currentColor" size={14} />,
               }))}
               open={menu === "status"}
               triggerClassName="property-control property-status"
-              ariaLabel={text("状态", "Status")}
+              ariaLabel="Status"
               onOpenChange={(open) => setMenu(open ? "status" : null)}
               onChange={setStatus}
             />
@@ -566,13 +546,13 @@ export function TaskEditor({
               value={priority}
               options={TASK_PRIORITIES.map((value) => ({
                 value,
-                label: taskPriorityLabel(language, value),
+                label: taskPriorityLabel(value),
                 icon: <PriorityIcon priority={value} size={14} />,
                 className: `priority-${value}`,
               }))}
               open={menu === "priority"}
               triggerClassName={`property-control property-priority priority-${priority}`}
-              ariaLabel={text("优先级", "Priority")}
+              ariaLabel="Priority"
               onOpenChange={(open) => setMenu(open ? "priority" : null)}
               onChange={setPriority}
             />
@@ -581,13 +561,13 @@ export function TaskEditor({
               options={assigneeOptions.map((actor) => ({
                 value: actorKey(actor),
                 label: actor.id === currentUser.id
-                  ? `${actor.name}${text("（我）", " (me)")}`
+                  ? `${actor.name}${" (me)"}`
                   : actor.name,
                 icon: <ActorAvatar actor={actor} className="task-property-assignee-avatar" />,
               }))}
               open={menu === "assignee"}
               triggerClassName="property-control property-assignee"
-              ariaLabel={text("负责人", "Assignee")}
+              ariaLabel="Assignee"
               onOpenChange={(open) => setMenu(open ? "assignee" : null)}
               onChange={(value) => {
                 const selected = assigneeOptions.find((actor) => actorKey(actor) === value);
@@ -611,13 +591,13 @@ export function TaskEditor({
                 {
                   value: "",
                   label: developmentScanLoading
-                    ? text("正在扫描 Git…", "Scanning Git…")
-                    : text("分支 / Worktree", "Branch / worktree"),
+                    ? "Scanning Git…"
+                    : "Branch / worktree",
                   icon: <BranchIcon color="currentColor" size={14} />,
                 },
                 ...developmentOptions.map((context) => ({
                   value: contextValue(context),
-                  label: contextLabel(context, text),
+                  label: contextLabel(context),
                   icon: context.type === "branch"
                     ? <BranchIcon color="currentColor" size={14} />
                     : <LinearIcon name="folder" />,
@@ -627,7 +607,7 @@ export function TaskEditor({
               disabled={developmentScanLoading}
               popoverClassName="development-context-popover"
               triggerClassName="property-control property-development"
-              ariaLabel={text("代码分支或 Worktree", "Code branch or worktree")}
+              ariaLabel="Code branch or worktree"
               title={developmentScan.workspacePath ?? undefined}
               onOpenChange={(open) => setMenu(open ? "development" : null)}
               onChange={(value) => setDevelopmentContext(value ? JSON.parse(value) as DevelopmentContext : null)}
@@ -635,28 +615,22 @@ export function TaskEditor({
 
             {dueDate && (
               <button className="property-control" type="button" onClick={() => setMenu("due")}>
-                <span>{text(
-                  `截止 ${displayDate(dueDate, locale)}`,
-                  `Due ${displayDate(dueDate, locale)}`,
-                )}</span>
+                <span>{`Due ${displayDate(dueDate, locale)}`}</span>
               </button>
             )}
             {recurrence && (
               <button className="property-control" type="button" onClick={() => setMenu("recurrence")}>
-                <span>{text(
-                  `每 ${recurrence.interval} ${RECURRENCE_UNITS.zh[recurrence.unit]}`,
-                  `Every ${recurrence.interval} ${RECURRENCE_UNITS.en[recurrence.unit]}${recurrence.interval === 1 ? "" : "s"}`,
-                )}</span>
+                <span>{`Every ${recurrence.interval} ${RECURRENCE_UNITS[recurrence.unit]}${recurrence.interval === 1 ? "" : "s"}`}</span>
               </button>
             )}
 
             {selectedRelationChips.map(({ type, issue }) => {
               const identifier = issue.externalKey ?? issue.identifier;
               const relationLabel = type === "subIssue"
-                ? text("子", "Sub")
+                ? "Sub"
                 : type === "parent"
-                  ? text("父", "Parent")
-                  : text("关联", "Related");
+                  ? "Parent"
+                  : "Related";
               return (
                 <span className="property-control property-relation-chip" key={`${type}:${issue.id}`}>
                   <span className="property-relation-kind">{relationLabel}</span>
@@ -665,7 +639,7 @@ export function TaskEditor({
                   <button
                     className="property-relation-remove"
                     type="button"
-                    aria-label={text(`移除 ${identifier}`, `Remove ${identifier}`)}
+                    aria-label={`Remove ${identifier}`}
                     onClick={() => {
                       if (type === "parent") setParentId(null);
                       else if (type === "related") {
@@ -682,7 +656,7 @@ export function TaskEditor({
             })}
 
             <div className="composer-menu-anchor" ref={moreMenuRef}>
-              <button className="property-control property-more" type="button" aria-label={text("更多属性", "More properties")} onClick={toggleMoreMenu}><MoreIcon color="currentColor" /></button>
+              <button className="property-control property-more" type="button" aria-label="More properties" onClick={toggleMoreMenu}><MoreIcon color="currentColor" /></button>
               {menu === "more" && (
                 <div
                   className="composer-popover more-popover"
@@ -695,14 +669,14 @@ export function TaskEditor({
                     left: "auto",
                   } : undefined}
                 >
-                  <button type="button" onClick={() => setMenu("due")}><span><DueDateIcon color="currentColor" /></span><strong>{text("设置截止日期", "Set due date")}</strong><kbd>⇧ D</kbd><b><LinearIcon name="chevronRight" /></b></button>
-                  <button type="button" onClick={() => setMenu("recurrence")}><span><RecurrenceIcon color="currentColor" /></span><strong>{text("设置重复…", "Set recurrence…")}</strong><b><LinearIcon name="chevronRight" /></b></button>
+                  <button type="button" onClick={() => setMenu("due")}><span><DueDateIcon color="currentColor" /></span><strong>{"Set due date"}</strong><kbd>⇧ D</kbd><b><LinearIcon name="chevronRight" /></b></button>
+                  <button type="button" onClick={() => setMenu("recurrence")}><span><RecurrenceIcon color="currentColor" /></span><strong>{"Set recurrence…"}</strong><b><LinearIcon name="chevronRight" /></b></button>
                   <div className="more-popover-divider" />
-                  <button className={relationMenu === "subIssue" ? "is-open" : undefined} type="button" role="menuitem" aria-haspopup="menu" aria-expanded={relationMenu === "subIssue"} onClick={() => setRelationMenu("subIssue")}><span><PlusIcon color="currentColor" size={16} /></span><strong>{text("添加子议题", "Add sub-issue")}</strong>{selectedSubIssues.length > 0 && <small>{text(`${selectedSubIssues.length} 个已选`, `${selectedSubIssues.length} selected`)}</small>}<b><LinearIcon name="chevronRight" /></b></button>
-                  <button className={relationMenu === "parent" ? "is-open" : undefined} type="button" role="menuitem" aria-haspopup="menu" aria-expanded={relationMenu === "parent"} onClick={() => setRelationMenu("parent")}><span><PlusIcon color="currentColor" size={16} /></span><strong>{text("添加父议题", "Add parent issue")}</strong>{selectedParent && <small>{selectedParent.externalKey ?? selectedParent.identifier}</small>}<b><LinearIcon name="chevronRight" /></b></button>
-                  <button className={relationMenu === "related" ? "is-open" : undefined} type="button" role="menuitem" aria-haspopup="menu" aria-expanded={relationMenu === "related"} onClick={() => setRelationMenu("related")}><span><RelationIcon color="currentColor" size={16} /></span><strong>{text("添加关联议题", "Add related issue")}</strong>{selectedRelated.length > 0 && <small>{text(`${selectedRelated.length} 个已选`, `${selectedRelated.length} selected`)}</small>}<b><LinearIcon name="chevronRight" /></b></button>
+                  <button className={relationMenu === "subIssue" ? "is-open" : undefined} type="button" role="menuitem" aria-haspopup="menu" aria-expanded={relationMenu === "subIssue"} onClick={() => setRelationMenu("subIssue")}><span><PlusIcon color="currentColor" size={16} /></span><strong>{"Add sub-issue"}</strong>{selectedSubIssues.length > 0 && <small>{`${selectedSubIssues.length} selected`}</small>}<b><LinearIcon name="chevronRight" /></b></button>
+                  <button className={relationMenu === "parent" ? "is-open" : undefined} type="button" role="menuitem" aria-haspopup="menu" aria-expanded={relationMenu === "parent"} onClick={() => setRelationMenu("parent")}><span><PlusIcon color="currentColor" size={16} /></span><strong>{"Add parent issue"}</strong>{selectedParent && <small>{selectedParent.externalKey ?? selectedParent.identifier}</small>}<b><LinearIcon name="chevronRight" /></b></button>
+                  <button className={relationMenu === "related" ? "is-open" : undefined} type="button" role="menuitem" aria-haspopup="menu" aria-expanded={relationMenu === "related"} onClick={() => setRelationMenu("related")}><span><RelationIcon color="currentColor" size={16} /></span><strong>{"Add related issue"}</strong>{selectedRelated.length > 0 && <small>{`${selectedRelated.length} selected`}</small>}<b><LinearIcon name="chevronRight" /></b></button>
                   {relationMenu && (
-                    <div className="issue-relation-popover task-create-relation-submenu" aria-label={text("选择关系议题", "Select relation issue")}>
+                    <div className="issue-relation-popover task-create-relation-submenu" aria-label="Select relation issue">
                       <IssuePickerContent
                         key={relationMenu}
                         candidates={relationCandidates}
@@ -716,19 +690,19 @@ export function TaskEditor({
               )}
               {menu === "due" && (
                 <div className="composer-popover due-popover">
-                  <label className="custom-date-row"><span>{text("自定义…", "Custom…")}</span><input type="date" value={dueDate} onChange={(event) => chooseDueDate(event.target.value)} /></label>
-                  <button type="button" onClick={() => chooseDueDate(dateFromNow(1))}><strong>{text("明天", "Tomorrow")}</strong><span>{displayDate(dateFromNow(1), locale)}</span></button>
-                  <button type="button" onClick={() => chooseDueDate(endOfWeek())}><strong>{text("本周结束", "End of this week")}</strong><span>{displayDate(endOfWeek(), locale)}</span></button>
-                  <button type="button" onClick={() => chooseDueDate(dateFromNow(7))}><strong>{text("一周后", "In one week")}</strong><span>{displayDate(dateFromNow(7), locale)}</span></button>
-                  {dueDate && <button className="destructive-menu-row" type="button" onClick={() => { setDueDate(""); setRecurrence(null); setMenu(null); }}>{text("清除截止日期", "Clear due date")}</button>}
+                  <label className="custom-date-row"><span>{"Custom…"}</span><input type="date" value={dueDate} onChange={(event) => chooseDueDate(event.target.value)} /></label>
+                  <button type="button" onClick={() => chooseDueDate(dateFromNow(1))}><strong>{"Tomorrow"}</strong><span>{displayDate(dateFromNow(1), locale)}</span></button>
+                  <button type="button" onClick={() => chooseDueDate(endOfWeek())}><strong>{"End of this week"}</strong><span>{displayDate(endOfWeek(), locale)}</span></button>
+                  <button type="button" onClick={() => chooseDueDate(dateFromNow(7))}><strong>{"In one week"}</strong><span>{displayDate(dateFromNow(7), locale)}</span></button>
+                  {dueDate && <button className="destructive-menu-row" type="button" onClick={() => { setDueDate(""); setRecurrence(null); setMenu(null); }}>{"Clear due date"}</button>}
                 </div>
               )}
               {menu === "recurrence" && (
                 <div className="composer-popover recurrence-popover">
-                  <label><span>{text("最早截止日期", "Initial due date")}</span><input type="date" value={dueDate || dateFromNow(7)} onChange={(event) => setDueDate(event.target.value)} /></label>
-                  <label><span>{text("重复频率", "Repeat frequency")}</span><span className="recurrence-controls"><input type="number" min="1" max="365" value={recurrence?.interval ?? 1} onChange={(event) => setRecurrence({ interval: Number(event.target.value), unit: recurrence?.unit ?? "week" })} /><select value={recurrence?.unit ?? "week"} onChange={(event) => setRecurrence({ interval: recurrence?.interval ?? 1, unit: event.target.value as Recurrence["unit"] })}>{Object.entries(RECURRENCE_UNITS[language]).map(([unit, label]) => <option value={unit} key={unit}>{label}</option>)}</select></span></label>
-                  <button className="recurrence-save" type="button" onClick={() => { if (!dueDate) setDueDate(dateFromNow(7)); if (!recurrence) setRecurrence({ interval: 1, unit: "week" }); setMenu(null); }}>{text("设置重复", "Set recurrence")}</button>
-                  {recurrence && <button className="destructive-menu-row" type="button" onClick={() => { setRecurrence(null); setMenu(null); }}>{text("清除重复", "Clear recurrence")}</button>}
+                  <label><span>{"Initial due date"}</span><input type="date" value={dueDate || dateFromNow(7)} onChange={(event) => setDueDate(event.target.value)} /></label>
+                  <label><span>{"Repeat frequency"}</span><span className="recurrence-controls"><input type="number" min="1" max="365" value={recurrence?.interval ?? 1} onChange={(event) => setRecurrence({ interval: Number(event.target.value), unit: recurrence?.unit ?? "week" })} /><select value={recurrence?.unit ?? "week"} onChange={(event) => setRecurrence({ interval: recurrence?.interval ?? 1, unit: event.target.value as Recurrence["unit"] })}>{Object.entries(RECURRENCE_UNITS).map(([unit, label]) => <option value={unit} key={unit}>{label}</option>)}</select></span></label>
+                  <button className="recurrence-save" type="button" onClick={() => { if (!dueDate) setDueDate(dateFromNow(7)); if (!recurrence) setRecurrence({ interval: 1, unit: "week" }); setMenu(null); }}>{"Set recurrence"}</button>
+                  {recurrence && <button className="destructive-menu-row" type="button" onClick={() => { setRecurrence(null); setMenu(null); }}>{"Clear recurrence"}</button>}
                 </div>
               )}
             </div>
@@ -736,25 +710,23 @@ export function TaskEditor({
 
           {attachmentError && (
             <div className="form-error" role="alert">
-              {typeof attachmentError === "string"
-                ? attachmentError
-                : text(attachmentError[0], attachmentError[1])}
+              {attachmentError}
             </div>
           )}
           {error && (
             <div className="form-error" role="alert">
-              {typeof error === "string" ? error : text(error[0], error[1])}
+              {error}
             </div>
           )}
 
           <footer className="dialog-footer">
-            <button className="composer-attach-icon" type="button" disabled={saving} onClick={() => attachmentInputRef.current?.click()} aria-label={text("上传附件", "Upload attachments")}>
+            <button className="composer-attach-icon" type="button" disabled={saving} onClick={() => attachmentInputRef.current?.click()} aria-label="Upload attachments">
               <AttachmentIcon color="currentColor" />
             </button>
             <input ref={attachmentInputRef} type="file" multiple hidden onChange={(event) => { if (event.currentTarget.files) descriptionComposerRef.current?.addFiles(event.currentTarget.files); event.currentTarget.value = ""; }} />
             <div className="dialog-actions">
               <div className="create-more-control">
-                <span>{text("创建更多", "Create more")}</span>
+                <span>{"Create more"}</span>
                 <button
                   type="button"
                   className={`board-setting-switch${createMore ? " is-on" : ""}`}
@@ -775,8 +747,8 @@ export function TaskEditor({
                 }}
               >
                 {saving
-                  ? text("正在保存…", "Saving…")
-                  : text("创建议题", "Create issue")}
+                  ? "Saving…"
+                  : "Create issue"}
               </button>
             </div>
           </footer>
