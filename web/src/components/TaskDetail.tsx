@@ -1,3 +1,4 @@
+import { TaskPullRequests } from "./TaskPullRequests";
 import { locale } from "../i18n";
 import type { ChatOptions } from "./TaskChatDialog";
 import { TaskThreads, reportTitle } from "./TaskThreads";
@@ -438,9 +439,13 @@ export function TaskDetail({
     return () => query.removeEventListener("change", update);
   }, []);
   const [index, setIndex] = useState<{taskId: string; options: ChatOptions}>();
-  const threads = onNewChat && <TaskThreads onOptions={setIndex} taskId={currentTask.id} revision={threadRevision}
-    activity={linkedActivity?.chats} onActivityChange={onActivityChange} opening={openingThread}
-    onNew={review => onNewChat(currentTask, review)} />;
+  const threads = onNewChat && <>
+    <TaskThreads onOptions={setIndex} taskId={currentTask.id} revision={threadRevision}
+      activity={linkedActivity?.chats} onActivityChange={onActivityChange} opening={openingThread}
+      onNew={review => onNewChat(currentTask, review)} />
+    <TaskPullRequests key={currentTask.id} taskId={currentTask.id}
+      options={index?.taskId === currentTask.id ? index.options : undefined}/>
+  </>;
   const [title, setTitle] = useState(task.title);
   const [description, setDescription] = useState(task.description);
   const [descriptionSegments, setDescriptionSegments] = useState<InlineMediaSegment[]>(

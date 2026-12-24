@@ -9884,7 +9884,7 @@ kbd {
 .activity-label.has-result { color: light-dark(#195ac9, #85afff); }
 .activity-label.has-failed { color: light-dark(#b32931, #ff9296); }
 
-.task-threads {
+:is(.task-threads, .task-pulls) {
   min-width: 0;
   margin: 0 0 16px;
   padding-bottom: 14px;
@@ -9898,7 +9898,7 @@ kbd {
   gap: 6px;
 }
 .thread-heading { margin-bottom: 10px; }
-.task-threads .thread-heading h2 {
+:is(.task-threads, .task-pulls) .thread-heading h2 {
   height: auto;
   margin: 0 auto 0 0;
   padding: 0;
@@ -9958,12 +9958,12 @@ kbd {
 .thread-actions { grid-column: 1/-1; padding: 3px 10px 10px; font-size: 11px; }
 .thread-actions input { margin: 0; accent-color: var(--accent); }
 .thread-actions small { width: 100%; color: var(--text-secondary); overflow-wrap: anywhere; user-select: text; }
-.task-threads p { font-size: 12px; color: var(--text-secondary); margin: 6px 0; overflow-wrap: anywhere; }
-.task-threads p[role=alert] { color: light-dark(#b32931, #ff9296); }
+:is(.task-threads, .task-pulls) p { font-size: 12px; color: var(--text-secondary); margin: 6px 0; overflow-wrap: anywhere; }
+:is(.task-threads, .task-pulls) p[role=alert] { color: light-dark(#b32931, #ff9296); }
 .thread-review { margin-top: 10px; }
 .detail-primary-actions > .chat-activity-labels { grid-column: 1/-1; }
 @media (max-width: 760px) {
-  .issue-editor-content .task-threads { margin: 14px 0; }
+  .issue-editor-content :is(.task-threads, .task-pulls) { margin: 14px 0; }
   .issue-detail-layout:has(.task-threads) .issue-properties { order: 0; }
   .thread-list { max-height: clamp(136px, 28vh, 230px); }
 }
@@ -9990,3 +9990,32 @@ kbd {
 .review-row { display: grid; grid-template-columns: minmax(0,1fr); gap: 5px; border-top: 1px solid var(--border); padding: 10px 0; overflow-wrap: anywhere; }
 .review-new { color: var(--accent); }
 .review-sync p[role="alert"] { color: #d54b42; }
+
+.pull-list { max-height: 240px; }
+.pull-link {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 9px 10px;
+  text-decoration: none;
+  color: var(--text-primary);
+}
+.pull-link:hover, .task-pulls .thread-refresh:hover { background: var(--surface-hover); }
+.pull-link strong { font-size: 12px; font-weight: 560; line-height: 1.4; overflow-wrap: anywhere; }
+.pull-meta, .pull-source { font-size: 11px; color: var(--text-secondary); }
+.pull-meta { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; overflow-wrap: anywhere; }
+.pull-meta [data-state] { font-weight: 600; }
+.pull-meta [data-state="Open"] { color: light-dark(#137142, #71d69e); }
+.pull-meta [data-state="Merged"] { color: light-dark(#7547b1, #c59afa); }
+.pull-meta [data-state="Closed"] { color: light-dark(#a93a35, #ffa398); }
+.pull-source { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pull-input { display: flex; gap: 6px; margin-bottom: 8px; }
+.pull-input input {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  background: var(--surface);
+  color: inherit;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}

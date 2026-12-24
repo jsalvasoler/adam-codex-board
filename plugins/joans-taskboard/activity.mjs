@@ -1,3 +1,4 @@
+import { syncThreadPulls } from "./pull-requests.mjs";
 import { backgroundMarker } from "./task-context.mjs";
 
 // A task link, an active turn and permission to publish are independent.
@@ -208,7 +209,10 @@ async function syncHost(database,db,api,rows,force) {
             return;
           }
           const result=await inspect(api,row,snapshot,force);
-          if (result && database.database.isOpen) storeSnapshot(database,db,row,result);
+          if (result && database.database.isOpen) {
+            storeSnapshot(database,db,row,result);
+            await syncThreadPulls(db,api,row.host,row.thread).catch(()=>{});
+          }
         } catch (error) {
           if (api.child===null) disconnected=true;
           unknown.run(row.task,row.host,row.thread);

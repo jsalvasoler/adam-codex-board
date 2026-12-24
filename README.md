@@ -77,6 +77,14 @@ The bundled skill uses the supplied material and approved links to draft a **Tas
 
 After a card edit, reopen the chat through the board when the agent is idle. Each chat keeps its own selected comment. If another client holds the chat open, the board updates the file and retries inline delivery on the next writable reopen. Opening a chat directly from the Codex sidebar skips this refresh.
 
+## Pull requests on a task
+
+**Pull requests** appears below **Threads**. It combines explicit GitHub attachments from linked Codex conversations, imported review requests and URLs you add with **＋ Attach**. A URL mentioned in chat or a matching branch is insufficient. The same PR can appear on multiple tasks. Within a task, matching repository names and PR numbers share one row.
+
+Select a PR to open it on GitHub. **×** removes a manual link from this task only. A PR still attached to a thread or associated with a review stays visible. To remove a thread attachment, remove it in Codex and refresh the task. Linking leaves chat history, task status and GitHub unchanged.
+
+The dashboard checks attachments alongside thread activity and when opening the task. Choose **Refresh pull requests** to check again. Automatic discovery needs a host that supports Codex thread attachments. Manual links work independently. Review cards use the latest review sync. Other titles and states use read-only GitHub CLI requests on the Mac. Unavailable hosts and failed GitHub requests preserve cached data. Linked URLs and available titles and states are included in the next task snapshot sent to the selected workspace.
+
 ## Sync GitHub review requests
 
 1. Sign in to GitHub.com with the GitHub CLI on your Mac. Confirm the account with `gh auth status`.
@@ -98,7 +106,7 @@ Sync uses read-only GitHub queries and local board writes. It never dispatches a
 
 You can change the workspace before starting a thread or review. The picker remembers the last host and project for each task. A new task starts with your most recent selection across the board.
 
-A new worktree starts from committed files. Choose **Existing project folder** if the agent needs to see uncommitted changes. For **Review PR**, put the PR URL in the task and make sure the selected host can access the repository.
+A new worktree starts from committed files. Choose **Existing project folder** if the agent needs to see uncommitted changes. For **Review PR**, attach the PR to the task and make sure the selected host can access the repository.
 
 Set `devbox.worktreeCheckout` to an alternate checkout of the same repository to create worktrees there at the selected project’s current commit. You can optionally set `devbox.checkoutCheck` to a trusted command and its arguments as a JSON array, and `devbox.checkoutReadyText` to the text its output must contain. This command runs on your SSH host in the alternate checkout. Keep machine-specific values in local settings.
 

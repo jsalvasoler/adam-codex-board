@@ -1,5 +1,6 @@
 import { createSkillReader } from "./skill-reader.mjs";
-import { buildTaskContext, buildTaskReference, buildTaskTurn } from "./task-context.mjs";
+import { preparePulls, syncThreadPulls, linkedPulls, changeManualLink, refreshMetadata } from "./pull-requests.mjs";
+import { buildTaskContext as snapshot, buildTaskReference, buildTaskTurn } from "./task-context.mjs";
 import { collectActivity, observeTurnEvent, readActivity, pendingTurn } from "./activity.mjs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -74,7 +75,29 @@ function chatDatabase() {
     CREATE TABLE IF NOT EXISTS task_chat_lineage (
       task TEXT NOT NULL, host TEXT NOT NULL, thread TEXT NOT NULL,
       parent TEXT, title TEXT, cwd TEXT NOT NULL, PRIMARY KEY(task,host,thread))`);
+  preparePulls(db);
   return db;
+}
+
+function buildTaskContext(taskId,task,commentId,reportBack) {
+  const db = chatDatabase();
+  try {
+    const chats = linkedChats(db,taskId,task);
+    const pullRequests = linkedPulls(db,stateDir,taskId,chats).map(({url,title,state})=>({url,title,state}));
+    return snapshot(taskId,{...task,pullRequests},commentId,reportBack);
+  } finally { db.close(); }
+}
+
+export async function taskPullRequests({taskId,action,url}) {
+  if (action==="refresh") await refreshChatNames(taskId);
+  const task = loadTask(taskId);
+  const db = chatDatabase();
+  try {
+    if (action==="attach" || action==="detach") changeManualLink(db,taskId,action,url);
+    const read = () => linkedPulls(db,stateDir,taskId,linkedChats(db,taskId,task));
+    if (action==="details" || action==="refresh") await refreshMetadata(db,read(),action==="refresh");
+    return {pulls:read()};
+  } finally { db.close(); }
 }
 
 function initializeManagedChat({taskId,hostId,threadId,reportBack=false}) {
@@ -112,34 +135,39 @@ export function workspaceOptions(taskId) {
   } finally { db.close(); }
 }
 
+function linkedChats(db,taskId,task,includeSubagents=false) {
+  const chats = db.prepare(`SELECT thread AS threadId, host AS hostId, cwd, project AS projectId
+    FROM task_chats WHERE task=? ORDER BY rowid DESC`).all(taskId);
+  if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bindings'").get()) {
+    chats.push(...db.prepare("SELECT thread AS threadId, host AS hostId, cwd FROM bindings WHERE task=? ORDER BY rowid DESC").all(taskId));
+  }
+  if (task.threadId) chats.push({threadId:task.threadId, hostId:task.hostId, cwd:task.cwd || ""});
+  chats.push(...task.commentChats);
+  const lineage = db.prepare(`SELECT thread AS threadId, host AS hostId, parent AS parentThreadId, title, cwd
+    FROM task_chat_lineage WHERE task=? ORDER BY rowid`).all(taskId);
+  const metadata = new Map(lineage.map(row => [JSON.stringify([row.hostId,row.threadId]), row]));
+  chats.push(...lineage);
+  const hidden = db.prepare("SELECT 1 FROM chat_subagents WHERE host=? AND thread=?");
+  const seen = new Set();
+  return chats.filter(chat => {
+    const key = JSON.stringify([chat.hostId, chat.threadId]);
+    if (seen.has(key) || (!includeSubagents && hidden.get(chat.hostId,chat.threadId))) return false;
+    seen.add(key);
+    return true;
+  }).map(chat => ({...metadata.get(JSON.stringify([chat.hostId,chat.threadId])), ...chat}));
+}
+
 export function taskChatOptions(taskId, {includeSubagents=false}={}) {
   const task = loadTask(taskId);
   const db = chatDatabase();
   try {
-    const chats = db.prepare(`SELECT thread AS threadId, host AS hostId, cwd, project AS projectId
-      FROM task_chats WHERE task=? ORDER BY rowid DESC`).all(taskId);
-    if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bindings'").get()) {
-      chats.push(...db.prepare("SELECT thread AS threadId, host AS hostId, cwd FROM bindings WHERE task=? ORDER BY rowid DESC").all(taskId));
-    }
-    if (task.threadId) chats.push({threadId:task.threadId, hostId:task.hostId, cwd:task.cwd || ""});
-    chats.push(...task.commentChats);
-    const lineage = db.prepare(`SELECT thread AS threadId, host AS hostId, parent AS parentThreadId, title, cwd
-      FROM task_chat_lineage WHERE task=? ORDER BY rowid`).all(taskId);
-    const metadata = new Map(lineage.map(row => [JSON.stringify([row.hostId,row.threadId]), row]));
-    chats.push(...lineage);
-    const hidden = db.prepare("SELECT 1 FROM chat_subagents WHERE host=? AND thread=?");
-    const seen = new Set();
+    const chats = linkedChats(db,taskId,task,includeSubagents);
     const activities=readActivity(db)[taskId] ?? [];
     const managed=db.prepare("SELECT 1 FROM report_threads WHERE task=? AND host=? AND thread=?");
     const selection=db.prepare("SELECT comment_id FROM chat_context WHERE task=? AND host=? AND thread=?");
-    return {...workspaceOptions(taskId), chats:chats.filter(chat => {
-      const key = JSON.stringify([chat.hostId, chat.threadId]);
-      if (seen.has(key) || (!includeSubagents && hidden.get(chat.hostId,chat.threadId))) return false;
-      seen.add(key);
-      return true;
-    }).map(chat => {
+    return {...workspaceOptions(taskId), chats:chats.map(chat => {
       const activity=activities.find(a=>a.hostId===chat.hostId && a.threadId===chat.threadId);
-      return {...metadata.get(JSON.stringify([chat.hostId, chat.threadId])), ...chat,activity,
+      return {...chat,activity,
         commentId:selection.get(taskId,chat.hostId,chat.threadId)?.comment_id,
         managed:Boolean(managed.get(taskId,chat.hostId,chat.threadId)),reportBack:activity?.reportBack ?? false};
     })};
@@ -182,6 +210,10 @@ export async function refreshChatNames(taskId) {
           for (const result of results) {
             if (result.status==="fulfilled") rememberChatName(db,taskId,hostId,result.value.thread);
           }
+          await Promise.all(results.map(async result => {
+            if (result.status !== "fulfilled" || isSubagent(result.value.thread)) return;
+            await syncThreadPulls(db,api,hostId,result.value.thread.id);
+          }));
         } finally {db.close();}
         if (results.every(r=>r.status==="rejected") && !api.child) break;
       }

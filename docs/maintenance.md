@@ -10,6 +10,7 @@ The [marketplace](../.agents/plugins/marketplace.json) installs the checked-in p
 | Tools and local service | `plugins/joans-taskboard/server.mjs`, `task-tools.mjs` and `server/app.mjs` |
 | Cards, comments and migrations | `server/database.mjs` and `shared/` |
 | Local and SSH chats | `routing.mjs`, `chat-launch.mjs`, `activity.mjs` and `task-context.mjs` in the plugin |
+| Task PR links | `pull-requests.mjs` stores thread snapshots, manual links and metadata in `chats.sqlite`. `TaskPullRequests.tsx` displays them alongside review associations. |
 | Review requests | `github-reviews.mjs`, `review-sync.mjs`, `review-schedule.mjs` and `review-worker.mjs` in the plugin |
 | Generic agent instructions | `plugins/joans-taskboard/native-skills/manage-taskboard/SKILL.md` |
 

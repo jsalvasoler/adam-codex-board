@@ -16755,13 +16755,13 @@ var init_json_schema_processors = __esm({
             ...params,
             path: [...params.path, "propertyNames"]
           });
-          let pending = pendingRecords.get(ctx);
-          if (!pending) {
-            pending = [];
-            pendingRecords.set(ctx, pending);
+          let pending2 = pendingRecords.get(ctx);
+          if (!pending2) {
+            pending2 = [];
+            pendingRecords.set(ctx, pending2);
             ctx.deferred.push(() => rewriteKeyNames(ctx));
           }
-          pending.push(schema);
+          pending2.push(schema);
         }
         json2.additionalProperties = processSchema(def.valueType, ctx, {
           ...params,
@@ -31708,12 +31708,12 @@ async function scheduleReviews(dir, file2, enable, name = label) {
 }
 
 // server.mjs
-import { existsSync as existsSync3 } from "node:fs";
+import { existsSync as existsSync4 } from "node:fs";
 
 // package/.codex-plugin/plugin.json
 var plugin_default = {
   name: "joans-taskboard",
-  version: "0.15.0",
+  version: "0.16.0",
   description: "One taskboard with saved Codex chats across local and SSH workspaces.",
   mcpServers: "./.mcp.json",
   interface: {
@@ -31725,7 +31725,7 @@ var plugin_default = {
 
 // server.mjs
 import { randomUUID as randomUUID7 } from "node:crypto";
-import { execFile as execFile6 } from "node:child_process";
+import { execFile as execFile7 } from "node:child_process";
 import { readFile as readFile5 } from "node:fs/promises";
 import { userInfo } from "node:os";
 
@@ -31734,9 +31734,9 @@ init_external();
 init_external();
 
 // server.mjs
-import { dirname, join as join4 } from "node:path";
+import { dirname, join as join5 } from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
-import { promisify as promisify6 } from "node:util";
+import { promisify as promisify7 } from "node:util";
 
 // node_modules/zod/v3/helpers/util.js
 var util;
@@ -43878,17 +43878,17 @@ var CodexAppServer = class {
   }
   #handleMessage(child, message) {
     if (message && Object.hasOwn(message, "id") && !message.method) {
-      const pending = this.pending.get(message.id);
-      if (!pending || pending.child !== child) return;
+      const pending2 = this.pending.get(message.id);
+      if (!pending2 || pending2.child !== child) return;
       this.pending.delete(message.id);
-      clearTimeout(pending.timer);
+      clearTimeout(pending2.timer);
       if (message.error) {
-        pending.reject(new CodexAppServerError(
-          `Codex app-server rejected '${pending.method}': ${message.error.message ?? "unknown error"}`,
+        pending2.reject(new CodexAppServerError(
+          `Codex app-server rejected '${pending2.method}': ${message.error.message ?? "unknown error"}`,
           message.error
         ));
       } else {
-        pending.resolve(message.result);
+        pending2.resolve(message.result);
       }
       return;
     }
@@ -43930,11 +43930,11 @@ var CodexAppServer = class {
     }, child);
   }
   #rejectPending(error62, child) {
-    for (const [id2, pending] of this.pending) {
-      if (child && pending.child !== child) continue;
+    for (const [id2, pending2] of this.pending) {
+      if (child && pending2.child !== child) continue;
       this.pending.delete(id2);
-      clearTimeout(pending.timer);
-      pending.reject(error62);
+      clearTimeout(pending2.timer);
+      pending2.reject(error62);
     }
   }
 };
@@ -44011,16 +44011,16 @@ var CodexHostAppServer = class {
   #handleMessage(message) {
     if (!message || typeof message !== "object" || message.hostId !== this.hostId) return;
     if (message.type === "taskboard:codex-app-server-response") {
-      const pending = this.pending.get(message.requestId);
-      if (!pending) return;
+      const pending2 = this.pending.get(message.requestId);
+      if (!pending2) return;
       this.pending.delete(message.requestId);
-      clearTimeout(pending.timer);
+      clearTimeout(pending2.timer);
       if (message.error) {
-        pending.reject(new CodexAppServerError(
-          `Codex host rejected '${pending.method}': ${message.error}`
+        pending2.reject(new CodexAppServerError(
+          `Codex host rejected '${pending2.method}': ${message.error}`
         ));
       } else {
-        pending.resolve(message.result);
+        pending2.resolve(message.result);
       }
       return;
     }
@@ -44035,9 +44035,9 @@ var CodexHostAppServer = class {
     }
   }
   #rejectPending(error62) {
-    for (const pending of this.pending.values()) {
-      clearTimeout(pending.timer);
-      pending.reject(error62);
+    for (const pending2 of this.pending.values()) {
+      clearTimeout(pending2.timer);
+      pending2.reject(error62);
     }
     this.pending.clear();
   }
@@ -53292,6 +53292,127 @@ function createSkillReader(file2, codexHome2) {
   };
 }
 
+// pull-requests.mjs
+import { execFile as execFile5 } from "node:child_process";
+import { promisify as promisify5 } from "node:util";
+import { DatabaseSync as DatabaseSync3 } from "node:sqlite";
+import { existsSync as existsSync2 } from "node:fs";
+import { join as join4 } from "node:path";
+var execute3 = promisify5(execFile5);
+function parsePull(value) {
+  if (typeof value !== "string") return;
+  const match = /^https:\/\/github\.com\/([a-z0-9-]+\/[a-z0-9_.-]+)\/pull\/([1-9]\d*)(?:\/(?:files|commits|checks)?)?(?:[?#]\S*)?$/i.exec(value.trim());
+  if (!match || !Number.isSafeInteger(Number(match[2])) || /\/(?:\.|\.\.)$/.test(match[1])) return;
+  const repo = match[1].toLowerCase();
+  return { repo, number: Number(match[2]), url: `https://github.com/${repo}/pull/${match[2]}` };
+}
+function preparePulls(db) {
+  db.exec(`CREATE TABLE IF NOT EXISTS manual_pulls (
+      task TEXT, url TEXT, PRIMARY KEY(task,url));
+    CREATE TABLE IF NOT EXISTS thread_pulls (
+      host TEXT, thread TEXT, urls TEXT, PRIMARY KEY(host,thread));
+    CREATE TABLE IF NOT EXISTS pull_metadata (
+      url TEXT PRIMARY KEY, title TEXT, state TEXT, checked INTEGER, failed INTEGER)`);
+}
+async function syncThreadPulls(db, api, host, thread) {
+  const urls = /* @__PURE__ */ new Set(), cursors = /* @__PURE__ */ new Set();
+  let cursor;
+  try {
+    do {
+      if (cursors.has(cursor)) return false;
+      cursors.add(cursor);
+      const page = await api.request("thread/attachment/list", { threadId: thread, cursor, limit: 100 });
+      for (const item of page.data) {
+        if (item.attachmentType !== "pull_request") continue;
+        const pr = parsePull(item.payload?.url);
+        if (pr) urls.add(pr.url);
+      }
+      cursor = page.nextCursor;
+    } while (cursor);
+  } catch {
+    return false;
+  }
+  db.prepare(`INSERT INTO thread_pulls VALUES (?,?,?) ON CONFLICT(host,thread)
+    DO UPDATE SET urls=excluded.urls WHERE urls<>excluded.urls`).run(host, thread, JSON.stringify([...urls]));
+  return true;
+}
+function reviews(dir, task) {
+  const file2 = join4(dir, "github-reviews.sqlite");
+  if (!existsSync2(file2)) return [];
+  const db = new DatabaseSync3(file2, { readOnly: true });
+  try {
+    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='config'").get()) return [];
+    const state = JSON.parse(db.prepare("SELECT value FROM config WHERE id=1").get()?.value ?? "{}");
+    return Object.values(state.records ?? {}).filter((r2) => r2.taskId === task && !r2.dismissed);
+  } finally {
+    db.close();
+  }
+}
+function linkedPulls(db, dir, task, chats) {
+  const links = /* @__PURE__ */ new Map();
+  function add(url2) {
+    const pr = parsePull(url2);
+    if (!pr) return;
+    if (!links.has(pr.url)) links.set(pr.url, { ...pr, threads: [], manual: false, review: false });
+    return links.get(pr.url);
+  }
+  for (const row of reviews(dir, task)) {
+    const pr = add(row.url);
+    if (pr) Object.assign(pr, {
+      review: true,
+      title: row.title,
+      state: ["Draft", "Merged", "Closed"].includes(row.status) ? row.status : "Open"
+    });
+  }
+  for (const { url: url2 } of db.prepare("SELECT url FROM manual_pulls WHERE task=?").all(task)) add(url2).manual = true;
+  const read = db.prepare("SELECT urls FROM thread_pulls WHERE host=? AND thread=?");
+  for (const { hostId, threadId, title } of chats) {
+    const row = read.get(hostId, threadId);
+    if (row) for (const url2 of JSON.parse(row.urls)) add(url2)?.threads.push({ hostId, threadId, title });
+  }
+  const metadata = db.prepare("SELECT title,state,checked,failed FROM pull_metadata WHERE url=?");
+  for (const pr of links.values()) {
+    if (!pr.review) Object.assign(pr, metadata.get(pr.url));
+  }
+  return [...links.values()];
+}
+function changeManualLink(db, task, action, url2) {
+  const pr = parsePull(url2);
+  if (!pr) throw new Error("Enter a GitHub pull request URL such as https://github.com/owner/repo/pull/42.");
+  if (action === "attach") db.prepare("INSERT OR IGNORE INTO manual_pulls VALUES (?,?)").run(task, pr.url);
+  else if (action === "detach") db.prepare("DELETE FROM manual_pulls WHERE task=? AND url=?").run(task, pr.url);
+}
+async function fetchMetadata({ repo, number: number4 }) {
+  const { stdout } = await execute3("gh", [
+    "api",
+    "--hostname",
+    "github.com",
+    `repos/${repo}/pulls/${number4}`,
+    "--jq",
+    "{title,state,draft,merged}"
+  ], { timeout: 8e3, env: {
+    ...process.env,
+    GH_PROMPT_DISABLED: "1",
+    PATH: (process.env.PATH || "") + ":/opt/homebrew/bin:/usr/local/bin"
+  } });
+  const result = JSON.parse(stdout);
+  if (!result.title || !["open", "closed"].includes(result.state)) throw new Error("Missing pull request details.");
+  return { title: result.title, state: result.merged ? "Merged" : result.state === "closed" ? "Closed" : result.draft ? "Draft" : "Open" };
+}
+var pending = /* @__PURE__ */ new Map();
+async function refreshMetadata(db, links, force = false, fetch2 = fetchMetadata) {
+  const due = links.filter((pr) => !pr.review && (force || !pr.checked || Date.now() - pr.checked > (pr.failed ? 6e4 : 3e5)));
+  for (let i = 0; i < Math.min(12, due.length); i += 3) {
+    await Promise.all(due.slice(i, i + 3).map(async (pr) => {
+      if (!pending.has(pr.url)) pending.set(pr.url, fetch2(pr).catch(() => null).finally(() => pending.delete(pr.url)));
+      const info = await pending.get(pr.url);
+      db.prepare(`INSERT INTO pull_metadata VALUES (?,?,?,?,?) ON CONFLICT(url) DO UPDATE SET
+        title=COALESCE(excluded.title,title),state=COALESCE(excluded.state,state),
+        checked=excluded.checked,failed=excluded.failed`).run(pr.url, info?.title ?? null, info?.state ?? null, Date.now(), Number(!info));
+    }));
+  }
+}
+
 // task-context.mjs
 import { createHash as createHash3 } from "node:crypto";
 var inlineBytes = 16 * 1024;
@@ -53299,6 +53420,7 @@ var backgroundMarker = "Taskboard background only \xB7 ";
 function buildTaskContext(taskId, task, commentId, reportBack = false) {
   const { title, description, status, author, authorType, created_at, updated_at, comments, commentDeleted } = task;
   const snapshot = { taskId, reportBack, title, description, status, author, authorType, created_at, updated_at, comments, commentId: commentId ?? null, commentDeleted };
+  if (task.pullRequests?.length) snapshot.pullRequests = task.pullRequests;
   const revision = createHash3("sha256").update(JSON.stringify(snapshot)).digest("hex");
   return { ...snapshot, revision };
 }
@@ -53535,7 +53657,11 @@ async function syncHost(database, db, api, rows, force) {
             return;
           }
           const result = await inspect(api, row, snapshot, force);
-          if (result && database.database.isOpen) storeSnapshot(database, db, row, result);
+          if (result && database.database.isOpen) {
+            storeSnapshot(database, db, row, result);
+            await syncThreadPulls(db, api, row.host, row.thread).catch(() => {
+            });
+          }
         } catch (error62) {
           if (api.child === null) disconnected = true;
           unknown2.run(row.task, row.host, row.thread);
@@ -53572,11 +53698,11 @@ async function collectActivity(database, force, openLinks, appServer2) {
 }
 
 // routing.mjs
-import { execFile as execFile5 } from "node:child_process";
-import { promisify as promisify5 } from "node:util";
+import { execFile as execFile6 } from "node:child_process";
+import { promisify as promisify6 } from "node:util";
 import { randomUUID as randomUUID6 } from "node:crypto";
-import { DatabaseSync as DatabaseSync3 } from "node:sqlite";
-import { existsSync as existsSync2, mkdirSync as mkdirSync3, readFileSync as readFileSync2 } from "node:fs";
+import { DatabaseSync as DatabaseSync4 } from "node:sqlite";
+import { existsSync as existsSync3, mkdirSync as mkdirSync3, readFileSync as readFileSync2 } from "node:fs";
 import { homedir as homedir2 } from "node:os";
 import path11 from "node:path";
 
@@ -53636,7 +53762,7 @@ var home = homedir2();
 var existingBoard = path11.join(home, "repos/adam-codex-board/.data/taskboard.sqlite");
 var codexHome = process.env.CODEX_HOME || path11.join(home, ".codex");
 var stateDir = process.env.TASKBOARD_STATE_DIR ?? path11.join(home, "Library/Application Support/JoansTaskboard");
-var boardFile = process.env.TASKBOARD_DATABASE ?? (existsSync2(existingBoard) ? existingBoard : path11.join(stateDir, "taskboard.sqlite"));
+var boardFile = process.env.TASKBOARD_DATABASE ?? (existsSync3(existingBoard) ? existingBoard : path11.join(stateDir, "taskboard.sqlite"));
 function readSettings(file2) {
   try {
     return JSON.parse(readFileSync2(file2, "utf8"));
@@ -53651,7 +53777,7 @@ function connections() {
   return [...new Map(rows.map((h2) => [h2.hostId, h2])).values()];
 }
 function loadTask(taskId, commentId, allowDeleted = false) {
-  const board2 = new DatabaseSync3(boardFile, { readOnly: true });
+  const board2 = new DatabaseSync4(boardFile, { readOnly: true });
   try {
     const task = board2.prepare(`SELECT description, status, creator_name AS author, creator_type AS authorType, created_at, updated_at, identifier || ' \xB7 ' || title AS title, thread_id AS threadId,
       COALESCE(thread_codex_host_id, 'local') AS hostId, thread_workspace_path AS cwd
@@ -53673,7 +53799,7 @@ function loadTask(taskId, commentId, allowDeleted = false) {
 }
 function chatDatabase() {
   mkdirSync3(stateDir, { recursive: true, mode: 448 });
-  const db = new DatabaseSync3(path11.join(stateDir, "chats.sqlite"));
+  const db = new DatabaseSync4(path11.join(stateDir, "chats.sqlite"));
   db.exec(`PRAGMA busy_timeout=5000;
     CREATE TABLE IF NOT EXISTS task_report_times (task TEXT PRIMARY KEY, last_completed INTEGER);
     CREATE TABLE IF NOT EXISTS chat_activity (
@@ -53696,7 +53822,31 @@ function chatDatabase() {
     CREATE TABLE IF NOT EXISTS task_chat_lineage (
       task TEXT NOT NULL, host TEXT NOT NULL, thread TEXT NOT NULL,
       parent TEXT, title TEXT, cwd TEXT NOT NULL, PRIMARY KEY(task,host,thread))`);
+  preparePulls(db);
   return db;
+}
+function buildTaskContext2(taskId, task, commentId, reportBack) {
+  const db = chatDatabase();
+  try {
+    const chats = linkedChats(db, taskId, task);
+    const pullRequests = linkedPulls(db, stateDir, taskId, chats).map(({ url: url2, title, state }) => ({ url: url2, title, state }));
+    return buildTaskContext(taskId, { ...task, pullRequests }, commentId, reportBack);
+  } finally {
+    db.close();
+  }
+}
+async function taskPullRequests({ taskId, action, url: url2 }) {
+  if (action === "refresh") await refreshChatNames(taskId);
+  const task = loadTask(taskId);
+  const db = chatDatabase();
+  try {
+    if (action === "attach" || action === "detach") changeManualLink(db, taskId, action, url2);
+    const read = () => linkedPulls(db, stateDir, taskId, linkedChats(db, taskId, task));
+    if (action === "details" || action === "refresh") await refreshMetadata(db, read(), action === "refresh");
+    return { pulls: read() };
+  } finally {
+    db.close();
+  }
 }
 function initializeManagedChat({ taskId, hostId, threadId, reportBack = false }) {
   const links = chatDatabase();
@@ -53737,35 +53887,38 @@ function workspaceOptions(taskId) {
     db.close();
   }
 }
+function linkedChats(db, taskId, task, includeSubagents = false) {
+  const chats = db.prepare(`SELECT thread AS threadId, host AS hostId, cwd, project AS projectId
+    FROM task_chats WHERE task=? ORDER BY rowid DESC`).all(taskId);
+  if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bindings'").get()) {
+    chats.push(...db.prepare("SELECT thread AS threadId, host AS hostId, cwd FROM bindings WHERE task=? ORDER BY rowid DESC").all(taskId));
+  }
+  if (task.threadId) chats.push({ threadId: task.threadId, hostId: task.hostId, cwd: task.cwd || "" });
+  chats.push(...task.commentChats);
+  const lineage = db.prepare(`SELECT thread AS threadId, host AS hostId, parent AS parentThreadId, title, cwd
+    FROM task_chat_lineage WHERE task=? ORDER BY rowid`).all(taskId);
+  const metadata = new Map(lineage.map((row) => [JSON.stringify([row.hostId, row.threadId]), row]));
+  chats.push(...lineage);
+  const hidden = db.prepare("SELECT 1 FROM chat_subagents WHERE host=? AND thread=?");
+  const seen = /* @__PURE__ */ new Set();
+  return chats.filter((chat) => {
+    const key2 = JSON.stringify([chat.hostId, chat.threadId]);
+    if (seen.has(key2) || !includeSubagents && hidden.get(chat.hostId, chat.threadId)) return false;
+    seen.add(key2);
+    return true;
+  }).map((chat) => ({ ...metadata.get(JSON.stringify([chat.hostId, chat.threadId])), ...chat }));
+}
 function taskChatOptions(taskId, { includeSubagents = false } = {}) {
   const task = loadTask(taskId);
   const db = chatDatabase();
   try {
-    const chats = db.prepare(`SELECT thread AS threadId, host AS hostId, cwd, project AS projectId
-      FROM task_chats WHERE task=? ORDER BY rowid DESC`).all(taskId);
-    if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bindings'").get()) {
-      chats.push(...db.prepare("SELECT thread AS threadId, host AS hostId, cwd FROM bindings WHERE task=? ORDER BY rowid DESC").all(taskId));
-    }
-    if (task.threadId) chats.push({ threadId: task.threadId, hostId: task.hostId, cwd: task.cwd || "" });
-    chats.push(...task.commentChats);
-    const lineage = db.prepare(`SELECT thread AS threadId, host AS hostId, parent AS parentThreadId, title, cwd
-      FROM task_chat_lineage WHERE task=? ORDER BY rowid`).all(taskId);
-    const metadata = new Map(lineage.map((row) => [JSON.stringify([row.hostId, row.threadId]), row]));
-    chats.push(...lineage);
-    const hidden = db.prepare("SELECT 1 FROM chat_subagents WHERE host=? AND thread=?");
-    const seen = /* @__PURE__ */ new Set();
+    const chats = linkedChats(db, taskId, task, includeSubagents);
     const activities = readActivity(db)[taskId] ?? [];
     const managed = db.prepare("SELECT 1 FROM report_threads WHERE task=? AND host=? AND thread=?");
     const selection = db.prepare("SELECT comment_id FROM chat_context WHERE task=? AND host=? AND thread=?");
-    return { ...workspaceOptions(taskId), chats: chats.filter((chat) => {
-      const key2 = JSON.stringify([chat.hostId, chat.threadId]);
-      if (seen.has(key2) || !includeSubagents && hidden.get(chat.hostId, chat.threadId)) return false;
-      seen.add(key2);
-      return true;
-    }).map((chat) => {
+    return { ...workspaceOptions(taskId), chats: chats.map((chat) => {
       const activity = activities.find((a) => a.hostId === chat.hostId && a.threadId === chat.threadId);
       return {
-        ...metadata.get(JSON.stringify([chat.hostId, chat.threadId])),
         ...chat,
         activity,
         commentId: selection.get(taskId, chat.hostId, chat.threadId)?.comment_id,
@@ -53805,6 +53958,10 @@ async function refreshChatNames(taskId) {
           for (const result of results) {
             if (result.status === "fulfilled") rememberChatName(db, taskId, hostId, result.value.thread);
           }
+          await Promise.all(results.map(async (result) => {
+            if (result.status !== "fulfilled" || isSubagent(result.value.thread)) return;
+            await syncThreadPulls(db, api, hostId, result.value.thread.id);
+          }));
         } finally {
           db.close();
         }
@@ -53886,14 +54043,14 @@ async function discoverHostForks(taskId, hostId, roots) {
     if (!children.has(parent)) children.set(parent, []);
     children.get(parent).push(thread.id);
   }
-  const pending = new Set(roots.map((chat) => chat.threadId));
+  const pending2 = new Set(roots.map((chat) => chat.threadId));
   const db = chatDatabase();
   try {
     const save = db.prepare(`INSERT INTO task_chat_lineage (task, host, thread, parent, title, cwd)
       VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(task,host,thread) DO UPDATE
       SET parent=COALESCE(excluded.parent,parent), title=COALESCE(title,excluded.title), cwd=excluded.cwd`);
-    for (const id2 of pending) {
-      for (const child of children.get(id2) ?? []) pending.add(child);
+    for (const id2 of pending2) {
+      for (const child of children.get(id2) ?? []) pending2.add(child);
       const row = index.get(id2);
       if (row?.subagent) {
         hideSubagent(db, hostId, id2);
@@ -53944,7 +54101,7 @@ function sshArguments(hostId) {
 function appServer(hostId) {
   if (hostId === "local") {
     const bundled = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex";
-    return new CodexAppServer({ executable: existsSync2(bundled) ? bundled : "codex" });
+    return new CodexAppServer({ executable: existsSync3(bundled) ? bundled : "codex" });
   }
   return new CodexAppServer({ executable: "/usr/bin/ssh", daemonProxy: true, commandPrefix: [
     ...sshArguments(hostId),
@@ -53986,12 +54143,12 @@ async function chatProjects(hostId) {
     await api.close();
   }
 }
-var execute3 = promisify5(execFile5);
+var execute4 = promisify6(execFile6);
 async function hostCommand(hostId, args, options) {
   try {
-    if (hostId === "local") return (await execute3(args[0], args.slice(1), options)).stdout;
+    if (hostId === "local") return (await execute4(args[0], args.slice(1), options)).stdout;
     const quoted = args.map((arg) => "'" + arg.replaceAll("'", `'"'"'`) + "'").join(" ");
-    return (await execute3("/usr/bin/ssh", [...sshArguments(hostId), quoted], options)).stdout;
+    return (await execute4("/usr/bin/ssh", [...sshArguments(hostId), quoted], options)).stdout;
   } catch (error62) {
     throw new Error(error62.stderr?.trim() || error62.message, { cause: error62 });
   }
@@ -54045,10 +54202,10 @@ async function taskChat({ taskId, hostId, threadId, projectId, cwd, commentId, r
   let running = false;
   try {
     const key2 = launchKey({ taskId, hostId, cwd, useWorktree, commentId, review, prompt, reportBack });
-    const pending = pendingLaunch(links, { taskId, hostId, threadId, key: key2 });
-    const preservePending = commentId === void 0 && Boolean(pending);
-    if (preservePending) commentId = pending.commentId;
-    if (threadId && !pending) {
+    const pending2 = pendingLaunch(links, { taskId, hostId, threadId, key: key2 });
+    const preservePending = commentId === void 0 && Boolean(pending2);
+    if (preservePending) commentId = pending2.commentId;
+    if (threadId && !pending2) {
       const saved = taskChatOptions(taskId, { includeSubagents: true }).chats.find((chat) => chat.threadId === threadId && chat.hostId === hostId);
       if (!saved) throw new Error("This chat is not linked to this task on the selected host.");
       const { thread } = await api.request("thread/read", { threadId });
@@ -54063,19 +54220,19 @@ async function taskChat({ taskId, hostId, threadId, projectId, cwd, commentId, r
     } else {
       const task = loadTask(taskId, commentId, preservePending);
       const skillText = taskSkill();
-      const source = pending?.source ?? cwd;
-      let allocate = !pending;
-      let alreadyStarted = pending?.phase === "submitting";
+      const source = pending2?.source ?? cwd;
+      let allocate = !pending2;
+      let alreadyStarted = pending2?.phase === "submitting";
       let worktree;
-      if (pending) {
-        ({ threadId, cwd, projectId } = pending);
-        reportBack = Boolean(pending.reportBack);
+      if (pending2) {
+        ({ threadId, cwd, projectId } = pending2);
+        reportBack = Boolean(pending2.reportBack);
         try {
           const { thread } = alreadyStarted ? await api.request("thread/read", { threadId }) : await api.resumeThread({ threadId });
           if (thread.cwd !== cwd) throw new Error("The saved chat belongs to a different workspace.");
           alreadyStarted ||= Boolean(thread.turns?.length || thread.status?.type === "active");
         } catch (error62) {
-          if (pending.phase !== "allocated" || !error62.message.includes("no rollout found for thread id")) throw error62;
+          if (pending2.phase !== "allocated" || !error62.message.includes("no rollout found for thread id")) throw error62;
           allocate = true;
         }
       } else {
@@ -54101,12 +54258,12 @@ async function taskChat({ taskId, hostId, threadId, projectId, cwd, commentId, r
           if (worktree) await hostCommand(hostId, ["git", "-C", worktree.source, "worktree", "remove", worktree.root]);
           throw error62;
         }
-        recordLaunch(links, { taskId, hostId, threadId, cwd, projectId, source, key: pending?.key ?? key2, commentId, reportBack }, pending?.threadId);
+        recordLaunch(links, { taskId, hostId, threadId, cwd, projectId, source, key: pending2?.key ?? key2, commentId, reportBack }, pending2?.threadId);
       }
       const launch = { taskId, hostId, threadId, projectId, cwd, reportBack };
       let submitting = false;
       try {
-        if (allocate || pending.phase === "allocated") {
+        if (allocate || pending2.phase === "allocated") {
           await api.request("thread/name/set", { threadId, name: task.title });
           rememberChatName(links, taskId, hostId, { id: threadId, cwd, name: task.title });
           initializeManagedChat(launch);
@@ -54162,7 +54319,7 @@ async function taskChat({ taskId, hostId, threadId, projectId, cwd, commentId, r
     if (!running) await api.close();
   }
 }
-var skillDir = new URL(existsSync2(new URL("./native-skills/", import.meta.url)) ? "./native-skills/manage-taskboard/" : "../skills/manage-taskboard/", import.meta.url);
+var skillDir = new URL(existsSync3(new URL("./native-skills/", import.meta.url)) ? "./native-skills/manage-taskboard/" : "../skills/manage-taskboard/", import.meta.url);
 var readSkill = createSkillReader(new URL("SKILL.md", skillDir), codexHome);
 function taskSkill() {
   return readSkill(readSettings(path11.join(stateDir, "settings.json")).additionalSkill);
@@ -54200,7 +54357,7 @@ async function refreshManagedContext(api, db, taskId, hostId, thread, commentId,
   const { data } = await api.request("thread/turns/list", { threadId, limit: 1, sortDirection: "desc", deferImages: true });
   if (pendingTurn(data[0])) return defer();
   const saved = await selectedContext(db, taskId, hostId, threadId, commentId);
-  const context = buildTaskContext(taskId, saved.task, saved.commentId, reportBack ?? reportRequested(taskId, hostId, threadId));
+  const context = buildTaskContext2(taskId, saved.task, saved.commentId, reportBack ?? reportRequested(taskId, hostId, threadId));
   let inject = saved.revision !== context.revision;
   if (inject) {
     try {
@@ -54222,7 +54379,7 @@ async function refreshManagedContext(api, db, taskId, hostId, thread, commentId,
   confirmContext(taskId, hostId, threadId, context.revision);
 }
 async function prepareContext(hostId, threadId, taskId, task, commentId, skillText = taskSkill(), requested = reportRequested(taskId, hostId, threadId)) {
-  return writeContext(hostId, threadId, buildTaskContext(taskId, task, commentId, requested), skillText);
+  return writeContext(hostId, threadId, buildTaskContext2(taskId, task, commentId, requested), skillText);
 }
 async function writeContext(hostId, threadId, context, skillText) {
   const { taskId, commentId } = context;
@@ -54240,7 +54397,7 @@ for name,value in json.load(sys.stdin).items():
 `;
   const args = ["python3", "-c", script, threadId];
   const cmd = hostId === "local" ? args : ["/usr/bin/ssh", ...sshArguments(hostId), args.map((a) => "'" + a.replaceAll("'", `'"'"'`) + "'").join(" ")];
-  const request = execute3(cmd[0], cmd.slice(1), { timeout: 3e4 });
+  const request = execute4(cmd[0], cmd.slice(1), { timeout: 3e4 });
   request.child.stdin.on("error", () => {
   });
   request.child.stdin.end(JSON.stringify(files));
@@ -54341,7 +54498,7 @@ async function setChatOptions({ taskId, hostId, threadId, adopt, reportBack, rea
 // server.mjs
 var settings = {};
 try {
-  settings = JSON.parse(await readFile5(join4(stateDir, "settings.json"), "utf8"));
+  settings = JSON.parse(await readFile5(join5(stateDir, "settings.json"), "utf8"));
 } catch (error62) {
   if (error62.code !== "ENOENT") throw error62;
 }
@@ -54358,7 +54515,7 @@ async function openTaskChat(selection) {
     void collectReports(board.database, true).catch((error62) => console.error("Task report sync:", error62.message));
   });
   try {
-    await promisify6(execFile6)("/usr/bin/open", ["-b", "com.openai.codex", chat.url]);
+    await promisify7(execFile7)("/usr/bin/open", ["-b", "com.openai.codex", chat.url]);
   } catch (error62) {
     throw new Error("Chat saved, but Codex could not open it. Use Threads to reopen it without dispatching again.", { cause: error62 });
   }
@@ -54377,7 +54534,7 @@ async function startBoard() {
     instanceToken: token,
     instanceSecret: randomUUID7()
   });
-  if (existsSync3(join4(stateDir, "review-worker.mjs")) && import.meta.url.endsWith("/runtime/server.mjs")) {
+  if (existsSync4(join5(stateDir, "review-worker.mjs")) && import.meta.url.endsWith("/runtime/server.mjs")) {
     await installWorker(stateDir).catch((error62) => console.error("Review worker update:", error62.message));
   }
   const address = await board.listen({ host: "127.0.0.1", port: 0 });
@@ -54399,7 +54556,7 @@ server.registerTool("copy_to_clipboard", {
   _meta: appOnly
 }, async ({ text }) => {
   await new Promise((resolve, reject) => {
-    const child = execFile6("/usr/bin/pbcopy", [], {
+    const child = execFile7("/usr/bin/pbcopy", [], {
       env: { ...process.env, LC_ALL: "en_US.UTF-8" }
     }, (error62) => error62 ? reject(error62) : resolve());
     child.stdin.on("error", reject);
@@ -54408,6 +54565,13 @@ server.registerTool("copy_to_clipboard", {
   return { content: [], structuredContent: {} };
 });
 var id = external_exports.string().min(1);
+server.registerTool("task_pull_requests", {
+  inputSchema: { taskId: id, action: external_exports.enum(["list", "details", "refresh", "attach", "detach"]), url: external_exports.string().max(4096).optional() },
+  _meta: appOnly
+}, async (input2) => {
+  await boardOrigin();
+  return { content: [], structuredContent: await taskPullRequests(input2) };
+});
 server.registerTool("task_chat_options", {
   inputSchema: { taskId: id, refreshNames: external_exports.boolean().optional(), discoverForks: external_exports.boolean().optional() },
   _meta: appOnly

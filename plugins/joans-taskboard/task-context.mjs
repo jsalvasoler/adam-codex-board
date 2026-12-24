@@ -8,6 +8,7 @@ export const backgroundMarker = "Taskboard background only · ";
 export function buildTaskContext(taskId,task,commentId,reportBack=false) {
   const {title,description,status,author,authorType,created_at,updated_at,comments,commentDeleted}=task;
   const snapshot={taskId,reportBack,title,description,status,author,authorType,created_at,updated_at,comments,commentId:commentId ?? null,commentDeleted};
+  if (task.pullRequests?.length) snapshot.pullRequests=task.pullRequests;
   const revision=createHash("sha256").update(JSON.stringify(snapshot)).digest("hex");
   return {...snapshot,revision};
 }

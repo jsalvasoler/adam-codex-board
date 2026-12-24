@@ -15,7 +15,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import { createTaskboardServer } from "../../server/app.mjs";
 import { registerTaskTools } from "./task-tools.mjs";
-import { boardActivity, setChatOptions, workspaceOptions, collectReports, appServer, boardFile, stateDir, taskChat, taskChatOptions, refreshChatNames, linkedTaskChats, chatProjects } from "./routing.mjs";
+import { taskPullRequests, boardActivity, setChatOptions, workspaceOptions, collectReports, appServer, boardFile, stateDir, taskChat, taskChatOptions, refreshChatNames, linkedTaskChats, chatProjects } from "./routing.mjs";
 
 let settings = {};
 try { settings = JSON.parse(await readFile(join(stateDir, "settings.json"), "utf8")); }
@@ -84,6 +84,13 @@ server.registerTool("copy_to_clipboard", {
   return {content:[], structuredContent:{}};
 });
 const id = z.string().min(1);
+server.registerTool("task_pull_requests", {
+  inputSchema:{taskId:id,action:z.enum(["list","details","refresh","attach","detach"]),url:z.string().max(4096).optional()},
+  _meta:appOnly,
+},async input=>{
+  await boardOrigin();
+  return {content:[],structuredContent:await taskPullRequests(input)};
+});
 server.registerTool("task_chat_options", {
   inputSchema:{taskId:id, refreshNames:z.boolean().optional(), discoverForks:z.boolean().optional()}, _meta:appOnly,
 }, async ({taskId, refreshNames, discoverForks}) => {
