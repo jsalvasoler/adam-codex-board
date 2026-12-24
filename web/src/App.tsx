@@ -1,5 +1,6 @@
 import { locale } from "./i18n";
-import { ReviewSync, type ReviewFlags } from "./components/ReviewSync";
+import { AttentionView, attentionGroups, markResultRead } from "./components/AttentionView";
+import { ReviewSync, reviewFlagsFor, acknowledgeReview, type ReviewState } from "./components/ReviewSync";
 import { TaskChatDialog, type ChatOptions, type ChatTarget } from "./components/TaskChatDialog";
 import { panelQuery } from "./nativePanel";
 import { Toasts, showToast, dismissUndoToast } from "./components/Toasts";
@@ -150,11 +151,10 @@ import { createRevisionPoller, createRevisionWebSocketClient, getRevisionPolling
 
 type ConnectionState = "connecting" | "live" | "reconnecting";
 type Theme = "light" | "dark";
-type BoardView = "readme" | "dashboard" | "issues" | "list" | "gantt";
+type BoardView = "readme" | "dashboard" | "issues" | "list" | "attention";
 type DetailSourceScroll =
   | { projectId: string; view: "issues"; status: TaskStatus; scrollTop: number; scrollLeft: number }
-  | { projectId: string; view: "list"; scrollTop: number };
-type GanttZoom = "day" | "week" | "month";
+  | { projectId: string; view: "list" | "attention"; scrollTop: number };
 type ActionError = string;
 type ProjectLoadError = {
   source: "projects";
@@ -168,13 +168,9 @@ type TasksLoadError = {
   message: string;
 };
 type LoadError = ProjectLoadError | TasksLoadError;
-const GANTT_ZOOM_OPTIONS: GanttZoom[] = ["day", "week", "month"];
 
 const AiChat = lazy(() => import("./components/AiChat").then((module) => ({
   default: module.AiChat,
-})));
-const GanttView = lazy(() => import("./components/GanttView").then((module) => ({
-  default: module.GanttView,
 })));
 
 interface EditorState {
@@ -325,7 +321,7 @@ function issueReadStorageKey(mode: string, task: Pick<Task, "id" | "projectId">)
 
 function readProjectBoardView(projectId: string): BoardView {
   const view = taskboardStorage.getItem(`${PROJECT_VIEW_KEY_PREFIX}${projectId}`);
-  return view === "readme" || view === "dashboard" || view === "list" || view === "gantt" || view === "issues"
+  return view === "readme" || view === "dashboard" || view === "list" || view === "issues"
     ? view
     : "issues";
 }
@@ -791,7 +787,8 @@ export function App() {
       current?.requestId === requestId ? null : current
     ));
   }, []);
-  const [reviewFlags,setReviewFlags]=useState<ReviewFlags>({});
+  const [reviewState,setReviewState]=useState<ReviewState>();
+  const reviewFlags=useMemo(()=>reviewFlagsFor(reviewState?.rows ?? []),[reviewState]);
   const [activity, setActivity] = useState<BoardActivity>({});
   const [readActivityKeys, setReadActivityKeys] = useState<Record<string, string>>({});
   const [codexThreadProgress, setCodexThreadProgress] = useState<
@@ -836,10 +833,6 @@ export function App() {
     }
   }, []);
   const [dashboardSummaryAnimatedProjectId, setDashboardSummaryAnimatedProjectId] = useState<string | null>(null);
-  const [ganttZoom, setGanttZoom] = useState<GanttZoom>("week");
-  const [ganttHideCompleted, setGanttHideCompleted] = useState(false);
-  const [ganttTodayRequest, setGanttTodayRequest] = useState(0);
-  const [ganttViewMenuOpen, setGanttViewMenuOpen] = useState(false);
   const [otherTasksOpen, setOtherTasksOpen] = useState(false);
   const [otherTasksMounted, setOtherTasksMounted] = useState(false);
   const [otherTasksVisible, setOtherTasksVisible] = useState(false);
@@ -1599,10 +1592,10 @@ export function App() {
     const currentIssue = readIssueIdentifier(window.location.search);
     if (!currentIssue) detailSourceProjectIdRef.current = selectedProjectId;
     if (isAllProjects) setSelectedProjectId(task.projectId);
-    if (boardView === "list" && issueListRef.current) {
+    if ((boardView === "list" || boardView === "attention") && issueListRef.current) {
       pendingDetailSourceScrollRef.current = {
         projectId: selectedProjectId,
-        view: "list",
+        view: boardView,
         scrollTop: issueListRef.current.scrollTop,
       };
     } else if (boardView === "issues" && fullTask) {
@@ -1691,7 +1684,7 @@ export function App() {
       return;
     }
     pendingDetailSourceScrollRef.current = null;
-    if (pendingScroll.view === "list") {
+    if (pendingScroll.view !== "issues") {
       if (issueListRef.current) issueListRef.current.scrollTop = pendingScroll.scrollTop;
       return;
     }
@@ -1705,10 +1698,10 @@ export function App() {
       const url = new URL(window.location.href);
       const routeProjectId = url.searchParams.get("project") ?? GLOBAL_PROJECT_ID;
       const routeIssueIdentifier = readIssueIdentifier(url.search);
-      if (routeIssueIdentifier && boardView === "list" && issueListRef.current) {
+      if (routeIssueIdentifier && (boardView === "list" || boardView === "attention") && issueListRef.current) {
         pendingDetailSourceScrollRef.current = {
           projectId: selectedProjectId,
-          view: "list",
+          view: boardView,
           scrollTop: issueListRef.current.scrollTop,
         };
       } else if (routeIssueIdentifier && boardView === "issues") {
@@ -2351,7 +2344,7 @@ export function App() {
         event.key === "/"
         && !detailTaskId
         && selectedProjectId
-        && (boardView === "issues" || boardView === "list" || boardView === "gantt")
+        && (boardView === "issues" || boardView === "list")
       ) {
         event.preventDefault();
         document.getElementById("task-search")?.focus();
@@ -2489,9 +2482,11 @@ export function App() {
     tasks,
   ]);
 
+  const attention = useMemo(()=>attentionGroups(tasks,activity,reviewFlags,connection==="reconnecting"),
+    [tasks,activity,reviewFlags,connection]);
+
   function selectBoardView(view: BoardView) {
     closeContextMenu();
-    setGanttViewMenuOpen(false);
     setBoardView(view);
     if (selectedProjectId) {
       taskboardStorage.setItem(`${PROJECT_VIEW_KEY_PREFIX}${selectedProjectId}`, view);
@@ -3566,7 +3561,7 @@ export function App() {
               {nativeBoard ? <>
                 <span className="project-name">{headerProjectName}</span>
                 {pluginVersion && <span className="taskboard-version" title="Installed plugin version">v{pluginVersion}</span>}
-                <ReviewSync onFlags={setReviewFlags} onOpen={openTaskDetail} />
+                <ReviewSync state={reviewState} setState={setReviewState} onOpen={openTaskDetail} />
               </> : <div className="header-project-switcher" data-project-switcher>
                 <button
                   className="header-project-button"
@@ -3755,6 +3750,10 @@ export function App() {
             >
               {"Issue board"}
             </button>
+            {nativeBoard && <button type="button" className={`view-tab attention-tab${boardView === "attention" ? " active" : ""}`}
+              aria-pressed={boardView === "attention"} onClick={() => selectBoardView("attention")}>
+              Attention{attention.count > 0 && <span>{attention.count}</span>}
+            </button>}
             <button
               className={`view-tab${boardView === "list" ? " active" : ""}`}
               type="button"
@@ -3762,14 +3761,6 @@ export function App() {
               onClick={() => selectBoardView("list")}
             >
               {"List"}
-            </button>
-            <button
-              className={`view-tab${boardView === "gantt" ? " active" : ""}`}
-              type="button"
-              aria-pressed={boardView === "gantt"}
-              onClick={() => selectBoardView("gantt")}
-            >
-              {"Gantt"}
             </button>
             {!isAllProjects && (
               <button
@@ -3782,7 +3773,7 @@ export function App() {
               </button>
             )}
           </div>
-          {(boardView === "issues" || boardView === "list" || boardView === "gantt") && <div className="toolbar-tools">
+          {(boardView === "issues" || boardView === "list") && <div className="toolbar-tools">
             <div className={`search-field${search ? " has-value" : ""}`} title="Search issues (/)">
               <TaskboardIcon className="search-icon" name="search" />
               <input
@@ -3808,31 +3799,6 @@ export function App() {
                 </button>
               )}
             </div>
-            {boardView === "gantt" && (
-              <div className="gantt-toolbar-controls">
-                <label className="gantt-hide-completed">
-                  <input type="checkbox" checked={ganttHideCompleted} onChange={(event) => setGanttHideCompleted(event.target.checked)} />
-                  <i><LinearIcon name="check" /></i>
-                  <span>{"Hide completed"}</span>
-                </label>
-                <button type="button" className="gantt-today-button" onClick={() => setGanttTodayRequest((current) => current + 1)}>{"Today"}</button>
-                <div className="gantt-view-menu-wrap">
-                  <button type="button" className="gantt-view-menu-trigger" aria-label="Timeline view options" aria-expanded={ganttViewMenuOpen} onClick={() => setGanttViewMenuOpen((current) => !current)}>
-                    <MoreIcon color="currentColor" />
-                  </button>
-                  {ganttViewMenuOpen && (
-                    <div className="gantt-view-menu" role="menu">
-                      {GANTT_ZOOM_OPTIONS.map((value) => (
-                        <button type="button" role="menuitemradio" aria-checked={ganttZoom === value} className={ganttZoom === value ? "active" : ""} onClick={() => { setGanttZoom(value); setGanttViewMenuOpen(false); }} key={value}>
-                          <span>{{ day: "Day", week: "Week", month: "Month" }[value]}</span>
-                          {ganttZoom === value && <LinearIcon name="check" />}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
             <TaskFilterMenu
               tasks={tasks}
               search={search}
@@ -3996,19 +3962,15 @@ export function App() {
             onOpenConversation={openTaskConversation}
             onUpdate={updateTaskProperties}
           />
-        ) : boardView === "gantt" ? (
-          <Suspense fallback={<div className="board-view-loading">{"Opening Gantt…"}</div>}>
-            <GanttView
-              tasks={filteredTasks}
-              presentations={taskPresentations}
-              hasActiveFilters={hasActiveTaskFilters}
-              zoom={ganttZoom}
-              hideCompleted={ganttHideCompleted}
-              todayRequest={ganttTodayRequest}
-              onOpenTask={openTaskDetail}
-              onUpdate={updateTaskProperties}
-            />
-          </Suspense>
+        ) : boardView === "attention" && nativeBoard ? (
+          <AttentionView scrollRef={issueListRef} groups={attention} onTask={openTaskDetail}
+            offline={connection==="reconnecting"} reviewError={reviewState?.error}
+            onReview={async row=>setReviewState(await acknowledgeReview(row))}
+            onChat={async (taskId,chat,markOnly)=>{
+              const target={taskId,hostId:chat.hostId,threadId:chat.threadId,readTurnId:chat.unread ? chat.turnId : undefined};
+              await window.taskboardPanel!.call(markOnly ? "set_chat_options" : "open_board_task_chat",target);
+              if (target.readTurnId) setActivity(current=>markResultRead(current,taskId,chat));
+            }}/>
         ) : (
           <div
             className={`issue-board-layout${otherTasksAvailable && otherTasksVisible ? " has-other-tasks" : ""}`}

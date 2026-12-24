@@ -31713,7 +31713,7 @@ import { existsSync as existsSync4 } from "node:fs";
 // package/.codex-plugin/plugin.json
 var plugin_default = {
   name: "joans-taskboard",
-  version: "0.16.0",
+  version: "0.17.0",
   description: "One taskboard with saved Codex chats across local and SSH workspaces.",
   mcpServers: "./.mcp.json",
   interface: {
@@ -53456,13 +53456,14 @@ function observeTurnEvent(host, thread, event) {
   if (["turn/completed", "app-server/terminated"].includes(event.method)) owners.delete(id2);
 }
 function asActivity(row) {
+  const stale = ["working", "input"].includes(row.state) && Date.now() - row.checked > 12e4;
   return {
     hostId: row.host,
     threadId: row.thread,
     title: row.title || row.thread.slice(0, 8),
     managed: Boolean(row.managed),
     reportBack: Boolean(row.report_back),
-    state: row.state,
+    state: stale ? "unknown" : row.state,
     unread: Boolean(row.unread),
     turnId: row.result_turn ?? void 0,
     preview: row.preview ?? void 0

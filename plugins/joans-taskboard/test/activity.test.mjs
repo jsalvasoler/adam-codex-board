@@ -39,6 +39,7 @@ test("linked activity, status ordering and one-shot report collection", async t 
   let pages=0;
   let active=[];
   t.mock.method(CodexAppServer.prototype,"request",async (method,p)=>{
+    if (method==="thread/attachment/list") return {data:[]};
     if (method==="thread/list") return {data:[]};
     if (method==="thread/read") return {thread:{id:p.threadId,status:active.includes(p.threadId)
       ? {type:"active",activeFlags:["waitingOnApproval"]} : {type:"idle"}}};
@@ -152,4 +153,13 @@ test("linked activity, status ordering and one-shot report collection", async t 
     assert.ok(comments().includes("explicit"));
   });
 
+  await t.test("stale active flags expire without discarding results or editing tasks",async()=>{
+    const version=board.getTask(taskId).version;
+    links.prepare("UPDATE chat_activity SET state='working',checked=?,unread=1 WHERE thread='first'").run(Date.now()-121000);
+    assert.equal(activity("first").state,"unknown");
+    assert.equal(activity("first").unread,true);
+    links.prepare("UPDATE chat_activity SET state='input',checked=? WHERE thread='first'").run(Date.now());
+    assert.equal(activity("first").state,"input");
+    assert.equal(board.getTask(taskId).version,version);
+  });
 });

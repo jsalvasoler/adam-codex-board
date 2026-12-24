@@ -1,6 +1,6 @@
 {
   "name": "joans-taskboard-workspace",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -17,7 +17,6 @@
     "check": "npm run typecheck && npm run build && npm test"
   },
   "dependencies": {
-    "dhtmlx-gantt": "^10.0.0",
     "dompurify": "^3.4.13",
     "js-yaml": "4.3.1",
     "mdast-util-definitions": "^6.0.0",

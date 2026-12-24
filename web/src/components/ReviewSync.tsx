@@ -1,19 +1,39 @@
-import { useEffect, useRef, useState } from "react";
+import { type Dispatch, type SetStateAction, useEffect, useRef, useState } from "react";
 
 type Card = {identifier:string; projectId:string};
-type Row = {taskId?:string; key:string; repo:string; number:number; title:string; author:string; status:string;
+export type ReviewRow = {taskId?:string; key:string; repo:string; number:number; title:string; author:string; status:string;
   card?:Card; unread:boolean; event?:string; pending?:boolean};
-type Item = {row:Row; action:string; identifier?:string; matches:(Card & {id:string;title:string;archived:boolean})[]};
-type State = {login?:string; repos:string[]; autoDone:boolean; minutes:number; enabled:boolean; success?:number;
-  error?:string; rows:Row[]; preview?:{items:Item[]; login:string; token:string}};
+type Item = {row:ReviewRow; action:string; identifier?:string; matches:(Card & {id:string;title:string;archived:boolean})[]};
+export type ReviewState = {login?:string; repos:string[]; autoDone:boolean; minutes:number; enabled:boolean; success?:number;
+  error?:string; rows:ReviewRow[]; preview?:{items:Item[]; login:string; token:string}};
 const actions:Record<string,string>={expire:"Remove suggestion",link:"Link",choose:"Choose a card",dismiss:"Keep archived",track:"Keep",complete:"Move to Done",promote:"Move to Todo"};
-const call=(action:string,args:object={})=>window.taskboardPanel!.call<State>("github_reviews",{action,...args});
-const info=(row:Row)=>row.repo+"#"+row.number+" · @"+row.author+" · "+row.status;
+const call=(action:string,args:object={})=>window.taskboardPanel!.call<ReviewState>("github_reviews",{action,...args});
+const info=(row:ReviewRow)=>row.repo+"#"+row.number+" · @"+row.author+" · "+row.status;
 
-export type ReviewFlags=Record<string,{status:string;unread:boolean}>;
-export function ReviewSync({onOpen,onFlags}:{onOpen:(card:Card)=>void;onFlags:(flags:ReviewFlags)=>void}) {
+export function reviewFlagsFor(rows:ReviewRow[]) {
+  const flags:Record<string,{status:string;unread:boolean;requests:ReviewRow[]}> = {};
+  for (const row of rows) {
+    if (!row.taskId || row.pending) continue;
+    const flag = flags[row.taskId] ??= {status:row.status,unread:false,requests:[]};
+    if (row.unread) {
+      if (!flag.unread) flag.status=row.status;
+      flag.unread=true;
+      flag.requests.push(row);
+    }
+  }
+  return flags;
+}
+
+export const acknowledgeReview = (row:ReviewRow) => call("ack",{key:row.key,event:row.event});
+
+export function ReviewSync({onOpen,state,setState}:{
+  onOpen:(card:Card)=>void;
+  state?:ReviewState;
+  setState:Dispatch<SetStateAction<ReviewState|undefined>>;
+}) {
   const dialog=useRef<HTMLDialogElement>(null);
-  const [state,setState]=useState<State>();
+  const latest=useRef(state);
+  latest.current=state;
   const [repos,setRepos]=useState("");
   const [done,setDone]=useState(false);
   const [minutes,setMinutes]=useState(15);
@@ -24,23 +44,16 @@ export function ReviewSync({onOpen,onFlags}:{onOpen:(card:Card)=>void;onFlags:(f
     let stopped=false;
     const poll=async()=>{
       if (dialog.current?.open || document.hidden) return;
+      const before=latest.current;
       try {
         const next=await call("status");
-        if (!stopped && !dialog.current?.open) setState(old=>JSON.stringify(old)===JSON.stringify(next)?old:next);
+        if (!stopped && !dialog.current?.open) setState(old=>old!==before || JSON.stringify(old)===JSON.stringify(next)?old:next);
       } catch { /* A manual open retries and shows the error. */ }
     };
     void poll();
     const timer=setInterval(poll,30000);
     return ()=>{stopped=true;clearInterval(timer);};
   },[]);
-  useEffect(()=>{
-    if (!state) return;
-    const flags:ReviewFlags={};
-    for (const row of state.rows) {
-      if (row.taskId && !flags[row.taskId]) flags[row.taskId]={status:row.status,unread:row.unread};
-    }
-    onFlags(flags);
-  },[state,onFlags]);
   const scope=repos.trim().toLowerCase().split(/[\s,]+/).filter(Boolean);
   const changed=done!==state?.autoDone || [...new Set(scope)].sort().join()!==state?.repos.join();
   const preview=state?.preview;

@@ -16,8 +16,10 @@ export function observeTurnEvent(host,thread,event) {
 }
 
 function asActivity(row) {
+  // A stopped poller can leave a stale active flag in the persisted snapshot.
+  const stale = ["working","input"].includes(row.state) && Date.now()-row.checked > 120_000;
   return {hostId:row.host,threadId:row.thread,title:row.title || row.thread.slice(0,8),
-    managed:Boolean(row.managed),reportBack:Boolean(row.report_back),state:row.state,
+    managed:Boolean(row.managed),reportBack:Boolean(row.report_back),state:stale ? "unknown" : row.state,
     unread:Boolean(row.unread),turnId:row.result_turn ?? undefined,preview:row.preview ?? undefined};
 }
 

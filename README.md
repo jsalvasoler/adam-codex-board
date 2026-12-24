@@ -65,6 +65,12 @@ You can also manage the board by prompt. Try these in Codex.
 
 > Move the task to Done and add a comment linking the fix.
 
+## Attention
+
+Open **Attention** to see tasks across the board, including those outside the current search or filters. The badge counts each task once. Questions and approvals appear first, followed by unread results and new review requests. Other sections show independent work, tasks waiting on someone else in **Review**, and unavailable activity. An active signal older than two minutes becomes unknown until the next successful check.
+
+Select a task title to see the full discussion or a thread name to open that conversation. Viewing Attention leaves results unread. **Mark read** applies to the specific result or review request beside it. A question remains visible while the agent still needs input. These actions leave task status unchanged.
+
 ## Gather context by prompt
 
 > Gather context for this card from the linked discussion. Preview the decision, rationale and open questions.
