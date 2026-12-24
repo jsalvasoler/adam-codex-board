@@ -1,3 +1,6 @@
+import { reviewSync } from "./review-sync.mjs";
+import { scheduleReviews, installWorker } from "./review-schedule.mjs";
+import { existsSync } from "node:fs";
 import manifest from "./package/.codex-plugin/plugin.json" with { type: "json" };
 import { randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
@@ -51,6 +54,9 @@ async function startBoard() {
     instanceToken:token,
     instanceSecret:randomUUID(),
   });
+  if (existsSync(join(stateDir,"review-worker.mjs")) && import.meta.url.endsWith("/runtime/server.mjs")) {
+    await installWorker(stateDir).catch(error=>console.error("Review worker update:",error.message));
+  }
   const address = await board.listen({host:"127.0.0.1", port:0});
   void collectReports(board.database).catch(error=>console.error("Task report sync:",error.message));
 
@@ -126,6 +132,20 @@ server.registerTool("get_task", {
   await boardOrigin();
   const result={task:board.database.getTask(taskId),comments:board.database.listComments(taskId)};
   return {content:[{type:"text",text:JSON.stringify(result)}],structuredContent:result};
+});
+server.registerTool("github_reviews",{
+  _meta:appOnly,
+  inputSchema:{
+    action:z.enum(["status","preview","apply","sync","schedule","ack"]),
+    repos:z.array(z.string().regex(/^[a-zA-Z0-9-]+\/[a-zA-Z0-9_.-]+$/)).max(20).default([]),
+    autoDone:z.boolean().default(false),token:id.optional(),choices:z.record(z.string(),z.string()).optional(),
+    key:id.optional(),event:id.nullable().optional(),enabled:z.boolean().default(false),
+    minutes:z.number().int().min(5).max(1440).default(15),
+  },
+},async input=>{
+  await boardOrigin();
+  const result=await reviewSync(board.database,stateDir,input,{schedule:enabled=>scheduleReviews(stateDir,boardFile,enabled)});
+  return {content:[],structuredContent:result};
 });
 server.registerTool("board_data_version",{inputSchema:{},_meta:appOnly},async () => {
   await boardOrigin();

@@ -10,7 +10,7 @@ await cp("native-skills/manage-taskboard","package/skills/manage-taskboard",{rec
 await mkdir("package/runtime",{recursive:true});
 await cp("../../server/codex-slash-commands-0.139.0.json","package/runtime/codex-slash-commands-0.139.0.json");
 await build({
-  entryPoints:{"runtime/server":"server.mjs","runtime/ai-turn-owner":"../../server/ai-turn-owner.mjs","cli/taskctl":"../../cli/taskctl.mjs"},
+  entryPoints:{"runtime/review-worker":"review-worker.mjs","runtime/server":"server.mjs","runtime/ai-turn-owner":"../../server/ai-turn-owner.mjs","cli/taskctl":"../../cli/taskctl.mjs"},
   bundle:true,platform:"node",format:"esm",outdir:"package",outExtension:{".js":".mjs"},
   banner:{js:'import {createRequire} from "node:module"; const require=createRequire(import.meta.url);'}
 });

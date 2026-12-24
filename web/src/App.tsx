@@ -1,3 +1,4 @@
+import { ReviewSync, type ReviewFlags } from "./components/ReviewSync";
 import { TaskChatDialog, type ChatOptions, type ChatTarget } from "./components/TaskChatDialog";
 import { panelQuery } from "./nativePanel";
 import { Toasts, showToast, dismissUndoToast } from "./components/Toasts";
@@ -796,6 +797,7 @@ export function App() {
       current?.requestId === requestId ? null : current
     ));
   }, []);
+  const [reviewFlags,setReviewFlags]=useState<ReviewFlags>({});
   const [activity, setActivity] = useState<BoardActivity>({});
   const [readActivityKeys, setReadActivityKeys] = useState<Record<string, string>>({});
   const [codexThreadProgress, setCodexThreadProgress] = useState<
@@ -2507,6 +2509,7 @@ export function App() {
     );
     if (nativeBoard) {
       presentation.linkedActivity = {
+        review: reviewFlags[task.id],
         chats: activity[task.id] ?? [],
         open: () => void openTaskInThread(task, "list"),
       };
@@ -2514,6 +2517,7 @@ export function App() {
     return [task.id, presentation];
   })) as Record<string, TaskCardPresentation>, [
     activity,
+    reviewFlags,
     nativeBoard,
     openingThreadTaskId,
     aiThreadsByTask,
@@ -3673,6 +3677,7 @@ export function App() {
               {nativeBoard ? <>
                 <span className="project-name">{headerProjectName}</span>
                 {pluginVersion && <span className="taskboard-version" title="Installed plugin version">v{pluginVersion}</span>}
+                <ReviewSync onFlags={setReviewFlags} onOpen={openTaskDetail} />
               </> : <div className="header-project-switcher" data-project-switcher>
                 <button
                   className="header-project-button"

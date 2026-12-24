@@ -9949,3 +9949,18 @@ kbd {
 }
 .chat-report-choice input { margin: 0; accent-color: var(--accent); }
 .chat-report-help { color: var(--text-secondary); font-size: 11px; margin: 5px 0 0 19px; }
+
+.review-trigger { flex: none; white-space: nowrap; }
+.review-trigger span { background: var(--accent); color: white; border-radius: 12px; padding: 1px 6px; }
+.review-sync { width: min(520px, 92vw); max-height: 90vh; overflow-y: auto; white-space: normal; font-size: 13px; font-weight: 400; line-height: 1.4; }
+.review-sync p, .review-sync small { color: var(--text-secondary); font-size: 12px; line-height: 1.5; }
+.review-sync fieldset { border: 0; min-width: 0; margin: 0; padding: 0; }
+.review-sync input:not([type="checkbox"]), .review-sync select { width: 100%; background: var(--surface); color: inherit; border: 1px solid var(--border); padding: 8px; border-radius: 6px; min-width: 0; }
+.review-sync .review-check, .review-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.review-controls select { width: auto; }
+.review-sync[open] { display: flex; flex-direction: column; }
+.review-sync .review-scroll { min-height: 0; overflow-y: auto; }
+.review-sync footer { flex-shrink: 0; }
+.review-row { display: grid; grid-template-columns: minmax(0,1fr); gap: 5px; border-top: 1px solid var(--border); padding: 10px 0; overflow-wrap: anywhere; }
+.review-new { color: var(--accent); }
+.review-sync p[role="alert"] { color: #d54b42; }

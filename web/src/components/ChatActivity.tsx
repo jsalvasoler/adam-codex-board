@@ -41,12 +41,19 @@ export function ChatActivityButton({ activity, detail = false }: {
 }) {
   if (!activity) return null;
   const visible = activity.chats.filter(chat => activityRank(chat) < 4);
-  if (!visible.length) return null;
+  if (!visible.length && !activity.review) return null;
   const titles = visible.map(chat => chat.title || chat.threadId.slice(-8)).join(", ");
-  return <button type="button" className="chat-activity-button" title={"Linked chats · " + titles}
+  return <>
+    {activity.review && <span className="chat-activity-labels" title="GitHub review status">
+      <span className="activity-label">{activity.review.unread && <i className="task-unread-dot" />}
+        {activity.review.unread ? "Review requested · " : "PR · "}{activity.review.status}
+      </span>
+    </span>}
+    {visible.length>0 && <button type="button" className="chat-activity-button" title={"Linked chats · " + titles}
     onKeyDown={event => event.stopPropagation()}
     onClick={event => {event.stopPropagation(); activity.open();}}>
     <ActivityLabels chats={visible} />
     {detail && <span className="activity-chat-names">{titles}</span>}
-  </button>;
+  </button>}
+  </>;
 }

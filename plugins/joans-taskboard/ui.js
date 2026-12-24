@@ -10,7 +10,7 @@ try {
   window.taskboardPanel = {
     query:root.dataset.query,
     async call(name,args) {
-      const options = name === "open_board_task_chat" ? {timeout:300_000} : undefined;
+      const options = name === "open_board_task_chat" || name === "github_reviews" ? {timeout:300_000} : undefined;
       const result = await app.callServerTool({name,arguments:args}, options);
       if (result.isError) throw new ApiError(result.structuredContent?.status || 500, {error:{
         code:result.structuredContent?.code, message:result.content?.[0]?.text || "Taskboard request failed",

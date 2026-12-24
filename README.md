@@ -77,6 +77,17 @@ The bundled skill uses the supplied material and approved links to draft a **Tas
 
 After a card edit, reopen the chat through the board when the agent is idle. Each chat keeps its own selected comment. If another client holds the chat open, the board updates the file and retries inline delivery on the next writable reopen. Opening a chat directly from the Codex sidebar skips this refresh.
 
+## Sync GitHub review requests
+
+1. Sign in to GitHub.com with the GitHub CLI on your Mac. Confirm the account with `gh auth status`.
+2. Open **PR reviews**. Enter comma-separated `owner/repository` names or leave the field empty to include all accessible repositories. Choose **Preview**. Only direct review requests qualify.
+3. Check proposed cards and matches. You can dismiss a PR, choose an existing card or defer an ambiguous match. **Apply sync** saves the scope and imports the requests. New drafts go to Backlog and ready requests go to Todo.
+4. Use **Sync now** or enable background sync at your preferred interval. **Pause** removes the macOS launch agent. Pause before uninstalling the plugin.
+
+The board tracks each PR by repository identity and number. A new review request marks the original card unread. Use **Mark read** in **PR reviews** to acknowledge it. Review submissions and removed requests have separate labels. Enable automatic completion if you want merged or closed PRs moved to Done. Existing linked cards and manual status changes keep their columns.
+
+Sync uses read-only GitHub queries and local board writes. It never dispatches an agent, submits a review or uses model tokens. The local worker runs while you are logged in, including when the window is closed. It checks for overdue syncs after wake. Polling can miss requests withdrawn between checks. If authentication fails, check **PR reviews** for the last successful sync and retry. The board keeps associations, scoped PR metadata and dismissals in `github-reviews.sqlite` in its local data directory. Credentials stay with the CLI.
+
 ## Choose where work runs
 
 | Action | Default workspace | What happens when you confirm |

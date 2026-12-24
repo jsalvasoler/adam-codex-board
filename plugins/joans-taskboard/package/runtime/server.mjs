@@ -2069,11 +2069,11 @@ var Doc;
 var init_doc = __esm({
   "node_modules/zod/v4/core/doc.js"() {
     Doc = class {
-      constructor(args = [], closed = {}) {
+      constructor(args = [], closed2 = {}) {
         this.content = [];
         this.indent = 0;
         this.args = args;
-        this.closed = closed;
+        this.closed = closed2;
       }
       // the compiler catches a child's throw and keeps writing into this doc, so the indent has to unwind with it
       indented(fn) {
@@ -13179,9 +13179,9 @@ function codePointLengthVar(doc, ctx, accessor, inDoubt) {
   doc.write(`const ${v2} = typeof ${accessor} === "string" && ${inDoubt} ? ${cpLen}(${accessor}) : ${accessor}.length;`);
   return v2;
 }
-function numericOperand(value, label) {
+function numericOperand(value, label2) {
   if (typeof value !== "number" || !Number.isFinite(value)) {
-    throw new ZodCompileUnsupportedError(`${label} bound of type ${typeof value}`);
+    throw new ZodCompileUnsupportedError(`${label2} bound of type ${typeof value}`);
   }
   return `${value}`;
 }
@@ -20881,9 +20881,9 @@ var require_codegen = __commonJS({
       }
     };
     var Label = class extends Node {
-      constructor(label) {
+      constructor(label2) {
         super();
-        this.label = label;
+        this.label = label2;
         this.names = {};
       }
       render({ _n }) {
@@ -20891,14 +20891,14 @@ var require_codegen = __commonJS({
       }
     };
     var Break = class extends Node {
-      constructor(label) {
+      constructor(label2) {
         super();
-        this.label = label;
+        this.label = label2;
         this.names = {};
       }
       render({ _n }) {
-        const label = this.label ? ` ${this.label}` : "";
-        return `break${label};` + _n;
+        const label2 = this.label ? ` ${this.label}` : "";
+        return `break${label2};` + _n;
       }
     };
     var Throw = class extends Node {
@@ -21310,12 +21310,12 @@ var require_codegen = __commonJS({
         return this._endBlockNode(For);
       }
       // `label` statement
-      label(label) {
-        return this._leafNode(new Label(label));
+      label(label2) {
+        return this._leafNode(new Label(label2));
       }
       // `break` statement
-      break(label) {
-        return this._leafNode(new Break(label));
+      break(label2) {
+        return this._leafNode(new Break(label2));
       }
       // `return` statement
       return(value) {
@@ -29923,7 +29923,7 @@ var require_websocket = __commonJS({
     var http = __require("http");
     var net = __require("net");
     var tls = __require("tls");
-    var { randomBytes: randomBytes2, createHash: createHash4 } = __require("crypto");
+    var { randomBytes: randomBytes2, createHash: createHash5 } = __require("crypto");
     var { Duplex: Duplex2, Readable: Readable2 } = __require("stream");
     var { URL: URL2 } = __require("url");
     var PerMessageDeflate2 = require_permessage_deflate();
@@ -30591,8 +30591,8 @@ var require_websocket = __commonJS({
           abortHandshake(websocket, socket, "Invalid Upgrade header");
           return;
         }
-        const digest = createHash4("sha1").update(key2 + GUID).digest("base64");
-        if (res.headers["sec-websocket-accept"] !== digest) {
+        const digest2 = createHash5("sha1").update(key2 + GUID).digest("base64");
+        if (res.headers["sec-websocket-accept"] !== digest2) {
           abortHandshake(websocket, socket, "Invalid Sec-WebSocket-Accept header");
           return;
         }
@@ -30960,7 +30960,7 @@ var require_websocket_server = __commonJS({
     var EventEmitter = __require("events");
     var http = __require("http");
     var { Duplex: Duplex2 } = __require("stream");
-    var { createHash: createHash4 } = __require("crypto");
+    var { createHash: createHash5 } = __require("crypto");
     var extension2 = require_extension();
     var PerMessageDeflate2 = require_permessage_deflate();
     var subprotocol2 = require_subprotocol();
@@ -31267,12 +31267,12 @@ var require_websocket_server = __commonJS({
           );
         }
         if (this._state > RUNNING) return abortHandshake(socket, 503);
-        const digest = createHash4("sha1").update(key2 + GUID).digest("base64");
+        const digest2 = createHash5("sha1").update(key2 + GUID).digest("base64");
         const headers = [
           "HTTP/1.1 101 Switching Protocols",
           "Upgrade: websocket",
           "Connection: Upgrade",
-          `Sec-WebSocket-Accept: ${digest}`
+          `Sec-WebSocket-Accept: ${digest2}`
         ];
         const ws = new this.options.WebSocket(null, void 0, this.options);
         if (protocols.size) {
@@ -31354,10 +31354,360 @@ var require_websocket_server = __commonJS({
   }
 });
 
+// review-sync.mjs
+import { DatabaseSync } from "node:sqlite";
+import { createHash } from "node:crypto";
+import { join } from "node:path";
+import { mkdirSync } from "node:fs";
+
+// ../../shared/domain.mjs
+var TASK_STATUSES = [
+  "backlog",
+  "todo",
+  "in_progress",
+  "in_review",
+  "blocked",
+  "done",
+  "canceled"
+];
+var TASK_PRIORITIES = ["none", "urgent", "high", "medium", "low"];
+var DEFAULT_PROJECT_ID = "local";
+var JIRA_PROJECT_ID = "jira-my-tasks";
+var DEFAULT_LABEL_NAMES = [
+  "Bug",
+  "Feature",
+  "for-claude",
+  "hold",
+  "Improvement",
+  "phase-1",
+  "phase-2",
+  "phase-3",
+  "phase-4",
+  "phase-5",
+  "phase-6"
+];
+function isTaskStatus(value) {
+  return TASK_STATUSES.includes(value);
+}
+function isTaskPriority(value) {
+  return TASK_PRIORITIES.includes(value);
+}
+
+// github-reviews.mjs
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+var execute = promisify(execFile);
+var fields = `fragment Review on PullRequest {
+  id number title url updatedAt state isDraft repository { id nameWithOwner } author { login }
+  reviewRequests(first:100) { pageInfo { hasNextPage } nodes { requestedReviewer { ... on User { login } } } }
+  reviews(author:$login,last:1,states:[APPROVED,CHANGES_REQUESTED,COMMENTED,DISMISSED]) {
+    nodes { id submittedAt }
+  }
+  timelineItems(last:100,itemTypes:[REVIEW_REQUESTED_EVENT,REVIEW_REQUEST_REMOVED_EVENT]) {
+    nodes {
+      __typename
+      ... on ReviewRequestedEvent { id createdAt requestedReviewer { ... on User { login } } }
+      ... on ReviewRequestRemovedEvent { id createdAt requestedReviewer { ... on User { login } } }
+    }
+  }
+}`;
+async function query(query2, variables = {}) {
+  let response;
+  try {
+    const request = execute("gh", ["api", "graphql", "--hostname", "github.com", "--input", "-"], {
+      env: { ...process.env, PATH: (process.env.PATH || "") + ":/opt/homebrew/bin:/usr/local/bin", GH_PROMPT_DISABLED: "1" },
+      maxBuffer: 16 * 1024 * 1024,
+      timeout: 3e4
+    });
+    request.child.stdin.on("error", () => {
+    });
+    request.child.stdin.end(JSON.stringify({ query: query2, variables }));
+    response = await request;
+  } catch (error62) {
+    if (error62.code === "ENOENT") throw new Error("Install GitHub CLI (gh) on this Mac.");
+    if (/rate limit/i.test(error62.stderr)) throw new Error("GitHub rate limit reached. Try again later.");
+    throw new Error("GitHub unavailable. Check your connection, repository access and gh auth status.");
+  }
+  const { data, errors } = JSON.parse(response.stdout);
+  if (!data || errors?.length) throw new Error("Incomplete GitHub response. Retry after checking access.");
+  return data;
+}
+function parseReview(pr, login) {
+  if (!pr?.repository?.id || !pr.id || !pr.updatedAt || !pr.state || !pr.reviewRequests?.nodes || pr.reviewRequests.pageInfo.hasNextPage || !pr.timelineItems?.nodes || !pr.reviews?.nodes)
+    throw new Error("Incomplete pull request data. Sync stopped.");
+  const mine = (item) => item?.requestedReviewer?.login === login;
+  const requested = pr.reviewRequests.nodes.some(mine);
+  const event = pr.timelineItems.nodes.findLast(mine);
+  const review = pr.reviews.nodes.at(-1);
+  const submitted = review?.submittedAt && (!event || review.submittedAt >= event.createdAt);
+  const status = pr.state === "MERGED" ? "Merged" : pr.state === "CLOSED" ? "Closed" : requested ? pr.isDraft ? "Draft" : "Ready" : submitted ? "Reviewed" : "Request removed";
+  return {
+    id: pr.id,
+    key: pr.repository.id + "#" + pr.number,
+    repo: pr.repository.nameWithOwner,
+    number: pr.number,
+    url: pr.url,
+    title: pr.title,
+    author: pr.author?.login || "unknown",
+    updated: pr.updatedAt,
+    status,
+    requested: requested && pr.state === "OPEN",
+    event: requested && event?.__typename === "ReviewRequestedEvent" ? event.id : null
+  };
+}
+async function fetchReviews({ repos, login: expected, records }, run = query) {
+  const { viewer: { login } } = await run("query { viewer { login } }");
+  if (expected && login !== expected) throw new Error("GitHub account changed. Switch back to @" + expected + " to sync.");
+  const result = /* @__PURE__ */ new Map();
+  const scope = (repo) => !repos.length || repos.includes(repo.toLowerCase());
+  const check2 = (data) => {
+    if (data.viewer.login !== login) throw new Error("GitHub account changed during sync.");
+  };
+  const filter = ["is:open is:pr user-review-requested:@me", ...repos.map((repo) => "repo:" + repo)].join(" ");
+  let cursor = null;
+  do {
+    const data = await run(`query($login:String!,$filter:String!,$cursor:String) {
+      viewer { login }
+      search(type:ISSUE,query:$filter,first:25,after:$cursor) {
+        issueCount pageInfo { hasNextPage endCursor } nodes { ...Review }
+      }
+    } ` + fields, { login, filter, cursor });
+    check2(data);
+    const { nodes, pageInfo, issueCount } = data.search;
+    if (issueCount > 1e3 || pageInfo.hasNextPage && (!pageInfo.endCursor || cursor === pageInfo.endCursor))
+      throw new Error("Too many results. Narrow the repository list.");
+    for (const node2 of nodes) {
+      const row = parseReview(node2, login);
+      if (row.requested && scope(row.repo)) result.set(row.key, row);
+    }
+    cursor = pageInfo.hasNextPage ? pageInfo.endCursor : null;
+  } while (cursor);
+  const known = Object.values(records).filter((r2) => scope(r2.repo) && !r2.dismissed && !result.has(r2.key) && r2.status !== "Merged" && r2.status !== "Closed");
+  for (let i = 0; i < known.length; i += 25) {
+    const ids = known.slice(i, i + 25).map((r2) => r2.id);
+    const data = await run(`query($login:String!,$ids:[ID!]!) { viewer { login } nodes(ids:$ids) { ...Review } } ` + fields, { login, ids });
+    check2(data);
+    if (data.nodes.length !== ids.length) throw new Error("Incomplete GitHub response.");
+    for (const node2 of data.nodes) {
+      const row = parseReview(node2, login);
+      if (scope(row.repo)) result.set(row.key, row);
+    }
+  }
+  return { login, rows: [...result.values()] };
+}
+
+// review-sync.mjs
+var actor = { type: "user", id: "github-review-sync", name: "GitHub reviews", avatarUrl: null };
+var defaults = () => ({ repos: [], minutes: 15, enabled: false, autoDone: false, records: {} });
+var digest = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+var closed = (row) => ["Merged", "Closed"].includes(row.status);
+var inScope = (state, row) => !state.repos.length || state.repos.includes(row.repo.toLowerCase());
+function urlIndex(db) {
+  const index = /* @__PURE__ */ new Map();
+  for (const card of db.prepare("SELECT id,identifier,project_id AS projectId,title,description,archived_at FROM tasks WHERE external_source IS NULL").all()) {
+    const urls = new Set(Array.from(
+      (card.title + "\n" + card.description).matchAll(/https?:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)\b/gi),
+      (m2) => m2[1].toLowerCase() + "#" + m2[2]
+    ));
+    for (const url2 of urls) {
+      if (!index.has(url2)) index.set(url2, []);
+      index.get(url2).push({ id: card.id, identifier: card.identifier, projectId: card.projectId, title: card.title, archived: !!card.archived_at, multiple: urls.size > 1 });
+    }
+  }
+  return index;
+}
+function plan(board2, state, rows) {
+  const index = urlIndex(board2.database);
+  return rows.flatMap((row) => {
+    const old = state.records[row.key];
+    if (old?.dismissed || old && old.updated > row.updated || !old && !row.requested) return [];
+    if (old?.pending && !row.requested) return [{ row, action: "expire", matches: [] }];
+    const card = old?.taskId && board2.getTask(old.taskId);
+    if (old?.taskId && (!card || card.archivedAt)) return [{ row, action: "dismiss", matches: [] }];
+    const matches = card ? [] : index.get(row.repo.toLowerCase() + "#" + row.number) ?? [];
+    const ambiguous = matches.length > 1 || matches[0]?.multiple;
+    let action = card ? "track" : ambiguous ? "choose" : matches[0]?.archived ? "dismiss" : matches.length ? "link" : "create";
+    let managed = Boolean(old?.managed && card && card.status === old.managed);
+    if (managed && board2.database.prepare(`SELECT 1 FROM task_activities a,json_each(a.changes) c
+      WHERE a.task_id=? AND a.actor_id!=? AND json_extract(c.value,'$.field')='status' LIMIT 1`).get(card.id, actor.id))
+      managed = false;
+    const fresh = row.requested && (!old?.requested || row.event && row.event !== old.event);
+    if (managed && !card.recurrence) {
+      if (closed(row) && state.autoDone && card.status !== "done") action = "complete";
+      else if (row.status === "Ready" && (card.status === "backlog" || fresh && card.status === "done")) action = "promote";
+    }
+    return [{ row, action, matches, managed, fresh: Boolean(fresh), taskId: card?.id, version: card?.version, identifier: card?.identifier }];
+  });
+}
+function apply(board2, state, items, choices) {
+  for (const item of items) {
+    const { row, action, matches, fresh } = item;
+    if (action === "expire") {
+      delete state.records[row.key];
+      continue;
+    }
+    const old = state.records[row.key];
+    const choice = choices?.[row.key];
+    const record2 = {
+      ...row,
+      taskId: item.taskId,
+      managed: item.managed ? old.managed : null,
+      unread: fresh || Boolean(old?.unread),
+      event: row.event || old?.event
+    };
+    if (choice === "dismiss" || action === "dismiss") {
+      record2.dismissed = true;
+      record2.unread = false;
+    } else if (action === "choose" || action === "link") {
+      const match = choice ? matches.find((m2) => m2.id === choice) : action === "link" ? matches[0] : null;
+      if (match && !match.archived) record2.taskId = match.id;
+      else record2.pending = true;
+    } else if (action === "create") {
+      const status = row.status === "Draft" ? "backlog" : "todo";
+      const task = board2.createTask({
+        projectId: DEFAULT_PROJECT_ID,
+        title: ("Review " + row.repo + "#" + row.number + " \xB7 " + row.title).slice(0, 240),
+        description: row.url + "\n\nReview requested from @" + state.login + " on a pull request by @" + row.author + ".",
+        priority: "none",
+        labels: [],
+        status,
+        actor,
+        assignee: { type: "user", id: "local-user", name: state.login, avatarUrl: null },
+        startDate: null,
+        dueDate: null
+      });
+      record2.taskId = task.id;
+      record2.managed = status;
+    } else if (action === "promote" || action === "complete") {
+      record2.managed = action === "complete" ? "done" : "todo";
+      board2.updateTask(item.taskId, item.version, { status: record2.managed }, void 0, void 0, actor);
+    }
+    if (!row.requested) record2.unread = false;
+    state.records[row.key] = record2;
+  }
+}
+function view(board2, state) {
+  const { records, ...config2 } = state;
+  const rows = Object.values(records).filter((row) => inScope(state, row) && !row.dismissed).map((row) => {
+    const card = row.taskId && board2.database.prepare("SELECT identifier,project_id AS projectId FROM tasks WHERE id=? AND archived_at IS NULL").get(row.taskId);
+    return { ...row, card, unread: row.unread && Boolean(card || row.pending) };
+  }).sort((a, b) => Number(b.unread) - Number(a.unread) || b.updated.localeCompare(a.updated));
+  return { ...config2, rows };
+}
+async function reviewSync(board2, dir, input2, { fetch: fetch2 = fetchReviews, schedule } = {}) {
+  mkdirSync(dir, { recursive: true, mode: 448 });
+  const db = new DatabaseSync(join(dir, "github-reviews.sqlite"));
+  try {
+    db.exec("PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS config(id INTEGER PRIMARY KEY, value TEXT)");
+    const write = input2.action !== "status";
+    if (write) db.exec("BEGIN IMMEDIATE");
+    const state = JSON.parse(db.prepare("SELECT value FROM config WHERE id=1").get()?.value ?? "null") ?? defaults();
+    const save = () => {
+      db.prepare("INSERT OR REPLACE INTO config VALUES(1,?)").run(JSON.stringify(state));
+      db.exec("COMMIT");
+    };
+    if (!write) return view(board2, state);
+    if (input2.action === "ack") {
+      const row = state.records[input2.key];
+      if (row && row.event === input2.event) row.unread = false;
+    } else if (input2.action === "schedule") {
+      if (input2.enabled && !state.login) throw new Error("Preview and apply the first sync before enabling background checks.");
+      await schedule(input2.enabled, input2.minutes);
+      state.minutes = input2.minutes;
+      state.enabled = input2.enabled;
+    } else {
+      const preview = input2.action === "preview", confirm = input2.action === "apply";
+      if (input2.action === "tick" && (!state.enabled || Date.now() - state.attempt < (state.minutes * 60 - 5) * 1e3)) return;
+      if (!preview && !confirm && !state.login) throw new Error("Preview the first sync.");
+      const repos = preview || confirm ? [...new Set(input2.repos.map((r2) => r2.toLowerCase()))].sort() : state.repos;
+      const autoDone = preview || confirm ? input2.autoDone : state.autoDone;
+      let page;
+      try {
+        page = await fetch2({ ...state, repos });
+      } catch (error62) {
+        if (!preview && !confirm) {
+          state.error = error62.message;
+          state.attempt = Date.now();
+          save();
+        }
+        throw error62;
+      }
+      if (typeof board2 === "function") board2 = board2();
+      const items = plan(board2, { ...state, autoDone }, page.rows.sort((a, b) => a.key.localeCompare(b.key)));
+      const token2 = digest([page.login, repos, autoDone, items]);
+      if (preview) return { ...view(board2, state), preview: { login: page.login, items, token: token2 } };
+      if (confirm && input2.token !== token2) throw new Error("Review requests or cards changed. Preview again.");
+      Object.assign(state, { login: page.login, repos, autoDone });
+      apply(board2, state, items, confirm ? input2.choices : {});
+      state.attempt = state.success = Date.now();
+      state.error = null;
+    }
+    save();
+    return view(board2, state);
+  } catch (error62) {
+    if (error62.errcode === 5) throw new Error("Another review sync is running. Try again shortly.");
+    throw error62;
+  } finally {
+    db.close();
+  }
+}
+
+// review-schedule.mjs
+import { copyFile, mkdir, rename, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { join as join2 } from "node:path";
+import { execFile as execFile2 } from "node:child_process";
+import { promisify as promisify2 } from "node:util";
+var execute2 = promisify2(execFile2);
+var escape2 = (s) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+var label = "com.joans-taskboard.github-reviews";
+async function installWorker(dir) {
+  const target = join2(dir, "review-worker.mjs");
+  const source = new URL("./review-worker.mjs", import.meta.url);
+  await copyFile(source, target + "." + process.pid);
+  await rename(target + "." + process.pid, target);
+  return target;
+}
+async function scheduleReviews(dir, file2, enable, name = label) {
+  if (typeof enable !== "boolean") throw new Error("Choose whether to enable background sync.");
+  if (process.platform !== "darwin") throw new Error("Background sync requires macOS.");
+  const agentDir = join2(homedir(), "Library", "LaunchAgents");
+  const plist = join2(agentDir, name + ".plist");
+  const domain2 = "gui/" + process.getuid();
+  const control = (...args2) => execute2("/bin/launchctl", args2, { timeout: 15e3 });
+  if (existsSync(plist)) {
+    await control("bootout", domain2 + "/" + name).catch((error62) => {
+      if (!/No such process|Could not find service/.test(error62.stderr)) throw error62;
+    });
+    await rm(plist);
+  }
+  if (!enable) return;
+  await mkdir(agentDir, { recursive: true });
+  const args = [process.execPath, await installWorker(dir), dir, file2];
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>Label</key><string>${escape2(name)}</string>
+<key>ProgramArguments</key><array>${args.map((s) => "<string>" + escape2(s) + "</string>").join("")}</array>
+<key>StartInterval</key><integer>60</integer>
+<key>RunAtLoad</key><true/>
+</dict></plist>`;
+  await writeFile(plist, xml, { mode: 384 });
+  try {
+    await control("bootstrap", domain2, plist);
+  } catch (error62) {
+    await rm(plist, { force: true });
+    throw error62;
+  }
+}
+
+// server.mjs
+import { existsSync as existsSync3 } from "node:fs";
+
 // package/.codex-plugin/plugin.json
 var plugin_default = {
   name: "joans-taskboard",
-  version: "0.11.0",
+  version: "0.12.0",
   description: "One taskboard with saved Codex chats across local and SSH workspaces.",
   mcpServers: "./.mcp.json",
   interface: {
@@ -31369,7 +31719,7 @@ var plugin_default = {
 
 // server.mjs
 import { randomUUID as randomUUID7 } from "node:crypto";
-import { execFile as execFile4 } from "node:child_process";
+import { execFile as execFile6 } from "node:child_process";
 import { readFile as readFile5 } from "node:fs/promises";
 import { userInfo } from "node:os";
 
@@ -31378,9 +31728,9 @@ init_external();
 init_external();
 
 // server.mjs
-import { dirname, join } from "node:path";
+import { dirname, join as join3 } from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
-import { promisify as promisify4 } from "node:util";
+import { promisify as promisify6 } from "node:util";
 
 // node_modules/zod/v3/helpers/util.js
 var util;
@@ -41172,39 +41522,6 @@ function N3(Z, $, J, X, V) {
   return Z.registerResource($, J, { mimeType: p, ...X }, V);
 }
 
-// ../../shared/domain.mjs
-var TASK_STATUSES = [
-  "backlog",
-  "todo",
-  "in_progress",
-  "in_review",
-  "blocked",
-  "done",
-  "canceled"
-];
-var TASK_PRIORITIES = ["none", "urgent", "high", "medium", "low"];
-var DEFAULT_PROJECT_ID = "local";
-var JIRA_PROJECT_ID = "jira-my-tasks";
-var DEFAULT_LABEL_NAMES = [
-  "Bug",
-  "Feature",
-  "for-claude",
-  "hold",
-  "Improvement",
-  "phase-1",
-  "phase-2",
-  "phase-3",
-  "phase-4",
-  "phase-5",
-  "phase-6"
-];
-function isTaskStatus(value) {
-  return TASK_STATUSES.includes(value);
-}
-function isTaskPriority(value) {
-  return TASK_PRIORITIES.includes(value);
-}
-
 // ../../shared/api-fields.mjs
 var ApiError = class extends Error {
   constructor(status, code, message, details) {
@@ -41277,11 +41594,11 @@ function parseLabels(value) {
   if (!Array.isArray(value) || value.length > 20) {
     throw new ApiError(400, "INVALID_FIELD", "'labels' must be an array with at most 20 entries");
   }
-  const labels = value.map((label) => {
-    if (typeof label !== "string") {
+  const labels = value.map((label2) => {
+    if (typeof label2 !== "string") {
       throw new ApiError(400, "INVALID_FIELD", "Every label must be a string");
     }
-    const normalized = label.trim();
+    const normalized = label2.trim();
     if (normalized.length === 0 || normalized.length > 64) {
       throw new ApiError(400, "INVALID_FIELD", "Labels must contain 1 to 64 characters");
     }
@@ -41649,15 +41966,15 @@ function parseProjectReadmeSave(body) {
 
 // ../../server/app.mjs
 import { createHmac, randomUUID as randomUUID5 } from "node:crypto";
-import { execFile as execFile2 } from "node:child_process";
-import { chmod as chmod2, mkdir as mkdir3, open as open2, readFile as readFile4, readdir as readdir2, rename as rename3, stat as stat2, unlink as unlink2, writeFile as writeFile4 } from "node:fs/promises";
+import { execFile as execFile4 } from "node:child_process";
+import { chmod as chmod2, mkdir as mkdir4, open as open2, readFile as readFile4, readdir as readdir2, rename as rename4, stat as stat2, unlink as unlink2, writeFile as writeFile5 } from "node:fs/promises";
 import { createServer } from "node:http";
 import { isIP } from "node:net";
 import os4 from "node:os";
 import path10 from "node:path";
 import { Readable } from "node:stream";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
-import { promisify as promisify2 } from "node:util";
+import { promisify as promisify4 } from "node:util";
 
 // ../../node_modules/ws/wrapper.mjs
 var import_stream = __toESM(require_stream(), 1);
@@ -41758,7 +42075,7 @@ function withoutTaskboardLauncherEnvironment(environment = process.env) {
 }
 
 // ../../server/ai-chat.mjs
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm as rm2, writeFile as writeFile2 } from "node:fs/promises";
 import os3 from "node:os";
 import path4 from "node:path";
 
@@ -41803,12 +42120,12 @@ function resolveCodexPermissions(sandbox) {
 }
 
 // ../../server/ai-chat-catalog.mjs
-import { execFile, spawn } from "node:child_process";
+import { execFile as execFile3, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFile, readdir, realpath, stat } from "node:fs/promises";
 import os2 from "node:os";
 import path3 from "node:path";
-import { promisify } from "node:util";
+import { promisify as promisify3 } from "node:util";
 
 // ../../node_modules/smol-toml/dist/date.js
 var DATE_TIME_RE = /^(\d{4}-\d{2}-\d{2})?[T ]?(?:(\d{2}):\d{2}(?::\d{2}(?:\.\d+)?)?)?(Z|[-+]\d{2}:\d{2})?$/i;
@@ -42509,10 +42826,10 @@ function assertReferenceKind(kind) {
   }
   return kind;
 }
-function escapedMarkdownLabel(label) {
-  return requiredString(label, "label").replace(/[\\[\]]/g, "\\$&");
+function escapedMarkdownLabel(label2) {
+  return requiredString(label2, "label").replace(/[\\[\]]/g, "\\$&");
 }
-function composerReferencePersistence(kind, stableId, label) {
+function composerReferencePersistence(kind, stableId, label2) {
   const normalizedStableId = kind === "skill" ? requiredString(stableId, "stableId").normalize("NFC") : requiredString(stableId, "stableId");
   const referenceKey = encodeComposerReferenceKey(normalizedStableId);
   const uri2 = `${REFERENCE_PREFIX}/${assertReferenceKind(kind)}/${referenceKey}`;
@@ -42520,12 +42837,12 @@ function composerReferencePersistence(kind, stableId, label) {
     format: REFERENCE_FORMAT,
     kind,
     referenceKey,
-    markdown: `[${escapedMarkdownLabel(label)}](${uri2})`
+    markdown: `[${escapedMarkdownLabel(label2)}](${uri2})`
   };
 }
 
 // ../../server/ai-chat-catalog.mjs
-var execFileAsync = promisify(execFile);
+var execFileAsync = promisify3(execFile3);
 var CATALOG_TIMEOUT_MS = 1e4;
 var CATALOG_MAX_BUFFER = 2 * 1024 * 1024;
 var COMPOSER_CONTRACT_VERSION = "composer.v1";
@@ -42952,13 +43269,13 @@ function composerCatalogSignature(skills, agents) {
   return JSON.stringify([...skills, ...agents].map(({
     identity,
     stableId,
-    label,
+    label: label2,
     description,
     developerInstructions
   }) => ({
     identity,
     stableId,
-    label,
+    label: label2,
     description,
     developerInstructions
   })));
@@ -42971,7 +43288,7 @@ function composerSources(skillsAvailable, agentsAvailable = true) {
     ...UNSUPPORTED_COMPOSER_SOURCES
   ];
 }
-function composerCandidatesForSurface(response, surface = "ai-chat", issueSlashCommands = null, query = "") {
+function composerCandidatesForSurface(response, surface = "ai-chat", issueSlashCommands = null, query2 = "") {
   if (surface === "ai-chat") return response;
   if (Array.isArray(issueSlashCommands)) {
     const unique = /* @__PURE__ */ new Map();
@@ -42979,7 +43296,7 @@ function composerCandidatesForSurface(response, surface = "ai-chat", issueSlashC
       if (!command || typeof command.id !== "string" || !/^[a-z][a-z0-9-]*$/.test(command.id) || typeof command.label !== "string" || !command.label.trim() || typeof command.description !== "string" || typeof command.insertText !== "string" || !command.insertText.startsWith(`/${command.id}`) || command.selectable === false || unique.has(command.id)) continue;
       unique.set(command.id, command);
     }
-    const normalizedQuery = query.toLocaleLowerCase();
+    const normalizedQuery = query2.toLocaleLowerCase();
     const candidates = [...unique.values()].flatMap((command, itemOrder) => {
       const matchScore = composerMatchScore(
         normalizedQuery,
@@ -43017,13 +43334,13 @@ function composerCandidatesForSurface(response, surface = "ai-chat", issueSlashC
     })
   };
 }
-function composerMatchScore(query, primaryValues, description = "") {
-  if (!query) return 0;
+function composerMatchScore(query2, primaryValues, description = "") {
+  if (!query2) return 0;
   const normalizedValues = primaryValues.map((value) => value.toLocaleLowerCase());
-  const prefixLengths = normalizedValues.filter((value) => value.startsWith(query)).map((value) => value.length);
+  const prefixLengths = normalizedValues.filter((value) => value.startsWith(query2)).map((value) => value.length);
   if (prefixLengths.length > 0) return 1e3 - Math.min(...prefixLengths);
-  if (normalizedValues.some((value) => value.includes(query))) return 500;
-  return description.toLocaleLowerCase().includes(query) ? 100 : -1;
+  if (normalizedValues.some((value) => value.includes(query2))) return 500;
+  return description.toLocaleLowerCase().includes(query2) ? 100 : -1;
 }
 function referenceUnavailable(nodeIndex, reasonCode = "SOURCE_UNAVAILABLE") {
   return new ApiError(
@@ -43045,7 +43362,7 @@ var ComposerCatalog = class {
       if (notification?.method === "skills/changed") this.invalidate();
     });
   }
-  async candidatesForSurface(response, { surface, trigger, query }) {
+  async candidatesForSurface(response, { surface, trigger, query: query2 }) {
     if (surface === "ai-chat" || trigger !== "/") {
       return composerCandidatesForSurface(response, surface);
     }
@@ -43058,7 +43375,7 @@ var ComposerCatalog = class {
     }
     try {
       const commands = await this.issueSlashCommands();
-      return composerCandidatesForSurface(response, surface, commands, query);
+      return composerCandidatesForSurface(response, surface, commands, query2);
     } catch {
       return {
         ...response,
@@ -43074,7 +43391,7 @@ var ComposerCatalog = class {
     this.unsubscribe();
     this.workspaces.clear();
   }
-  async candidates({ workspacePath, trigger, query }) {
+  async candidates({ workspacePath, trigger, query: query2 }) {
     let entries = [];
     let skillsAvailable = false;
     if (workspacePath) {
@@ -43091,7 +43408,7 @@ var ComposerCatalog = class {
     });
     const workspaceKey = workspacePath ?? "__global__";
     const state = this.#acceptCatalog(workspaceKey, sanitizeComposerSkills(entries), agents);
-    const normalizedQuery = query.toLocaleLowerCase();
+    const normalizedQuery = query2.toLocaleLowerCase();
     const skillIdentityCounts = /* @__PURE__ */ new Map();
     for (const skill of state.skills) {
       skillIdentityCounts.set(skill.stableId, (skillIdentityCounts.get(skill.stableId) ?? 0) + 1);
@@ -43864,13 +44181,13 @@ function normalizedItem(rawType, item) {
     };
   }
   if (item.type === "web_search") {
-    const query = cappedText(item.query);
+    const query2 = cappedText(item.query);
     return {
       kind: "event",
       type: item.type,
       role: "activity",
-      content: query,
-      data: { ...baseData, ...query ? { query } : {} }
+      content: query2,
+      data: { ...baseData, ...query2 ? { query: query2 } : {} }
     };
   }
   if (item.type === "todo_list") {
@@ -44394,7 +44711,7 @@ var AiChatService = class {
     projectId,
     threadId,
     trigger,
-    query,
+    query: query2,
     codexProjectId,
     codexProjectKind,
     codexHostId,
@@ -44426,7 +44743,7 @@ var AiChatService = class {
       codexTarget = codexTargetFromOrigin(thread.origin);
     }
     if (projectId === void 0) {
-      const response2 = await this.composerCatalog.candidates({ workspacePath: null, trigger, query });
+      const response2 = await this.composerCatalog.candidates({ workspacePath: null, trigger, query: query2 });
       return { ...response2, candidates: response2.candidates.filter((candidate) => candidate.dispatch?.handlerId !== "compact-conversation") };
     }
     let resolved;
@@ -44449,7 +44766,7 @@ var AiChatService = class {
     const response = await composerCatalog.candidates({
       workspacePath: resolved.workspacePath,
       trigger,
-      query
+      query: query2
     });
     return {
       ...response,
@@ -44708,7 +45025,7 @@ var AiChatService = class {
       return run;
     } catch (error62) {
       if (temporaryDirectory) {
-        await rm(temporaryDirectory, { recursive: true, force: true });
+        await rm2(temporaryDirectory, { recursive: true, force: true });
       }
       throw error62;
     }
@@ -45077,7 +45394,7 @@ Attached file: ${attachmentPath}` });
       if (temporaryDirectory && ![...this.active.values()].some(
         (active) => active.temporaryDirectory === temporaryDirectory
       )) {
-        await rm(temporaryDirectory, { recursive: true, force: true });
+        await rm2(temporaryDirectory, { recursive: true, force: true });
       }
       throw error62;
     }
@@ -45155,7 +45472,7 @@ Attached file: ${attachmentPath}` });
       return run;
     } finally {
       if (active.temporaryDirectory) {
-        await rm(active.temporaryDirectory, { recursive: true, force: true });
+        await rm2(active.temporaryDirectory, { recursive: true, force: true });
       }
       active.resolveCompletion();
     }
@@ -45175,13 +45492,13 @@ Attached file: ${attachmentPath}` });
           temporaryDirectory,
           `attachment-${index + 1}-${attachment.filename}`
         );
-        await writeFile(attachmentPath, attachment.data, { flag: "wx", mode: 384 });
+        await writeFile2(attachmentPath, attachment.data, { flag: "wx", mode: 384 });
         attachmentPaths.push(attachmentPath);
         if (CODEX_IMAGE_TYPES.has(attachment.contentType)) imagePaths.push(attachmentPath);
       }
       return { temporaryDirectory, attachmentPaths, imagePaths };
     } catch (error62) {
-      await rm(temporaryDirectory, { recursive: true, force: true });
+      await rm2(temporaryDirectory, { recursive: true, force: true });
       throw error62;
     }
   }
@@ -45245,7 +45562,7 @@ Attached file: ${attachmentPath}` });
     } finally {
       this.active.delete(run.id);
       if (active.temporaryDirectory) {
-        await rm(active.temporaryDirectory, { recursive: true, force: true });
+        await rm2(active.temporaryDirectory, { recursive: true, force: true });
       }
     }
   }
@@ -45263,7 +45580,7 @@ Attached file: ${attachmentPath}` });
 import { randomBytes } from "node:crypto";
 
 // ../../server/shared-dashboard.mjs
-var escape2 = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+var escape3 = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 var states = [
   ["backlog", "\u5F85\u5B89\u6392", "#9298a4"],
   ["todo", "\u5F85\u529E", "#748195"],
@@ -45274,29 +45591,29 @@ var states = [
   ["canceled", "\u5DF2\u53D6\u6D88", "#a7aab2"]
 ];
 function renderSharedDashboard(data, url2) {
-  const query = url2.searchParams.get("q") ?? "";
+  const query2 = url2.searchParams.get("q") ?? "";
   const projectParam = url2.searchParams.get("project");
   const selected = projectParam !== null && /^\d+$/.test(projectParam) && data.projects[Number(projectParam)] ? Number(projectParam) : null;
   const mode = url2.searchParams.get("view") === "list" ? "list" : "board";
   const projects = selected === null ? data.projects : [data.projects[selected]];
   const tasks = projects.flatMap((project) => project.tasks.map((task) => ({ ...task, project: project.name }))).filter((task) => `${task.title}
-${task.description}`.toLowerCase().includes(query.toLowerCase()));
+${task.description}`.toLowerCase().includes(query2.toLowerCase()));
   const link = (changes) => {
     const params = new URLSearchParams(url2.searchParams);
     for (const [key2, value] of Object.entries(changes)) value === null ? params.delete(key2) : params.set(key2, value);
-    return escape2(`${url2.pathname}?${params}`);
+    return escape3(`${url2.pathname}?${params}`);
   };
-  const card = (task) => `<article class="task-card"><span class="project-label">${escape2(task.project)}</span><h3>${escape2(task.title)}</h3><p>${escape2(task.description)}</p></article>`;
+  const card = (task) => `<article class="task-card"><span class="project-label">${escape3(task.project)}</span><h3>${escape3(task.title)}</h3><p>${escape3(task.description)}</p></article>`;
   const counts = (status) => tasks.filter((task) => task.status === status).length;
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Adam Dashboard \xB7 \u53EA\u8BFB\u770B\u677F</title><style>
   *{box-sizing:border-box}body{margin:0;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#242831;background:#fff}a{color:inherit;text-decoration:none}button,input{font:inherit}aside{position:fixed;inset:0 auto 0 0;width:230px;padding:28px 16px;background:#f7f8fa;border-right:1px solid #e8eaee;overflow:auto}.brand{font-size:17px;font-weight:650;padding:0 12px 30px}.brand span{color:#3878ed}.nav-label{font-size:11px;letter-spacing:.1em;color:#9399a5;margin:26px 12px 10px}nav a{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:8px;margin:3px 0}nav a:hover{background:#e9edf3}nav a.active{background:#e8eefb;color:#235bb8}nav a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}nav small{margin-left:auto;color:#8a909c}main{margin-left:230px}header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:24px 32px;border-bottom:1px solid #eceef2}h1{font-size:22px;margin:0;font-weight:650}.readonly{border:1px solid #dce2ec;border-radius:20px;padding:5px 12px;color:#748095;font-size:12px;white-space:nowrap}.overview{display:flex;gap:32px;padding:22px 32px;color:#858c99}.metric strong{font-size:26px;font-weight:550;color:#252d3b;margin-right:8px}.toolbar{display:flex;gap:16px;justify-content:space-between;padding:0 32px 20px}.views{display:flex;background:#f4f5f7;padding:3px;border-radius:8px}.views a{padding:6px 16px;color:#7b8390;border-radius:6px}.views .active{background:white;color:#272e3a;box-shadow:0 1px 3px #18203012}form{display:flex;gap:6px}input{border:1px solid #e0e4ea;padding:7px 12px;border-radius:7px;max-width:240px}button{background:white;border:1px solid #e0e4ea;border-radius:7px;padding:6px 12px;color:#616c7c}.board{display:flex;gap:18px;padding:0 32px 32px;overflow:auto;min-height:65vh}.column{flex:0 0 288px;background:#f8f9fb;border-radius:10px;padding:12px;align-self:flex-start;min-height:200px}.column h2,.list-group h2{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:550;margin:4px 3px 16px}.dot{width:9px;height:9px;border-radius:50%;display:inline-block}.count{color:#949ba6;font-size:12px;margin-left:auto}.task-card{background:#fff;border:1px solid #e6e9ef;border-radius:9px;padding:16px;margin-bottom:10px;box-shadow:0 2px 3px #18203003;overflow-wrap:anywhere}.project-label{color:#8a94a4;font-size:11px}h3{font-size:14px;font-weight:550;line-height:1.6;margin:6px 0 8px}.task-card p{color:#7a8391;font-size:12px;line-height:1.7;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin:0}.empty{padding:24px 4px;text-align:center;color:#a5abb5;font-size:12px}.list{padding:0 32px 32px;max-width:1200px}.list-group{padding:16px 0;border-top:1px solid #e8eaee}.list .task-card{box-shadow:none}.list .count{margin-left:8px}.note{color:#9aa1ad;font-size:11px;padding:0 32px 24px}@media(max-width:700px){aside{position:static;width:auto;padding:16px;border-right:0;border-bottom:1px solid #e8eaee}.brand{padding:0 8px 10px}.nav-label{display:none}nav{display:flex;overflow:auto}nav a{flex-shrink:0}main{margin:0}header{padding:20px}.overview{padding:20px;gap:20px}.toolbar{padding:0 20px 20px;flex-wrap:wrap}.board{padding:0 20px 20px}.list{padding:0 20px 20px}}
   </style></head><body><aside><div class="brand"><span>\u25C8</span> Adam Dashboard</div><div class="nav-label">PROJECTS</div><nav>
   <a class="${selected === null ? "active" : ""}" href="${link({ project: null })}"><span>\u6240\u6709\u9879\u76EE</span><small>${data.projects.reduce((sum, project) => sum + project.tasks.length, 0)}</small></a>
-  ${data.projects.map((project, index) => `<a class="${selected === index ? "active" : ""}" href="${link({ project: String(index) })}"><span>${escape2(project.name)}</span><small>${project.tasks.length}</small></a>`).join("")}
-  </nav></aside><main><header><h1>${escape2(selected === null ? "\u6240\u6709\u9879\u76EE" : projects[0].name)}</h1><span class="readonly">\u53EA\u8BFB\u5206\u4EAB</span></header>
+  ${data.projects.map((project, index) => `<a class="${selected === index ? "active" : ""}" href="${link({ project: String(index) })}"><span>${escape3(project.name)}</span><small>${project.tasks.length}</small></a>`).join("")}
+  </nav></aside><main><header><h1>${escape3(selected === null ? "\u6240\u6709\u9879\u76EE" : projects[0].name)}</h1><span class="readonly">\u53EA\u8BFB\u5206\u4EAB</span></header>
   <section class="overview"><div class="metric"><strong>${tasks.length}</strong>\u4EFB\u52A1</div><div class="metric"><strong>${counts("in_progress")}</strong>\u8FDB\u884C\u4E2D</div><div class="metric"><strong>${counts("done")}</strong>\u5DF2\u5B8C\u6210</div></section>
-  <div class="toolbar"><div class="views"><a class="${mode === "board" ? "active" : ""}" href="${link({ view: "board" })}">\u770B\u677F</a><a class="${mode === "list" ? "active" : ""}" href="${link({ view: "list" })}">\u5217\u8868</a></div><form method="get"><input type="hidden" name="view" value="${mode}">${selected === null ? "" : `<input type="hidden" name="project" value="${selected}">`}<input name="q" value="${escape2(query)}" placeholder="\u641C\u7D22\u4EFB\u52A1\u2026" aria-label="\u641C\u7D22\u4EFB\u52A1"><button type="submit">\u641C\u7D22</button></form></div>
-  <section class="${mode}">${states.map(([status, label, color]) => `<section class="${mode === "board" ? "column" : "list-group"}"><h2><span class="dot" style="background:${color}"></span>${label}<span class="count">${counts(status)}</span></h2>${tasks.filter((task) => task.status === status).map(card).join("") || '<div class="empty">\u6682\u65E0\u4EFB\u52A1</div>'}</section>`).join("")}</section>
+  <div class="toolbar"><div class="views"><a class="${mode === "board" ? "active" : ""}" href="${link({ view: "board" })}">\u770B\u677F</a><a class="${mode === "list" ? "active" : ""}" href="${link({ view: "list" })}">\u5217\u8868</a></div><form method="get"><input type="hidden" name="view" value="${mode}">${selected === null ? "" : `<input type="hidden" name="project" value="${selected}">`}<input name="q" value="${escape3(query2)}" placeholder="\u641C\u7D22\u4EFB\u52A1\u2026" aria-label="\u641C\u7D22\u4EFB\u52A1"><button type="submit">\u641C\u7D22</button></form></div>
+  <section class="${mode}">${states.map(([status, label2, color]) => `<section class="${mode === "board" ? "column" : "list-group"}"><h2><span class="dot" style="background:${color}"></span>${label2}<span class="count">${counts(status)}</span></h2>${tasks.filter((task) => task.status === status).map(card).join("") || '<div class="empty">\u6682\u65E0\u4EFB\u52A1</div>'}</section>`).join("")}</section>
   <p class="note">\u53EA\u663E\u793A\u9879\u76EE\u3001\u72B6\u6001\u3001\u6807\u9898\u4E0E\u63CF\u8FF0\u6458\u8981\u3002\u5237\u65B0\u9875\u9762\u67E5\u770B\u6700\u65B0\u8FDB\u5EA6\u3002</p></main></body></html>`;
 }
 
@@ -45707,7 +46024,7 @@ var CentralExecutionService = class {
 };
 
 // ../../server/cloud-config.mjs
-import { mkdir, readFile as readFile2, rename, writeFile as writeFile2 } from "node:fs/promises";
+import { mkdir as mkdir2, readFile as readFile2, rename as rename2, writeFile as writeFile3 } from "node:fs/promises";
 import path6 from "node:path";
 var CONFIG_VERSION = 1;
 var CloudConfigError = class extends Error {
@@ -45808,11 +46125,11 @@ function createCloudConfigStore({ configPath }) {
     }
   }
   async function writeAtomically(config2) {
-    await mkdir(path6.dirname(configPath), { recursive: true });
+    await mkdir2(path6.dirname(configPath), { recursive: true });
     const temporaryPath = `${configPath}.${process.pid}.${Date.now()}.tmp`;
-    await writeFile2(temporaryPath, `${JSON.stringify(config2, null, 2)}
+    await writeFile3(temporaryPath, `${JSON.stringify(config2, null, 2)}
 `, { mode: 384 });
-    await rename(temporaryPath, configPath);
+    await rename2(temporaryPath, configPath);
   }
   function update(mutator) {
     const operation = pendingWrite.then(async () => {
@@ -46226,11 +46543,11 @@ function attachTaskActivity(task, comments, activities, previewImage = null) {
   const orderedActivities = [...activities].sort((left, right) => left.id.localeCompare(right.id));
   const participants = [];
   const participantIds = /* @__PURE__ */ new Set();
-  const addParticipant = (actor) => {
-    const key2 = `${actor.type}:${actor.id}`;
+  const addParticipant = (actor2) => {
+    const key2 = `${actor2.type}:${actor2.id}`;
     if (participantIds.has(key2)) return;
     participantIds.add(key2);
-    participants.push(actor);
+    participants.push(actor2);
   };
   addParticipant({
     type: task.creatorType,
@@ -46379,9 +46696,9 @@ function projectPrefix(project) {
 
 // ../../server/database.mjs
 import { randomUUID as randomUUID4 } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { mkdirSync as mkdirSync2 } from "node:fs";
 import path8 from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync as DatabaseSync2 } from "node:sqlite";
 var DEFAULT_PROJECT_LABELS_JSON = JSON.stringify(DEFAULT_LABEL_NAMES);
 var TASK_TREE_MAX_NODES = 1e3;
 function now2() {
@@ -46589,8 +46906,8 @@ function aiChatEventFromRow(row) {
 }
 var TaskboardDatabase = class {
   constructor(filename, { sharedProcessAccess = false } = {}) {
-    mkdirSync(path8.dirname(filename), { recursive: true });
-    this.database = new DatabaseSync(filename);
+    mkdirSync2(path8.dirname(filename), { recursive: true });
+    this.database = new DatabaseSync2(filename);
     this.database.exec("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
     this.#migrate();
     if (!sharedProcessAccess) this.interruptAbandonedAiChatRuns();
@@ -46941,8 +47258,8 @@ var TaskboardDatabase = class {
         `).all()) {
           const projectLabels = labelsByProject.get(task.project_id);
           if (!projectLabels) continue;
-          for (const label of JSON.parse(task.labels)) {
-            if (!projectLabels.includes(label)) projectLabels.push(label);
+          for (const label2 of JSON.parse(task.labels)) {
+            if (!projectLabels.includes(label2)) projectLabels.push(label2);
           }
         }
         const updateProjectLabels = this.database.prepare(`
@@ -47482,20 +47799,20 @@ var TaskboardDatabase = class {
     `).get(id2);
     return row ? projectFromRow(row) : null;
   }
-  addProjectLabel(projectId, label) {
+  addProjectLabel(projectId, label2) {
     const project = this.database.prepare("SELECT labels FROM projects WHERE id = ?").get(projectId);
     if (!project) {
       throw new ApiError(404, "PROJECT_NOT_FOUND", `Project '${projectId}' does not exist`);
     }
     const labels = JSON.parse(project.labels);
-    if (!labels.includes(label)) {
+    if (!labels.includes(label2)) {
       this.database.prepare(`
         UPDATE projects SET labels = ?, updated_at = ? WHERE id = ?
-      `).run(JSON.stringify([...labels, label]), now2(), projectId);
+      `).run(JSON.stringify([...labels, label2]), now2(), projectId);
     }
     return this.getProject(projectId);
   }
-  deleteProjectLabel(projectId, label) {
+  deleteProjectLabel(projectId, label2) {
     this.database.exec("BEGIN IMMEDIATE");
     try {
       const project = this.database.prepare("SELECT labels FROM projects WHERE id = ?").get(projectId);
@@ -47504,10 +47821,10 @@ var TaskboardDatabase = class {
       }
       const timestamp = now2();
       const labels = JSON.parse(project.labels);
-      if (labels.includes(label)) {
+      if (labels.includes(label2)) {
         this.database.prepare(`
           UPDATE projects SET labels = ?, updated_at = ? WHERE id = ?
-        `).run(JSON.stringify(labels.filter((current) => current !== label)), timestamp, projectId);
+        `).run(JSON.stringify(labels.filter((current) => current !== label2)), timestamp, projectId);
       }
       const updateTask = this.database.prepare(`
         UPDATE tasks
@@ -47518,9 +47835,9 @@ var TaskboardDatabase = class {
         SELECT id, labels FROM tasks WHERE project_id = ?
       `).all(projectId)) {
         const taskLabels = JSON.parse(task.labels);
-        if (taskLabels.includes(label)) {
+        if (taskLabels.includes(label2)) {
           updateTask.run(
-            JSON.stringify(taskLabels.filter((current) => current !== label)),
+            JSON.stringify(taskLabels.filter((current) => current !== label2)),
             timestamp,
             task.id
           );
@@ -48130,7 +48447,7 @@ var TaskboardDatabase = class {
       throw error62;
     }
   }
-  updateTask(id2, version2, changes, threadId, threadBinding, actor, agentSession) {
+  updateTask(id2, version2, changes, threadId, threadBinding, actor2, agentSession) {
     const current = this.#requireTaskRecord(id2);
     this.#requireVersion(current, version2);
     const activityChanges = taskFieldChanges(current, changes);
@@ -48249,7 +48566,7 @@ var TaskboardDatabase = class {
           UPDATE projects SET labels = ?, updated_at = ? WHERE id = ?
         `).run(JSON.stringify(mergedLabels), timestamp, destinationProjectId);
       }
-      this.#recordTaskActivity(current.id, actor, activityChanges, timestamp);
+      this.#recordTaskActivity(current.id, actor2, activityChanges, timestamp);
       this.database.exec("COMMIT");
     } catch (error62) {
       this.database.exec("ROLLBACK");
@@ -48287,7 +48604,7 @@ var TaskboardDatabase = class {
     });
     return index * 1024 + 512;
   }
-  moveTask(id2, version2, status, sortOrder, threadId, threadBinding, actor, agentSession, beforeTaskId, columnOrder) {
+  moveTask(id2, version2, status, sortOrder, threadId, threadBinding, actor2, agentSession, beforeTaskId, columnOrder) {
     const current = this.#requireTask(id2);
     this.#requireVersion(current, version2);
     if (current.archivedAt !== null) {
@@ -48327,7 +48644,7 @@ var TaskboardDatabase = class {
       }
       this.#recordTaskActivity(
         current.id,
-        actor,
+        actor2,
         taskFieldChanges(current, { status }),
         timestamp
       );
@@ -48338,7 +48655,7 @@ var TaskboardDatabase = class {
     }
     return this.getTask(current.id);
   }
-  archiveTask(id2, version2, threadId, threadBinding, actor, agentSession) {
+  archiveTask(id2, version2, threadId, threadBinding, actor2, agentSession) {
     const current = this.#requireTask(id2);
     this.#requireVersion(current, version2);
     const timestamp = now2();
@@ -48359,7 +48676,7 @@ var TaskboardDatabase = class {
       }
       this.#recordTaskActivity(
         current.id,
-        actor,
+        actor2,
         [{ field: "archivedAt", before: current.archivedAt, after: timestamp }],
         timestamp
       );
@@ -48370,7 +48687,7 @@ var TaskboardDatabase = class {
     }
     return this.getTask(current.id);
   }
-  restoreTask(id2, version2, threadId, threadBinding, actor, agentSession) {
+  restoreTask(id2, version2, threadId, threadBinding, actor2, agentSession) {
     const current = this.#requireTask(id2);
     this.#requireVersion(current, version2);
     if (current.archivedAt === null) {
@@ -48394,7 +48711,7 @@ var TaskboardDatabase = class {
       }
       this.#recordTaskActivity(
         current.id,
-        actor,
+        actor2,
         [{ field: "archivedAt", before: current.archivedAt, after: null }],
         timestamp
       );
@@ -48427,7 +48744,7 @@ var TaskboardDatabase = class {
       throw error62;
     }
   }
-  addTaskRelation(id2, version2, type, relatedId, threadId, threadBinding, actor, origin = "manual", agentSession) {
+  addTaskRelation(id2, version2, type, relatedId, threadId, threadBinding, actor2, origin = "manual", agentSession) {
     this.database.exec("BEGIN IMMEDIATE");
     try {
       const task = this.#requireTask(id2);
@@ -48473,7 +48790,7 @@ var TaskboardDatabase = class {
         ) VALUES (?, ?, ?, ?, ?)
       `).run(relationType, sourceTaskId, targetTaskId, origin, timestamp);
       this.#touchTask(task.id, version2, threadId, threadBinding, timestamp, agentSession);
-      this.#recordTaskActivity(task.id, actor, [{
+      this.#recordTaskActivity(task.id, actor2, [{
         field: "relation",
         before: previousRelation,
         after: relationActivityValue(type, relatedTask)
@@ -48488,7 +48805,7 @@ var TaskboardDatabase = class {
       throw error62;
     }
   }
-  removeTaskRelation(id2, version2, type, relatedId, threadId, threadBinding, actor, origin, agentSession) {
+  removeTaskRelation(id2, version2, type, relatedId, threadId, threadBinding, actor2, origin, agentSession) {
     this.database.exec("BEGIN IMMEDIATE");
     try {
       const task = this.#requireTask(id2);
@@ -48569,7 +48886,7 @@ var TaskboardDatabase = class {
       }
       const timestamp = now2();
       this.#touchTask(task.id, version2, threadId, threadBinding, timestamp, agentSession);
-      this.#recordTaskActivity(task.id, actor, [{
+      this.#recordTaskActivity(task.id, actor2, [{
         field: "relation",
         before: relationActivityValue(type, relatedTask),
         after: null
@@ -48978,7 +49295,7 @@ var TaskboardDatabase = class {
       throw new ApiError(409, "RELATION_CYCLE", "This parent would create a cycle");
     }
   }
-  #recordTaskActivity(taskId, actor, changes, timestamp) {
+  #recordTaskActivity(taskId, actor2, changes, timestamp) {
     if (changes.length === 0) return;
     this.database.prepare(`
       INSERT INTO task_activities (
@@ -48987,10 +49304,10 @@ var TaskboardDatabase = class {
     `).run(
       randomUUID4(),
       taskId,
-      actor.type,
-      actor.id,
-      actor.name,
-      actor.avatarUrl,
+      actor2.type,
+      actor2.id,
+      actor2.name,
+      actor2.avatarUrl,
       JSON.stringify(changes),
       timestamp
     );
@@ -49068,7 +49385,7 @@ var TaskboardDatabase = class {
 };
 
 // ../../server/jira-config.mjs
-import { chmod, mkdir as mkdir2, readFile as readFile3, rename as rename2, unlink, writeFile as writeFile3 } from "node:fs/promises";
+import { chmod, mkdir as mkdir3, readFile as readFile3, rename as rename3, unlink, writeFile as writeFile4 } from "node:fs/promises";
 import path9 from "node:path";
 var CONFIG_VERSION2 = 2;
 var LEGACY_CONFIG_VERSION = 1;
@@ -49177,12 +49494,12 @@ function createJiraConfigStore({ configPath }) {
     }
   }
   async function writeAtomically(config2) {
-    await mkdir2(path9.dirname(configPath), { recursive: true });
+    await mkdir3(path9.dirname(configPath), { recursive: true });
     const temporaryPath = `${configPath}.${process.pid}.${Date.now()}.tmp`;
-    await writeFile3(temporaryPath, `${JSON.stringify(config2, null, 2)}
+    await writeFile4(temporaryPath, `${JSON.stringify(config2, null, 2)}
 `, { mode: 384 });
     await chmod(temporaryPath, 384);
-    await rename2(temporaryPath, configPath);
+    await rename3(temporaryPath, configPath);
     await chmod(configPath, 384);
   }
   return {
@@ -49220,7 +49537,7 @@ function createJiraConfigStore({ configPath }) {
 }
 
 // ../../server/jira-integration.mjs
-import { createHash } from "node:crypto";
+import { createHash as createHash2 } from "node:crypto";
 var JIRA_FIELDS = [
   "summary",
   "description",
@@ -49289,41 +49606,41 @@ function jiraOriginId(manifest) {
   if (!applicationId) {
     throw new ApiError(502, "INVALID_JIRA_ORIGIN", "Jira \u672A\u8FD4\u56DE\u7A33\u5B9A\u7684\u5B9E\u4F8B\u8EAB\u4EFD");
   }
-  return createHash("sha256").update(applicationId).digest("hex");
+  return createHash2("sha256").update(applicationId).digest("hex");
 }
 function legacyJiraOriginId(baseUrl) {
-  return createHash("sha256").update(baseUrl).digest("hex").slice(0, 16);
+  return createHash2("sha256").update(baseUrl).digest("hex").slice(0, 16);
 }
 function normalizeIssue(issue2, config2, index = 0) {
-  const fields = issue2?.fields ?? {};
+  const fields2 = issue2?.fields ?? {};
   const externalId = String(issue2.id);
   const externalKey = limitedString(issue2.key, "JIRA", 128);
   const internalId = `JIRA:${config2.originId.toUpperCase()}:${externalId}`;
-  const assignee = actorFromJira(fields.assignee, config2.displayName);
-  const reporter = actorFromJira(fields.reporter, config2.displayName);
-  const labels = Array.isArray(fields.labels) ? [...new Set(fields.labels.flatMap((label) => {
-    if (typeof label !== "string") return [];
-    const normalized = label.trim().slice(0, 64);
+  const assignee = actorFromJira(fields2.assignee, config2.displayName);
+  const reporter = actorFromJira(fields2.reporter, config2.displayName);
+  const labels = Array.isArray(fields2.labels) ? [...new Set(fields2.labels.flatMap((label2) => {
+    if (typeof label2 !== "string") return [];
+    const normalized = label2.trim().slice(0, 64);
     return normalized ? [normalized] : [];
   }))].slice(0, 20) : [];
   return {
     id: internalId,
     identifier: internalId,
-    title: limitedString(fields.summary, externalKey, 240),
-    description: typeof fields.description === "string" ? fields.description.slice(0, 1e5) : "",
-    status: taskStatusFromJira(fields.status),
-    priority: taskPriorityFromJira(fields.priority),
+    title: limitedString(fields2.summary, externalKey, 240),
+    description: typeof fields2.description === "string" ? fields2.description.slice(0, 1e5) : "",
+    status: taskStatusFromJira(fields2.status),
+    priority: taskPriorityFromJira(fields2.priority),
     labels,
     sortOrder: (index + 1) * 1024,
     creator: reporter,
     assignee,
-    dueDate: typeof fields.duedate === "string" ? fields.duedate : null,
+    dueDate: typeof fields2.duedate === "string" ? fields2.duedate : null,
     externalOrigin: config2.originId,
     externalId,
     externalKey,
     externalUrl: `${config2.baseUrl}/browse/${encodeURIComponent(externalKey)}`,
-    createdAt: typeof fields.created === "string" ? fields.created : (/* @__PURE__ */ new Date()).toISOString(),
-    updatedAt: typeof fields.updated === "string" ? fields.updated : (/* @__PURE__ */ new Date()).toISOString()
+    createdAt: typeof fields2.created === "string" ? fields2.created : (/* @__PURE__ */ new Date()).toISOString(),
+    updatedAt: typeof fields2.updated === "string" ? fields2.updated : (/* @__PURE__ */ new Date()).toISOString()
   };
 }
 function safeConfig(config2, lastSyncedAt = null) {
@@ -49629,18 +49946,18 @@ function createJiraIntegration({ configStore, database, fetch: fetchImplementati
       await assertLiveOrigin(config2);
       const statusChanged = Object.hasOwn(changes, "status") && changes.status !== task.status;
       const priorityChanged = Object.hasOwn(changes, "priority") && changes.priority !== task.priority;
-      const fields = {};
-      if (Object.hasOwn(changes, "title") && changes.title !== task.title) fields.summary = changes.title;
+      const fields2 = {};
+      if (Object.hasOwn(changes, "title") && changes.title !== task.title) fields2.summary = changes.title;
       if (Object.hasOwn(changes, "description") && changes.description !== task.description) {
-        fields.description = changes.description;
+        fields2.description = changes.description;
       }
       if (Object.hasOwn(changes, "labels") && JSON.stringify(changes.labels) !== JSON.stringify(task.labels)) {
-        fields.labels = changes.labels;
+        fields2.labels = changes.labels;
       }
       if (Object.hasOwn(changes, "dueDate") && changes.dueDate !== task.dueDate) {
-        fields.duedate = changes.dueDate;
+        fields2.duedate = changes.dueDate;
       }
-      const fieldsChanged = Object.keys(fields).length > 0 || priorityChanged;
+      const fieldsChanged = Object.keys(fields2).length > 0 || priorityChanged;
       if (statusChanged && fieldsChanged) {
         throw new ApiError(
           409,
@@ -49649,7 +49966,7 @@ function createJiraIntegration({ configStore, database, fetch: fetchImplementati
         );
       }
       if (priorityChanged) {
-        fields.priority = await resolveJiraPriority(config2, changes.priority);
+        fields2.priority = await resolveJiraPriority(config2, changes.priority);
       }
       const transition = statusChanged ? await resolveTransition(config2, task.externalKey, changes.status) : null;
       if (transition) {
@@ -49659,7 +49976,7 @@ function createJiraIntegration({ configStore, database, fetch: fetchImplementati
       if (fieldsChanged) {
         await request(config2, `/rest/api/2/issue/${encodeURIComponent(task.externalKey)}`, {
           method: "PUT",
-          body: JSON.stringify({ fields })
+          body: JSON.stringify({ fields: fields2 })
         });
         return true;
       }
@@ -49826,7 +50143,7 @@ var ProjectSummaryService = class {
 
 // ../../server/app.mjs
 var PROJECT_ROOT = path10.resolve(path10.dirname(fileURLToPath2(import.meta.url)), "..");
-var execFileAsync2 = promisify2(execFile2);
+var execFileAsync2 = promisify4(execFile4);
 var JSON_BODY_LIMIT = 1024 * 1024;
 var PROJECT_README_BODY_LIMIT = 3 * 1024 * 1024;
 var ATTACHMENT_BODY_LIMIT = 25 * 1024 * 1024;
@@ -50155,13 +50472,13 @@ function actorFromRequest(request) {
   }
   return { type: "user", id: id2, name, avatarUrl };
 }
-function resolveAssignee(target, actor) {
-  if (target === void 0) return actor;
+function resolveAssignee(target, actor2) {
+  if (target === void 0) return actor2;
   if (target === "codex-agent") return CODEX_AGENT_ACTOR;
-  if (actor.type !== "user") {
+  if (actor2.type !== "user") {
     throw new ApiError(400, "INVALID_FIELD", "'current-user' requires a user request identity");
   }
-  return actor;
+  return actor2;
 }
 function parseIssueRelationType(value) {
   if (!["parent", "blocks", "blocked_by", "related"].includes(value)) {
@@ -50259,15 +50576,15 @@ function parseAiSetting(value, name, maxLength) {
   return setting;
 }
 function parseAiExecutionTarget(value) {
-  const fields = [
+  const fields2 = [
     "codexProjectId",
     "codexProjectKind",
     "codexHostId",
     "workspacePath"
   ];
-  const present = fields.filter((field) => value[field] !== void 0);
+  const present = fields2.filter((field) => value[field] !== void 0);
   if (present.length === 0) return void 0;
-  if (present.length !== fields.length) {
+  if (present.length !== fields2.length) {
     throw new ApiError(400, "INVALID_CODEX_TARGET", "Codex project identity must contain all four fields");
   }
   const codexProjectKind = parseAiSetting(value.codexProjectKind, "codexProjectKind", 16);
@@ -50459,8 +50776,8 @@ function parseComposerCandidateQuery(searchParams) {
   if (trigger !== "/" && trigger !== "@") {
     throw new ApiError(400, "INVALID_COMPOSER_QUERY", "Composer trigger must be '/' or '@'");
   }
-  const query = searchParams.get("query") ?? "";
-  if (query.length > 256) {
+  const query2 = searchParams.get("query") ?? "";
+  if (query2.length > 256) {
     throw new ApiError(400, "INVALID_COMPOSER_QUERY", "Composer query cannot exceed 256 characters");
   }
   let threadId;
@@ -50477,7 +50794,7 @@ function parseComposerCandidateQuery(searchParams) {
     projectId,
     threadId,
     trigger,
-    query,
+    query: query2,
     surface,
     ...aiExecutionTargetFromQuery(searchParams)
   };
@@ -51085,12 +51402,12 @@ function createTaskboardServer(options = {}) {
       const entries = await readClientStorage();
       if (value === null) delete entries[key2];
       else entries[key2] = value;
-      await mkdir3(path10.dirname(resolved.clientStoragePath), { recursive: true });
+      await mkdir4(path10.dirname(resolved.clientStoragePath), { recursive: true });
       const temporaryPath = `${resolved.clientStoragePath}.${process.pid}.tmp`;
-      await writeFile4(temporaryPath, `${JSON.stringify(entries)}
+      await writeFile5(temporaryPath, `${JSON.stringify(entries)}
 `, { mode: 384 });
       await chmod2(temporaryPath, 384);
-      await rename3(temporaryPath, resolved.clientStoragePath);
+      await rename4(temporaryPath, resolved.clientStoragePath);
       await chmod2(resolved.clientStoragePath, 384);
     });
     await clientStorageWrite;
@@ -51778,13 +52095,13 @@ function createTaskboardServer(options = {}) {
       }
       if (pathname === "/api/local/ai/composer/candidates") {
         if (request.method !== "GET") return methodNotAllowed(response, ["GET"]);
-        const query = parseComposerCandidateQuery(url2.searchParams);
+        const query2 = parseComposerCandidateQuery(url2.searchParams);
         return sendJson(
           response,
           200,
           await aiChat.composerCatalog.candidatesForSurface(
-            await aiChat.getComposerCandidates(query),
-            query
+            await aiChat.getComposerCandidates(query2),
+            query2
           )
         );
       }
@@ -51996,8 +52313,8 @@ data: ${JSON.stringify(event)}
             "Jira \u6807\u7B7E\u76EE\u5F55\u7531\u540C\u6B65\u7BA1\u7406\uFF0C\u4E0D\u80FD\u5728 Taskboard \u4E2D\u5220\u9664"
           );
         }
-        const label = parseProjectLabel(await readJson(request));
-        const project = request.method === "POST" ? database.addProjectLabel(projectId, label) : database.deleteProjectLabel(projectId, label);
+        const label2 = parseProjectLabel(await readJson(request));
+        const project = request.method === "POST" ? database.addProjectLabel(projectId, label2) : database.deleteProjectLabel(projectId, label2);
         events.emit("project.labels.updated", { project });
         return sendJson(response, 200, { project });
       }
@@ -52022,9 +52339,9 @@ data: ${JSON.stringify(event)}
         }
         const body = await readBody(request, ATTACHMENT_BODY_LIMIT, "Attachment cannot exceed 25 MiB");
         const id2 = randomUUID5();
-        await mkdir3(resolved.attachmentsDirectory, { recursive: true });
+        await mkdir4(resolved.attachmentsDirectory, { recursive: true });
         const storagePath = path10.join(resolved.attachmentsDirectory, id2);
-        await writeFile4(storagePath, body, { flag: "wx" });
+        await writeFile5(storagePath, body, { flag: "wx" });
         let attachment;
         try {
           attachment = database.createProjectReadmeAttachment(projectId, {
@@ -52123,7 +52440,7 @@ data: ${JSON.stringify(event)}
           return sendJson(response, 200, { tasks: database.listTasks(filters) });
         }
         if (request.method === "POST") {
-          const actor = actorFromRequest(request);
+          const actor2 = actorFromRequest(request);
           const { assigneeTarget, ...parsedInput } = parseTaskCreate(await readJson(request), parseDevelopmentContext);
           const input2 = resolveInputThreadBinding(parsedInput);
           if (input2.projectId === JIRA_PROJECT_ID) {
@@ -52135,8 +52452,8 @@ data: ${JSON.stringify(event)}
           }
           const task = database.createTask({
             ...input2,
-            actor,
-            assignee: resolveAssignee(assigneeTarget, actor)
+            actor: actor2,
+            assignee: resolveAssignee(assigneeTarget, actor2)
           });
           events.emit("task.created", { task });
           return sendJson(response, 201, { task });
@@ -52410,9 +52727,9 @@ ${(item.attachments ?? []).map((file2) => `\u9644\u4EF6\uFF1A${file2.filename}`)
           const metadata = parseAttachmentHeaders(request);
           const body = await readBody(request, ATTACHMENT_BODY_LIMIT, "Attachment cannot exceed 25 MiB");
           const id2 = randomUUID5();
-          await mkdir3(resolved.attachmentsDirectory, { recursive: true });
+          await mkdir4(resolved.attachmentsDirectory, { recursive: true });
           const storagePath = path10.join(resolved.attachmentsDirectory, id2);
-          await writeFile4(storagePath, body, { flag: "wx" });
+          await writeFile5(storagePath, body, { flag: "wx" });
           let attachment;
           try {
             attachment = database.createCommentAttachment(commentId, { id: id2, ...metadata, size: body.length });
@@ -52454,9 +52771,9 @@ ${(item.attachments ?? []).map((file2) => `\u9644\u4EF6\uFF1A${file2.filename}`)
           const metadata = parseAttachmentHeaders(request);
           const body = await readBody(request, ATTACHMENT_BODY_LIMIT, "Attachment cannot exceed 25 MiB");
           const id2 = randomUUID5();
-          await mkdir3(resolved.attachmentsDirectory, { recursive: true });
+          await mkdir4(resolved.attachmentsDirectory, { recursive: true });
           const storagePath = path10.join(resolved.attachmentsDirectory, id2);
-          await writeFile4(storagePath, body, { flag: "wx" });
+          await writeFile5(storagePath, body, { flag: "wx" });
           let attachment;
           try {
             attachment = database.createAttachment(taskId, { id: id2, ...metadata, size: body.length });
@@ -52564,7 +52881,7 @@ ${(item.attachments ?? []).map((file2) => `\u9644\u4EF6\uFF1A${file2.filename}`)
           return sendJson(response, 200, { task });
         }
         if (!action && request.method === "PATCH") {
-          const actor = actorFromRequest(request);
+          const actor2 = actorFromRequest(request);
           const {
             version: version2,
             changes,
@@ -52608,11 +52925,11 @@ ${(item.attachments ?? []).map((file2) => `\u9644\u4EF6\uFF1A${file2.filename}`)
             jiraChanged = await jira.updateTask(current, changes);
           }
           if (assigneeTarget !== void 0) {
-            changes.assignee = resolveAssignee(assigneeTarget, actor);
+            changes.assignee = resolveAssignee(assigneeTarget, actor2);
           }
           let task;
           try {
-            task = database.updateTask(id2, version2, changes, threadId, threadBinding, actor, agentSession);
+            task = database.updateTask(id2, version2, changes, threadId, threadBinding, actor2, agentSession);
           } catch (error62) {
             if (jiraChanged) {
               try {
@@ -52934,7 +53251,7 @@ function registerTaskTools(server2, boardUrl, userName) {
       workspacePath: external_exports.string()
     }).optional()
   };
-  const fields = {
+  const fields2 = {
     ...binding,
     assigneeTarget: external_exports.enum(["current-user", "codex-agent"]).optional(),
     developmentContext: external_exports.union([
@@ -52957,11 +53274,11 @@ function registerTaskTools(server2, boardUrl, userName) {
   }, () => request("tasks?archived=false"));
   server2.registerTool("create_task", {
     description: "Create a task on the board.",
-    inputSchema: { ...fields, title: fields.title.unwrap(), status: status.optional() }
+    inputSchema: { ...fields2, title: fields2.title.unwrap(), status: status.optional() }
   }, (task) => request("tasks", "POST", { ...task, projectId: DEFAULT_PROJECT_ID }));
   server2.registerTool("edit_task", {
     description: "Update the supplied fields of an existing board task. Read its latest version first.",
-    inputSchema: { taskId, version: version2, status: status.optional(), ...fields }
+    inputSchema: { taskId, version: version2, status: status.optional(), ...fields2 }
   }, ({ taskId: taskId2, ...patch }) => request(taskPath(taskId2), "PATCH", patch));
   server2.registerTool("move_task", {
     description: "Move a board card to a status column, optionally specifying its sort order.",
@@ -52974,13 +53291,13 @@ function registerTaskTools(server2, boardUrl, userName) {
 }
 
 // task-context.mjs
-import { createHash as createHash2 } from "node:crypto";
+import { createHash as createHash3 } from "node:crypto";
 var inlineBytes = 16 * 1024;
 var backgroundMarker = "Taskboard background only \xB7 ";
 function buildTaskContext(taskId, task, commentId, reportBack = false) {
   const { title, description, status, author, authorType, created_at, updated_at, comments, commentDeleted } = task;
   const snapshot = { taskId, reportBack, title, description, status, author, authorType, created_at, updated_at, comments, commentId: commentId ?? null, commentDeleted };
-  const revision = createHash2("sha256").update(JSON.stringify(snapshot)).digest("hex");
+  const revision = createHash3("sha256").update(JSON.stringify(snapshot)).digest("hex");
   return { ...snapshot, revision };
 }
 function snapshotText(context) {
@@ -53054,7 +53371,7 @@ function reportPreference(turn) {
 function applyTurn(database, db, row, turn, live) {
   const task = database.getTask(row.task);
   if (!task || task.archivedAt || ["done", "canceled"].includes(task.status)) return;
-  const actor = { type: "agent", id: "codex-" + turn.id, name: "Codex", avatarUrl: null };
+  const actor2 = { type: "agent", id: "codex-" + turn.id, name: "Codex", avatarUrl: null };
   const started = turn.startedAt ?? turn.completedAt;
   const newer = database.database.prepare(`SELECT 1 FROM task_activities a,json_each(a.changes) c
     WHERE a.task_id=? AND json_extract(c.value,'$.field')='status'
@@ -53068,9 +53385,9 @@ function applyTurn(database, db, row, turn, live) {
   const time3 = turn.completedAt ?? started ?? 0;
   const previous = db.prepare("SELECT last_completed FROM task_report_times WHERE task=?").get(row.task);
   if (!newer && time3 >= (previous?.last_completed ?? 0) && status !== task.status)
-    database.moveTask(row.task, task.version, status, void 0, void 0, void 0, actor);
+    database.moveTask(row.task, task.version, status, void 0, void 0, void 0, actor2);
   if (!report || !report[2].trim()) return;
-  if (!database.database.prepare("SELECT 1 FROM comments WHERE task_id=? AND author_id=?").get(row.task, actor.id)) {
+  if (!database.database.prepare("SELECT 1 FROM comments WHERE task_id=? AND author_id=?").get(row.task, actor2.id)) {
     const threadBinding = {
       threadId: row.thread,
       codexHostId: row.host,
@@ -53078,7 +53395,7 @@ function applyTurn(database, db, row, turn, live) {
       codexProjectKind: row.host === "local" ? "local" : "remote",
       workspacePath: row.cwd
     };
-    database.createComment(row.task, { body: report[2].trim(), threadBinding, actor });
+    database.createComment(row.task, { body: report[2].trim(), threadBinding, actor: actor2 });
   }
   db.prepare("INSERT OR REPLACE INTO task_report_times VALUES (?,?)").run(row.task, Math.max(time3, previous?.last_completed ?? 0));
   db.prepare("INSERT OR IGNORE INTO processed_turns VALUES (?,?)").run(row.thread, turn.id);
@@ -53253,18 +53570,18 @@ async function collectActivity(database, force, openLinks, appServer2) {
 }
 
 // routing.mjs
-import { execFile as execFile3 } from "node:child_process";
-import { promisify as promisify3 } from "node:util";
+import { execFile as execFile5 } from "node:child_process";
+import { promisify as promisify5 } from "node:util";
 import { randomUUID as randomUUID6 } from "node:crypto";
-import { DatabaseSync as DatabaseSync2 } from "node:sqlite";
-import { existsSync, mkdirSync as mkdirSync2, readFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { DatabaseSync as DatabaseSync3 } from "node:sqlite";
+import { existsSync as existsSync2, mkdirSync as mkdirSync3, readFileSync } from "node:fs";
+import { homedir as homedir2 } from "node:os";
 import path11 from "node:path";
 
 // chat-launch.mjs
-import { createHash as createHash3 } from "node:crypto";
+import { createHash as createHash4 } from "node:crypto";
 function launchKey({ taskId, hostId, cwd, useWorktree, commentId, review, prompt, reportBack }) {
-  return createHash3("sha256").update(JSON.stringify([
+  return createHash4("sha256").update(JSON.stringify([
     taskId,
     hostId,
     cwd,
@@ -53313,11 +53630,11 @@ function updateLaunch(db, { taskId, hostId, threadId }, phase, previous) {
 }
 
 // routing.mjs
-var home = homedir();
+var home = homedir2();
 var existingBoard = path11.join(home, "repos/adam-codex-board/.data/taskboard.sqlite");
 var codexHome = process.env.CODEX_HOME || path11.join(home, ".codex");
 var stateDir = process.env.TASKBOARD_STATE_DIR ?? path11.join(home, "Library/Application Support/JoansTaskboard");
-var boardFile = process.env.TASKBOARD_DATABASE ?? (existsSync(existingBoard) ? existingBoard : path11.join(stateDir, "taskboard.sqlite"));
+var boardFile = process.env.TASKBOARD_DATABASE ?? (existsSync2(existingBoard) ? existingBoard : path11.join(stateDir, "taskboard.sqlite"));
 function readSettings(file2) {
   try {
     return JSON.parse(readFileSync(file2, "utf8"));
@@ -53332,7 +53649,7 @@ function connections() {
   return [...new Map(rows.map((h2) => [h2.hostId, h2])).values()];
 }
 function loadTask(taskId, commentId, allowDeleted = false) {
-  const board2 = new DatabaseSync2(boardFile, { readOnly: true });
+  const board2 = new DatabaseSync3(boardFile, { readOnly: true });
   try {
     const task = board2.prepare(`SELECT description, status, creator_name AS author, creator_type AS authorType, created_at, updated_at, identifier || ' \xB7 ' || title AS title, thread_id AS threadId,
       COALESCE(thread_codex_host_id, 'local') AS hostId, thread_workspace_path AS cwd
@@ -53353,8 +53670,8 @@ function loadTask(taskId, commentId, allowDeleted = false) {
   }
 }
 function chatDatabase() {
-  mkdirSync2(stateDir, { recursive: true, mode: 448 });
-  const db = new DatabaseSync2(path11.join(stateDir, "chats.sqlite"));
+  mkdirSync3(stateDir, { recursive: true, mode: 448 });
+  const db = new DatabaseSync3(path11.join(stateDir, "chats.sqlite"));
   db.exec(`PRAGMA busy_timeout=5000;
     CREATE TABLE IF NOT EXISTS task_report_times (task TEXT PRIMARY KEY, last_completed INTEGER);
     CREATE TABLE IF NOT EXISTS chat_activity (
@@ -53603,7 +53920,7 @@ function sshArguments(hostId) {
   const ssh = host?.alias || host?.hostname;
   if (!/^[a-z0-9][a-z0-9._-]*$/i.test(ssh ?? "")) throw new Error("No configured SSH destination for this project.");
   const sockets = path11.join(home, ".codex", "joan-board-ssh");
-  mkdirSync2(sockets, { mode: 448, recursive: true });
+  mkdirSync3(sockets, { mode: 448, recursive: true });
   return [
     "-T",
     "-o",
@@ -53625,7 +53942,7 @@ function sshArguments(hostId) {
 function appServer(hostId) {
   if (hostId === "local") {
     const bundled = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex";
-    return new CodexAppServer({ executable: existsSync(bundled) ? bundled : "codex" });
+    return new CodexAppServer({ executable: existsSync2(bundled) ? bundled : "codex" });
   }
   return new CodexAppServer({ executable: "/usr/bin/ssh", daemonProxy: true, commandPrefix: [
     ...sshArguments(hostId),
@@ -53667,12 +53984,12 @@ async function chatProjects(hostId) {
     await api.close();
   }
 }
-var execute = promisify3(execFile3);
+var execute3 = promisify5(execFile5);
 async function hostCommand(hostId, args, options) {
   try {
-    if (hostId === "local") return (await execute(args[0], args.slice(1), options)).stdout;
+    if (hostId === "local") return (await execute3(args[0], args.slice(1), options)).stdout;
     const quoted = args.map((arg) => "'" + arg.replaceAll("'", `'"'"'`) + "'").join(" ");
-    return (await execute("/usr/bin/ssh", [...sshArguments(hostId), quoted], options)).stdout;
+    return (await execute3("/usr/bin/ssh", [...sshArguments(hostId), quoted], options)).stdout;
   } catch (error62) {
     throw new Error(error62.stderr?.trim() || error62.message, { cause: error62 });
   }
@@ -53843,7 +54160,7 @@ async function taskChat({ taskId, hostId, threadId, projectId, cwd, commentId, r
     if (!running) await api.close();
   }
 }
-var skillDir = new URL(existsSync(new URL("./native-skills/", import.meta.url)) ? "./native-skills/manage-taskboard/" : "../skills/manage-taskboard/", import.meta.url);
+var skillDir = new URL(existsSync2(new URL("./native-skills/", import.meta.url)) ? "./native-skills/manage-taskboard/" : "../skills/manage-taskboard/", import.meta.url);
 function taskSkill() {
   const base = readFileSync(new URL("SKILL.md", skillDir), "utf8");
   const { additionalSkill } = readSettings(path11.join(stateDir, "settings.json"));
@@ -53927,7 +54244,7 @@ for name,value in json.load(sys.stdin).items():
 `;
   const args = ["python3", "-c", script, threadId];
   const cmd = hostId === "local" ? args : ["/usr/bin/ssh", ...sshArguments(hostId), args.map((a) => "'" + a.replaceAll("'", `'"'"'`) + "'").join(" ")];
-  const request = execute(cmd[0], cmd.slice(1), { timeout: 3e4 });
+  const request = execute3(cmd[0], cmd.slice(1), { timeout: 3e4 });
   request.child.stdin.on("error", () => {
   });
   request.child.stdin.end(JSON.stringify(files));
@@ -54028,7 +54345,7 @@ async function setChatOptions({ taskId, hostId, threadId, adopt, reportBack, rea
 // server.mjs
 var settings = {};
 try {
-  settings = JSON.parse(await readFile5(join(stateDir, "settings.json"), "utf8"));
+  settings = JSON.parse(await readFile5(join3(stateDir, "settings.json"), "utf8"));
 } catch (error62) {
   if (error62.code !== "ENOENT") throw error62;
 }
@@ -54045,7 +54362,7 @@ async function openTaskChat(selection) {
     void collectReports(board.database, true).catch((error62) => console.error("Task report sync:", error62.message));
   });
   try {
-    await promisify4(execFile4)("/usr/bin/open", ["-b", "com.openai.codex", chat.url]);
+    await promisify6(execFile6)("/usr/bin/open", ["-b", "com.openai.codex", chat.url]);
   } catch (error62) {
     throw new Error("Chat saved, but Codex could not open it. Use Linked chats to reopen it without dispatching again.", { cause: error62 });
   }
@@ -54064,6 +54381,9 @@ async function startBoard() {
     instanceToken: token,
     instanceSecret: randomUUID7()
   });
+  if (existsSync3(join3(stateDir, "review-worker.mjs")) && import.meta.url.endsWith("/runtime/server.mjs")) {
+    await installWorker(stateDir).catch((error62) => console.error("Review worker update:", error62.message));
+  }
   const address = await board.listen({ host: "127.0.0.1", port: 0 });
   void collectReports(board.database).catch((error62) => console.error("Task report sync:", error62.message));
   return `http://127.0.0.1:${address.port}`;
@@ -54083,7 +54403,7 @@ server.registerTool("copy_to_clipboard", {
   _meta: appOnly
 }, async ({ text }) => {
   await new Promise((resolve, reject) => {
-    const child = execFile4("/usr/bin/pbcopy", [], {
+    const child = execFile6("/usr/bin/pbcopy", [], {
       env: { ...process.env, LC_ALL: "en_US.UTF-8" }
     }, (error62) => error62 ? reject(error62) : resolve());
     child.stdin.on("error", reject);
@@ -54153,6 +54473,24 @@ server.registerTool("get_task", {
   const result = { task: board.database.getTask(taskId), comments: board.database.listComments(taskId) };
   return { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result };
 });
+server.registerTool("github_reviews", {
+  _meta: appOnly,
+  inputSchema: {
+    action: external_exports.enum(["status", "preview", "apply", "sync", "schedule", "ack"]),
+    repos: external_exports.array(external_exports.string().regex(/^[a-zA-Z0-9-]+\/[a-zA-Z0-9_.-]+$/)).max(20).default([]),
+    autoDone: external_exports.boolean().default(false),
+    token: id.optional(),
+    choices: external_exports.record(external_exports.string(), external_exports.string()).optional(),
+    key: id.optional(),
+    event: id.nullable().optional(),
+    enabled: external_exports.boolean().default(false),
+    minutes: external_exports.number().int().min(5).max(1440).default(15)
+  }
+}, async (input2) => {
+  await boardOrigin();
+  const result = await reviewSync(board.database, stateDir, input2, { schedule: (enabled) => scheduleReviews(stateDir, boardFile, enabled) });
+  return { content: [], structuredContent: result };
+});
 server.registerTool("board_data_version", { inputSchema: {}, _meta: appOnly }, async () => {
   await boardOrigin();
   void collectReports(board.database).catch((error62) => console.error(error62.message));
@@ -54175,11 +54513,11 @@ server.registerTool("board_json_request", {
   return { content: [], structuredContent: { status: response.status, body: await response.text() } };
 });
 N3(server, "Joan's dashboard", uri, {}, async () => {
-  const query = new URLSearchParams({ host: "native-plugin", lang: "en", greetingName, dashboardTitle, pluginVersion: plugin_default.version });
+  const query2 = new URLSearchParams({ host: "native-plugin", lang: "en", greetingName, dashboardTitle, pluginVersion: plugin_default.version });
   const title = dashboardTitle.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
   const [script, css] = await Promise.all(["handshake.js", "handshake.css"].map((file2) => readFile5(packageFile("./" + file2), "utf8")));
   const html = `<!doctype html><html lang="en"><meta charset="utf-8"><title>${title}</title>
-    <style>${css.replace(/<\/style/gi, "<\\/style")}</style><body><div id="root" data-query="${query.toString().replaceAll("&", "&amp;")}">Opening dashboard\u2026</div>
+    <style>${css.replace(/<\/style/gi, "<\\/style")}</style><body><div id="root" data-query="${query2.toString().replaceAll("&", "&amp;")}">Opening dashboard\u2026</div>
     <script type="module">${script.replace(/<\/script/gi, "<\\/script")}</script></body></html>`;
   return { contents: [{ uri, mimeType: p, text: html, _meta: {
     "openai/ui": { preferredDisplayMode: "fullscreen", availableDisplayModes: ["inline", "fullscreen"] }

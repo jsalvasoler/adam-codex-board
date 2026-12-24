@@ -44,7 +44,7 @@ export interface ChatActivity {
 }
 
 export interface TaskCardPresentation {
-  linkedActivity?: { chats: ChatActivity[]; open: () => void };
+  linkedActivity?: { review?: {status:string;unread:boolean}; chats: ChatActivity[]; open: () => void };
   conversations: TaskConversationItem[];
   processing: TaskProcessingPresentation;
   unread: boolean;
