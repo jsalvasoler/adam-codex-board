@@ -1,5 +1,6 @@
 import { locale } from "../i18n";
-import type { TaskCardPresentation } from "../taskConversations";
+import { TaskThreads } from "./TaskThreads";
+import type { ChatActivity, TaskCardPresentation } from "../taskConversations";
 import { ChatActivityButton } from "./ChatActivity";
 import { agentPlatformLabel, sessionResumeCommand } from "../agentSessions";
 import {
@@ -139,7 +140,8 @@ interface TaskDetailProps {
   onOpenThread: (binding: CodexThreadBinding) => void;
   onOpenLegacyLocalThread: (threadId: string) => void;
   linkedActivity?: TaskCardPresentation["linkedActivity"];
-  onLinkedChats?: (task: Task) => void;
+  onActivityChange: (chats: ChatActivity[]) => void;
+  threadRevision: number;
   onNewChat?: (task: Task, review?: boolean) => void;
   onOpenInThread: (task: Task) => void;
   onDiscussComment: (task: Task, commentId: string) => Promise<void>;
@@ -414,7 +416,8 @@ export function TaskDetail({
   onOpenThread,
   onOpenLegacyLocalThread,
   linkedActivity,
-  onLinkedChats,
+  onActivityChange,
+  threadRevision,
   onNewChat,
   onOpenInThread,
   onDiscussComment,
@@ -423,6 +426,16 @@ export function TaskDetail({
   onError,
 }: TaskDetailProps) {
   const [currentTask, setCurrentTask] = useState(task);
+  const [compact, setCompact] = useState(() => window.matchMedia("(max-width: 760px)").matches);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 760px)");
+    const update = () => setCompact(query.matches);
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  const threads = onNewChat && <TaskThreads taskId={currentTask.id} revision={threadRevision}
+    activity={linkedActivity?.chats} onActivityChange={onActivityChange} opening={openingThread}
+    onNew={review => onNewChat(currentTask, review)} />;
   const [title, setTitle] = useState(task.title);
   const [description, setDescription] = useState(task.description);
   const [descriptionSegments, setDescriptionSegments] = useState<InlineMediaSegment[]>(
@@ -1125,6 +1138,7 @@ export function TaskDetail({
                     () => onRemoveRelation(anchor, type, relatedTaskId),
                   )}
                 />
+                {compact && threads}
                 {editingDescription ? (
                   <div
                     className="issue-description-composer"
@@ -1669,8 +1683,9 @@ export function TaskDetail({
           </div>
 
           <aside className="issue-properties" aria-label="Issue properties">
+            {!compact && threads}
             <div className="detail-primary-actions">
-              <button
+              {!onNewChat && <button
                 className="detail-open-thread-action"
                 type="button"
                 disabled={openingThread}
@@ -1680,12 +1695,8 @@ export function TaskDetail({
                 <span>{openingThread
                   ? "Opening…"
                   : "Open task conversation"}</span>
-              </button>
+              </button>}
               <ChatActivityButton activity={linkedActivity} detail />
-              {onLinkedChats && <button type="button" className="detail-copy-action" disabled={openingThread}
-                onClick={() => onLinkedChats(currentTask)}>Linked chats</button>}
-              {onNewChat && <button type="button" className="detail-copy-action" disabled={openingThread} onClick={() => onNewChat(currentTask)}>New thread…</button>}
-              {onNewChat && <button type="button" className="detail-copy-action" disabled={openingThread} onClick={() => onNewChat(currentTask, true)}>Review PR…</button>}
               {currentTask.externalUrl && (
                 <a
                   className="detail-copy-action detail-external-action"

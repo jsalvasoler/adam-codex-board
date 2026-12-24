@@ -425,13 +425,13 @@ export function TaskContextMenu({
             </div>
           )}
         </MenuItem>
-        <MenuItem
+        {!onNewChat && <MenuItem
           label="Open task conversation"
           icon={<NewConversationIcon color="currentColor" size={16} />}
           disabled={openInThreadDisabled}
           onPointerEnter={closeSubmenu}
           onClick={() => closeThen(() => onOpenInThread(task))}
-        />
+        />}
         {onNewChat && <MenuItem label="New thread…" onClick={() => closeThen(() => onNewChat(task))} />}
         {onNewChat && <MenuItem label="Review PR…" onClick={() => closeThen(() => onNewChat(task, true))} />}
       </div>

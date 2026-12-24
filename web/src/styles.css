@@ -9854,15 +9854,6 @@ kbd {
 .chat-activity-button:hover .activity-label { text-decoration: underline; }
 .issue-list-title-cell:has(.chat-activity-button) { flex-wrap: wrap; row-gap: 0; }
 .issue-list-title-cell .chat-activity-button { align-self: center; }
-.detail-primary-actions .chat-activity-button { grid-column: 1 / -1; }
-.activity-chat-names {
-  flex-basis: 100%;
-  overflow: hidden;
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .activity-label {
   display: inline-flex;
   align-items: center;
@@ -9885,62 +9876,89 @@ kbd {
 .activity-label.has-result { color: light-dark(#195ac9, #85afff); }
 .activity-label.has-failed { color: light-dark(#b32931, #ff9296); }
 
-.linked-chat-list {
-  display: grid;
-  gap: 8px;
-  max-height: 54vh;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-.linked-chat-row {
+.task-threads {
   min-width: 0;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  margin: 0 0 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-primary);
+  font-size: 12px;
 }
-.linked-chat-open {
-  display: grid;
-  gap: 4px;
-  width: 100%;
-  padding: 10px 12px;
-  border: 0;
+.thread-heading, .thread-meta, .thread-actions, .thread-actions label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.thread-heading { margin-bottom: 10px; }
+.task-threads .thread-heading h2 {
+  height: auto;
+  margin: 0 auto 0 0;
+  padding: 0;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.thread-heading h2 span { color: var(--text-tertiary); font-size: 12px; font-weight: 500; }
+.thread-refresh, .thread-more, .thread-open {
   background: transparent;
+  border: none;
+  padding: 0;
   color: var(--text-secondary);
-  text-align: left;
-  overflow-wrap: anywhere;
   cursor: pointer;
 }
-.linked-chat-open:hover { background: var(--surface-hover); }
-.linked-chat-open:focus-visible { outline-offset: -2px; }
-.linked-chat-open strong { color: var(--text-primary); }
-.linked-chat-preview {
+.thread-refresh, .thread-more { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 5px; }
+.thread-more { margin: 5px 4px 0 0; font-size: 9px; letter-spacing: 1px; align-self: start; }
+.task-threads button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.task-threads button:disabled { opacity: .55; cursor: default; }
+.thread-list {
+  max-height: clamp(150px, 34vh, 310px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  scrollbar-width: thin;
+}
+.thread-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.thread-row + .thread-row { border-top: 1px solid var(--border); }
+.thread-row:hover, .thread-refresh:hover { background: var(--surface-hover); }
+.thread-more:hover, .thread-more[aria-expanded=true] { background: var(--border); color: var(--text-primary); }
+.thread-open {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  text-align: left;
+  padding: 10px 0 10px 11px;
+  line-height: 16px;
+  font-size: 11px;
+}
+.thread-open strong {
+  font-size: 12px;
+  line-height: 17px;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  line-height: 1.4;
 }
-
-.linked-chat-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  padding: 6px 12px;
-  border-top: 1px solid var(--border);
-  background: var(--surface-hover);
-  color: var(--text-secondary);
-  font-size: 11px;
+.thread-meta, .thread-actions { flex-wrap: wrap; }
+.thread-meta > span + span::before { content: "·"; margin-right: 6px; }
+.thread-meta > span, .thread-subtitle, .thread-preview { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.thread-preview { font-size: 12px; }
+.thread-actions { grid-column: 1/-1; padding: 3px 10px 10px; font-size: 11px; }
+.thread-actions input { margin: 0; accent-color: var(--accent); }
+.thread-actions small { width: 100%; color: var(--text-secondary); overflow-wrap: anywhere; user-select: text; }
+.task-threads p { font-size: 12px; color: var(--text-secondary); margin: 6px 0; overflow-wrap: anywhere; }
+.task-threads p[role=alert] { color: light-dark(#b32931, #ff9296); }
+.thread-review { margin-top: 10px; }
+.detail-primary-actions > .chat-activity-labels { grid-column: 1/-1; }
+@media (max-width: 760px) {
+  .issue-editor-content .task-threads { margin: 14px 0; }
+  .issue-detail-layout:has(.task-threads) .issue-properties { order: 0; }
+  .thread-list { max-height: clamp(136px, 28vh, 230px); }
 }
-.linked-chat-actions button {
-  padding: 2px 0;
-  border: 0;
-  background: transparent;
-  color: light-dark(#195ac9, #85afff);
-  cursor: pointer;
-}
-.linked-chat-actions button:hover { text-decoration: underline; }
-.mark-chat-read { margin-left: auto; }
 .task-chat-dialog .chat-report-choice {
   display: flex;
   align-items: center;

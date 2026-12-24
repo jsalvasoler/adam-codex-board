@@ -36,7 +36,7 @@ async function openTaskChat(selection) {
   try {
     await promisify(execFile)("/usr/bin/open", ["-b", "com.openai.codex", chat.url]);
   } catch (error) {
-    throw new Error("Chat saved, but Codex could not open it. Use Linked chats to reopen it without dispatching again.",{cause:error});
+    throw new Error("Chat saved, but Codex could not open it. Use Threads to reopen it without dispatching again.",{cause:error});
   }
   if (selection.threadId && selection.readTurnId)
     await setChatOptions({taskId:selection.taskId,hostId:selection.hostId,threadId:selection.threadId,readTurnId:selection.readTurnId});

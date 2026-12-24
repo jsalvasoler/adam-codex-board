@@ -55,7 +55,7 @@ Reopen the dashboard after reconnecting to collect missed reports. The board fol
 1. **Create a card.** Describe the goal and add relevant links, constraints or examples. You can also ask Codex to create it.
 2. **Choose New thread.** Pick the host, project and working directory. Confirm to open a linked chat with the task context ready. The agent waits for your first prompt.
 3. **Give the agent a specific job.** For example, ask it to trace a bug and identify the first commit that introduced it. You can steer the investigation in the chat.
-4. **Watch the card.** Select an activity indicator to see linked chats, with requests for input and unread results first. Reopen the conversation to read the reply. Spawned subagents stay hidden.
+4. **Watch the card.** Open the task or select its activity indicator to see **Threads**. Choose a thread by name to open it. Viewing the list keeps replies unread. Use the row’s **…** button to mark a result read or change reporting. Spawned subagents stay hidden.
 
 You can also manage the board by prompt. Try these in Codex.
 
@@ -94,7 +94,7 @@ Sync uses read-only GitHub queries and local board writes. It never dispatches a
 | --- | --- | --- |
 | **New thread** | New Git worktree at the checkout’s current commit | Opens the chat and waits for your prompt |
 | **Review PR** | Existing project folder | Starts the review using the configured skill when available |
-| **Linked chats** | Original host and working directory | Reopens the selected conversation |
+| **Threads** | Original host and working directory | Reopens the selected conversation |
 
 You can change the workspace before starting a thread or review. The picker remembers the last host and project for each task. A new task starts with your most recent selection across the board.
 
@@ -110,9 +110,9 @@ Replies stay in the chat by default. To publish one linked comment, choose **Rep
 
 The board requires both a request and a final **Task update** summary. It publishes only the summary, then returns to chat only. Steering and questions leave the request pending. A newer manual status change takes priority.
 
-In **Linked chats**, choose **Manage chat** to attach context to a linked-only fork. Existing history is skipped. When upgrading, reopen existing managed chats through the board to refresh their instructions. The first sync treats existing history as read.
+In **Threads**, choose **… → Manage chat** to attach context to a linked-only fork. Existing history is skipped. When upgrading, reopen existing managed chats through the board to refresh their instructions. The first sync treats existing history as read.
 
-If setup fails after a thread is saved, retry with the same settings or reopen it through **Linked chats**. If the first prompt may have been accepted, check the thread before sending it again.
+If setup fails after a thread is saved, retry with the same settings or reopen it through **Threads**. If the first prompt may have been accepted, check the thread before sending it again.
 
 ## Task status
 

@@ -47,5 +47,5 @@ export function updateLaunch(db, {taskId,hostId,threadId}, phase, previous) {
   }
   const changed = db.prepare(`UPDATE pending_chat_launches SET phase=?
     WHERE task=? AND host=? AND thread=? AND phase=?`).run(phase,taskId,hostId,threadId,previous);
-  if (!changed.changes) throw new Error("Chat setup is already being handled. Check Linked chats.");
+  if (!changed.changes) throw new Error("Chat setup is already being handled. Check Threads.");
 }

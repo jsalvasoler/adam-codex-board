@@ -500,8 +500,8 @@ export async function taskChat({taskId, hostId, threadId, projectId, cwd, commen
           submitting = false;
         }
         const tip = submitting || alreadyStarted
-          ? "The first turn may have started. Check Linked chats before sending another prompt."
-          : "Chat saved. Retry with the same settings or reopen it in Linked chats to finish setup.";
+          ? "The first turn may have started. Check Threads before sending another prompt."
+          : "Chat saved. Retry with the same settings or reopen it in Threads to finish setup.";
         throw new Error(tip+" "+error.message,{cause:error});
       }
     }

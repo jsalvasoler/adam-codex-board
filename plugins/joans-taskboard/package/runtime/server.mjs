@@ -31707,7 +31707,7 @@ import { existsSync as existsSync3 } from "node:fs";
 // package/.codex-plugin/plugin.json
 var plugin_default = {
   name: "joans-taskboard",
-  version: "0.13.0",
+  version: "0.14.0",
   description: "One taskboard with saved Codex chats across local and SSH workspaces.",
   mcpServers: "./.mcp.json",
   interface: {
@@ -53591,7 +53591,7 @@ function updateLaunch(db, { taskId, hostId, threadId }, phase, previous) {
   }
   const changed = db.prepare(`UPDATE pending_chat_launches SET phase=?
     WHERE task=? AND host=? AND thread=? AND phase=?`).run(phase, taskId, hostId, threadId, previous);
-  if (!changed.changes) throw new Error("Chat setup is already being handled. Check Linked chats.");
+  if (!changed.changes) throw new Error("Chat setup is already being handled. Check Threads.");
 }
 
 // routing.mjs
@@ -54113,7 +54113,7 @@ async function taskChat({ taskId, hostId, threadId, projectId, cwd, commentId, r
           updateLaunch(links, launch, "ready", "submitting");
           submitting = false;
         }
-        const tip = submitting || alreadyStarted ? "The first turn may have started. Check Linked chats before sending another prompt." : "Chat saved. Retry with the same settings or reopen it in Linked chats to finish setup.";
+        const tip = submitting || alreadyStarted ? "The first turn may have started. Check Threads before sending another prompt." : "Chat saved. Retry with the same settings or reopen it in Threads to finish setup.";
         throw new Error(tip + " " + error62.message, { cause: error62 });
       }
     }
@@ -54329,7 +54329,7 @@ async function openTaskChat(selection) {
   try {
     await promisify6(execFile6)("/usr/bin/open", ["-b", "com.openai.codex", chat.url]);
   } catch (error62) {
-    throw new Error("Chat saved, but Codex could not open it. Use Linked chats to reopen it without dispatching again.", { cause: error62 });
+    throw new Error("Chat saved, but Codex could not open it. Use Threads to reopen it without dispatching again.", { cause: error62 });
   }
   if (selection.threadId && selection.readTurnId)
     await setChatOptions({ taskId: selection.taskId, hostId: selection.hostId, threadId: selection.threadId, readTurnId: selection.readTurnId });

@@ -49,11 +49,10 @@ export function ChatActivityButton({ activity, detail = false }: {
         {activity.review.unread ? "Review requested · " : "PR · "}{activity.review.status}
       </span>
     </span>}
-    {visible.length>0 && <button type="button" className="chat-activity-button" title={"Linked chats · " + titles}
+    {!detail && visible.length>0 && <button type="button" className="chat-activity-button" title={"Threads · " + titles}
     onKeyDown={event => event.stopPropagation()}
     onClick={event => {event.stopPropagation(); activity.open();}}>
     <ActivityLabels chats={visible} />
-    {detail && <span className="activity-chat-names">{titles}</span>}
   </button>}
   </>;
 }

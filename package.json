@@ -1,6 +1,6 @@
 {
   "name": "joans-taskboard-workspace",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -12,7 +12,7 @@
   "scripts": {
     "typecheck": "tsc -p web/tsconfig.json --noEmit",
     "test": "node --test && npm run test:components",
-    "test:components": "vitest run web/src/components/MarkdownDocument.test.tsx --environment jsdom",
+    "test:components": "vitest run web/src/components --environment jsdom",
     "build": "npm run build --prefix plugins/joans-taskboard",
     "check": "npm run typecheck && npm run build && npm test"
   },

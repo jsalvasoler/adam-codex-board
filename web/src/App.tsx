@@ -804,7 +804,8 @@ export function App() {
   const [recentProjectIds, setRecentProjectIds] = useState(readRecentProjectIds);
   const nativeBoard = host === "native-plugin";
   const pluginVersion = nativeBoard ? query.get("pluginVersion") : null;
-  const [chatPicker, setChatPicker] = useState<{task: Task; options: ChatOptions; newChat: boolean; review: boolean; commentId?: string} | null>(null);
+  const [threadRevision, setThreadRevision] = useState(0);
+  const [chatPicker, setChatPicker] = useState<{task: Task; options: ChatOptions; review: boolean; commentId?: string} | null>(null);
   const initialProjectId = nativeBoard ? ALL_PROJECTS_ID : query.get("project") ?? recentProjectIds[0] ?? ALL_PROJECTS_ID;
   const [projects, setProjects] = useState<Project[]>([]);
   const [storedProjectId, setSelectedProjectId] = useState(initialProjectId);
@@ -2469,7 +2470,7 @@ export function App() {
       presentation.linkedActivity = {
         review: reviewFlags[task.id],
         chats: activity[task.id] ?? [],
-        open: () => void openTaskInThread(task, "list"),
+        open: () => openTaskDetail(task),
       };
     }
     return [task.id, presentation];
@@ -3144,21 +3145,15 @@ export function App() {
     setAiThreads(current => [thread, ...current.filter(item => item.id !== thread.id)]);
   }
 
-  async function openTaskInThread(task: Task, action: "open" | "new" | "review" | "list" = "open", commentId?: string) {
+  async function openTaskInThread(task: Task, action: "open" | "new" | "review" = "open", commentId?: string) {
     if (host === "native-plugin") {
+      if (action === "open") return openTaskDetail(task);
       if (openingThreadTaskId) return;
       setOpeningThreadTaskId(task.id);
       setActionError(null);
       try {
         const options = await window.taskboardPanel!.call<ChatOptions>("task_chat_options", {taskId: task.id});
-        if (action === "open" && options.chats.length === 1) {
-          const {hostId, threadId, activity} = options.chats[0];
-          await window.taskboardPanel!.call("open_board_task_chat", {
-            taskId: task.id, hostId, threadId, readTurnId: activity?.unread ? activity.turnId : undefined,
-          });
-        } else {
-          setChatPicker({task, options, review: action === "review", newChat: action === "review" || action === "new" || (action === "open" && options.chats.length === 0), commentId});
-        }
+        setChatPicker({task, options, review: action === "review", commentId});
       } catch (error) {
         setActionError(errorMessage(error));
       } finally {
@@ -3925,7 +3920,8 @@ export function App() {
             onOpenThread={openThread}
             onOpenLegacyLocalThread={openLegacyLocalThread}
             onOpenInThread={openTaskInThread}
-            onLinkedChats={nativeBoard ? task => void openTaskInThread(task, "list") : undefined}
+            onActivityChange={chats => setActivity(current => ({...current, [detailTask.id]:chats}))}
+            threadRevision={threadRevision}
             onNewChat={nativeBoard ? (task, review) => void openTaskInThread(task, review ? "review" : "new") : undefined}
             onDiscussComment={discussTaskComment}
             onCopy={(text, message) => void copyText(text, message)}
@@ -4319,11 +4315,15 @@ export function App() {
         </div>
       )}
 
-      {chatPicker && <TaskChatDialog key={chatPicker.task.id} taskId={chatPicker.task.id} options={chatPicker.options} title={chatPicker.task.title}
-        activity={activity[chatPicker.task.id]}
-        onActivityChange={chats => setActivity(current => ({...current, [chatPicker.task.id]:chats}))}
-        review={chatPicker.review} newChat={chatPicker.newChat} onClose={() => setChatPicker(null)}
-        onOpen={(target: ChatTarget) => window.taskboardPanel!.call<void>("open_board_task_chat", {taskId:chatPicker.task.id, commentId:chatPicker.commentId, ...target})}
+      {chatPicker && <TaskChatDialog key={chatPicker.task.id} options={chatPicker.options} title={chatPicker.task.title}
+        review={chatPicker.review} onClose={() => setChatPicker(null)}
+        onOpen={async (target: ChatTarget) => {
+          try {
+            await window.taskboardPanel!.call<void>("open_board_task_chat", {taskId:chatPicker.task.id, commentId:chatPicker.commentId, ...target});
+          } finally {
+            setThreadRevision(value => value + 1);
+          }
+        }}
       />}
       {editor && (
         <TaskEditor
