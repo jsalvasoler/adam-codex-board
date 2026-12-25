@@ -37,9 +37,12 @@ export function TaskThreads({ onOptions, taskId, revision, activity, onActivityC
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
+  const lastRetry = useRef(0);
   const list = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    const fullScan = retry !== lastRetry.current;
+    lastRetry.current = retry;
     let active = true;
     let pending = false;
     const fetch = (args = {}) => window.taskboardPanel!.call<ChatOptions>("task_chat_options", {taskId, ...args});
@@ -70,7 +73,7 @@ export function TaskThreads({ onOptions, taskId, revision, activity, onActivityC
         if (cachedOnly) return;
         if (!active || !cached.chats.length) return;
         show(await fetch({refreshNames:true}));
-        if (active) show(await fetch({discoverForks:true}));
+        if (active) show(await fetch(fullScan ? {discoverForks:true,fullScan:true} : {discoverForks:true}));
       } catch (e) {
         if (active) setError(message(e));
       } finally {

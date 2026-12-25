@@ -1934,9 +1934,25 @@ var TaskboardDatabase = class {
       nodes
     };
   }
-  createTask(input) {
-    this.database.exec("BEGIN IMMEDIATE");
+  // Keep the lock local to synchronous writes. Repeated savepoint names are
+  // resolved innermost first, including inside an existing caller transaction.
+  withTransaction(write) {
+    const nested = this.database.isTransaction;
+    this.database.exec(nested ? "SAVEPOINT board_write" : "BEGIN IMMEDIATE");
     try {
+      const result = write();
+      if (typeof result?.then === "function") throw new Error("Board transactions must be synchronous.");
+      this.database.exec(nested ? "RELEASE board_write" : "COMMIT");
+      return result;
+    } catch (error) {
+      if (this.database.isTransaction) {
+        this.database.exec(nested ? "ROLLBACK TO board_write; RELEASE board_write" : "ROLLBACK");
+      }
+      throw error;
+    }
+  }
+  createTask(input) {
+    return this.withTransaction(() => {
       const project = this.database.prepare(`
         SELECT
           projects.id,
@@ -2024,12 +2040,8 @@ var TaskboardDatabase = class {
         timestamp,
         input.agentSession ? JSON.stringify(input.agentSession) : null
       );
-      this.database.exec("COMMIT");
       return this.getTask(id);
-    } catch (error) {
-      this.database.exec("ROLLBACK");
-      throw error;
-    }
+    });
   }
   updateTask(id, version, changes, threadId, threadBinding, actor2, agentSession) {
     const current = this.#requireTaskRecord(id);
@@ -2122,8 +2134,7 @@ var TaskboardDatabase = class {
     assignments.push("version = version + 1", "updated_at = ?");
     const timestamp = now();
     values.push(timestamp, current.id, version);
-    this.database.exec("BEGIN IMMEDIATE");
-    try {
+    this.withTransaction(() => {
       const result = this.database.prepare(`
         UPDATE tasks SET ${assignments.join(", ")} WHERE id = ? AND version = ?
       `).run(...values);
@@ -2151,11 +2162,7 @@ var TaskboardDatabase = class {
         `).run(JSON.stringify(mergedLabels), timestamp, destinationProjectId);
       }
       this.#recordTaskActivity(current.id, actor2, activityChanges, timestamp);
-      this.database.exec("COMMIT");
-    } catch (error) {
-      this.database.exec("ROLLBACK");
-      throw error;
-    }
+    });
     return this.getTask(current.id);
   }
   #boardSortOrder(id, status, beforeTaskId, columnOrder) {
@@ -2215,8 +2222,7 @@ var TaskboardDatabase = class {
     const sessionValues = agentSession === void 0 ? [] : [agentSession ? JSON.stringify(agentSession) : null];
     const threadAssignment = storedBinding ? `thread_id = ?, thread_codex_project_id = ?, thread_codex_project_kind = ?,
         thread_codex_host_id = ?, thread_workspace_path = ?,` : "";
-    this.database.exec("BEGIN IMMEDIATE");
-    try {
+    this.withTransaction(() => {
       if (beforeTaskId !== void 0) sortOrder = this.#boardSortOrder(id, status, beforeTaskId, columnOrder);
       const result = this.database.prepare(`
         UPDATE tasks
@@ -2232,11 +2238,7 @@ var TaskboardDatabase = class {
         taskFieldChanges(current, { status }),
         timestamp
       );
-      this.database.exec("COMMIT");
-    } catch (error) {
-      this.database.exec("ROLLBACK");
-      throw error;
-    }
+    });
     return this.getTask(current.id);
   }
   archiveTask(id, version, threadId, threadBinding, actor2, agentSession) {
@@ -2515,8 +2517,7 @@ var TaskboardDatabase = class {
   createComment(taskId, input) {
     const id = randomUUID();
     const timestamp = now();
-    this.database.exec("BEGIN IMMEDIATE");
-    try {
+    this.withTransaction(() => {
       const task = this.#requireTask(taskId);
       const changeRevision = this.#nextCommentAttachmentRevision();
       this.database.prepare(`
@@ -2540,11 +2541,7 @@ var TaskboardDatabase = class {
         changeRevision,
         input.agentSession ? JSON.stringify(input.agentSession) : null
       );
-      this.database.exec("COMMIT");
-    } catch (error) {
-      this.database.exec("ROLLBACK");
-      throw error;
-    }
+    });
     return this.getComment(id);
   }
   getComment(id) {
@@ -2557,8 +2554,7 @@ var TaskboardDatabase = class {
     const sessionValues = agentSession === void 0 ? [] : [agentSession ? JSON.stringify(agentSession) : null];
     const threadAssignment = storedBinding ? `thread_id = ?, thread_codex_project_id = ?, thread_codex_project_kind = ?,
         thread_codex_host_id = ?, thread_workspace_path = ?,` : "";
-    this.database.exec("BEGIN IMMEDIATE");
-    try {
+    this.withTransaction(() => {
       const current = this.#requireComment(id);
       this.#requireCommentVersion(current, version);
       const changeRevision = this.#nextCommentAttachmentRevision();
@@ -2572,11 +2568,7 @@ var TaskboardDatabase = class {
         this.#throwMissingCommentOrConflict(id, version);
       }
       this.#consumeAttachmentBodyFallback(current.taskId, current.id);
-      this.database.exec("COMMIT");
-    } catch (error) {
-      this.database.exec("ROLLBACK");
-      throw error;
-    }
+    });
     return this.getComment(id);
   }
   deleteComment(id, version) {
@@ -2607,8 +2599,7 @@ var TaskboardDatabase = class {
     `).all(task.id).map(attachmentFromRow);
   }
   createAttachment(taskId, input) {
-    this.database.exec("BEGIN IMMEDIATE");
-    try {
+    this.withTransaction(() => {
       const task = this.#requireTask(taskId);
       const changeRevision = this.#nextCommentAttachmentRevision();
       this.database.prepare(`
@@ -2625,11 +2616,7 @@ var TaskboardDatabase = class {
         now(),
         changeRevision
       );
-      this.database.exec("COMMIT");
-    } catch (error) {
-      this.database.exec("ROLLBACK");
-      throw error;
-    }
+    });
     return this.getAttachment(input.id);
   }
   listCommentAttachments(commentId, after = null) {
@@ -2640,8 +2627,7 @@ var TaskboardDatabase = class {
     return this.#attachmentsForComment(commentId, after);
   }
   createCommentAttachment(commentId, input) {
-    this.database.exec("BEGIN IMMEDIATE");
-    try {
+    this.withTransaction(() => {
       const comment = this.#requireComment(commentId);
       const changeRevision = this.#nextCommentAttachmentRevision();
       this.database.prepare(`
@@ -2659,11 +2645,7 @@ var TaskboardDatabase = class {
         now(),
         changeRevision
       );
-      this.database.exec("COMMIT");
-    } catch (error) {
-      this.database.exec("ROLLBACK");
-      throw error;
-    }
+    });
     return this.getAttachment(input.id);
   }
   getAttachment(id) {
@@ -3007,14 +2989,30 @@ async function query(query2, variables = {}) {
   } catch (error) {
     if (error.code === "ENOENT") throw new Error("Install GitHub CLI (gh) on this Mac.");
     if (/rate limit/i.test(error.stderr)) throw new Error("GitHub rate limit reached. Try again later.");
-    throw new Error("GitHub unavailable. Check your connection, repository access and gh auth status.");
+    if (!variables.ids || !error.stdout?.trim()) throw new Error("GitHub unavailable. Check your connection, repository access and gh auth status.");
+    response = error;
   }
-  const { data, errors } = JSON.parse(response.stdout);
-  if (!data || errors?.length) throw new Error("Incomplete GitHub response. Retry after checking access.");
+  return reviewResponse(response.stdout, variables.ids, Boolean(response instanceof Error));
+}
+function reviewResponse(body, ids, failed = false) {
+  let parsed;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    throw new Error("Invalid GitHub response.");
+  }
+  const { data, errors } = parsed ?? {};
+  if (!data?.viewer?.login || failed && !errors?.length) throw new Error("Incomplete GitHub response.");
+  for (const error of errors ?? []) {
+    const [field, index] = error.path ?? [];
+    if (!ids || !Array.isArray(data.nodes) || field !== "nodes" || !Number.isInteger(index) || index < 0 || index >= ids.length || !["NOT_FOUND", "FORBIDDEN"].includes(error.type))
+      throw new Error("Incomplete GitHub response. Retry after checking access.");
+    data.nodes[index] = null;
+  }
   return data;
 }
 function parseReview(pr, login) {
-  if (!pr?.repository?.id || !pr.id || !pr.updatedAt || !pr.state || !pr.reviewRequests?.nodes || pr.reviewRequests.pageInfo.hasNextPage || !pr.timelineItems?.nodes || !pr.reviews?.nodes)
+  if (!pr?.repository?.id || !pr.repository.nameWithOwner || !pr.id || !pr.updatedAt || !pr.url || !Number.isSafeInteger(pr.number) || !["OPEN", "MERGED", "CLOSED"].includes(pr.state) || !Array.isArray(pr.reviewRequests?.nodes) || pr.reviewRequests.pageInfo.hasNextPage || !pr.timelineItems?.nodes || !pr.reviews?.nodes)
     throw new Error("Incomplete pull request data. Sync stopped.");
   const mine = (item) => item?.requestedReviewer?.login === login;
   const requested = pr.reviewRequests.nodes.some(mine);
@@ -3038,8 +3036,10 @@ function parseReview(pr, login) {
 }
 async function fetchReviews({ repos, login: expected, records }, run = query) {
   const { viewer: { login } } = await run("query { viewer { login } }");
+  if (!login) throw new Error("Missing GitHub account.");
   if (expected && login !== expected) throw new Error("GitHub account changed. Switch back to @" + expected + " to sync.");
   const result = /* @__PURE__ */ new Map();
+  const unavailable = [];
   const scope = (repo) => !repos.length || repos.includes(repo.toLowerCase());
   const check = (data) => {
     if (data.viewer.login !== login) throw new Error("GitHub account changed during sync.");
@@ -3055,6 +3055,7 @@ async function fetchReviews({ repos, login: expected, records }, run = query) {
     } ` + fields, { login, filter, cursor });
     check(data);
     const { nodes, pageInfo, issueCount } = data.search;
+    if (!Array.isArray(nodes) || typeof pageInfo?.hasNextPage !== "boolean") throw new Error("Incomplete GitHub search response.");
     if (issueCount > 1e3 || pageInfo.hasNextPage && (!pageInfo.endCursor || cursor === pageInfo.endCursor))
       throw new Error("Too many results. Narrow the repository list.");
     for (const node of nodes) {
@@ -3068,13 +3069,18 @@ async function fetchReviews({ repos, login: expected, records }, run = query) {
     const ids = known.slice(i, i + 25).map((r) => r.id);
     const data = await run(`query($login:String!,$ids:[ID!]!) { viewer { login } nodes(ids:$ids) { ...Review } } ` + fields, { login, ids });
     check(data);
-    if (data.nodes.length !== ids.length) throw new Error("Incomplete GitHub response.");
-    for (const node of data.nodes) {
+    if (!Array.isArray(data.nodes) || data.nodes.length !== ids.length) throw new Error("Incomplete GitHub response.");
+    for (const [offset, node] of data.nodes.entries()) {
+      if (node === null) {
+        unavailable.push(ids[offset]);
+        continue;
+      }
+      if (!node?.id || node.id !== ids[offset]) throw new Error("Unexpected GitHub review identity.");
       const row = parseReview(node, login);
       if (scope(row.repo)) result.set(row.key, row);
     }
   }
-  return { login, rows: [...result.values()] };
+  return { login, rows: [...result.values()], unavailable };
 }
 
 // review-sync.mjs
@@ -3097,18 +3103,23 @@ function urlIndex(db) {
   }
   return index;
 }
+var receiptKey = (login, key) => digest([login, key]);
 function plan(board2, state, rows) {
+  const receipts = board2.database.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='review_imports'").get() ? board2.database.prepare("SELECT task, status FROM review_imports WHERE identity=?") : null;
   const index = urlIndex(board2.database);
   return rows.flatMap((row) => {
     const old = state.records[row.key];
     if (old?.dismissed || old && old.updated > row.updated || !old && !row.requested) return [];
     if (old?.pending && !row.requested) return [{ row, action: "expire", matches: [] }];
-    const card = old?.taskId && board2.getTask(old.taskId);
-    if (old?.taskId && (!card || card.archivedAt)) return [{ row, action: "dismiss", matches: [] }];
+    const receipt = receipts?.get(receiptKey(state.login, row.key));
+    const owner = old?.taskId || receipt?.task;
+    const card = owner && board2.getTask(owner);
+    if (owner && (!card || card.archivedAt)) return [{ row, action: "dismiss", matches: [] }];
     const matches = card ? [] : index.get(row.repo.toLowerCase() + "#" + row.number) ?? [];
     const ambiguous = matches.length > 1 || matches[0]?.multiple;
     let action = card ? "track" : ambiguous ? "choose" : matches[0]?.archived ? "dismiss" : matches.length ? "link" : "create";
-    let managed = Boolean(old?.managed && card && card.status === old.managed);
+    const managedStatus = receipt && receipt.task === owner && (!old?.taskId || old.managed) ? receipt.status : old?.managed;
+    let managed = Boolean(managedStatus && card && card.status === managedStatus);
     if (managed && board2.database.prepare(`SELECT 1 FROM task_activities a,json_each(a.changes) c
       WHERE a.task_id=? AND a.actor_id!=? AND json_extract(c.value,'$.field')='status' LIMIT 1`).get(card.id, actor.id))
       managed = false;
@@ -3117,7 +3128,7 @@ function plan(board2, state, rows) {
       if (closed(row) && state.autoDone && card.status !== "done") action = "complete";
       else if (row.status === "Ready" && (card.status === "backlog" || fresh && card.status === "done")) action = "promote";
     }
-    return [{ row, action, matches, managed, fresh: Boolean(fresh), taskId: card?.id, version: card?.version, identifier: card?.identifier }];
+    return [{ row, action, matches, managed: managed ? managedStatus : null, fresh: Boolean(fresh), taskId: card?.id, version: card?.version, identifier: card?.identifier }];
   });
 }
 function apply(board2, state, items, choices) {
@@ -3132,7 +3143,7 @@ function apply(board2, state, items, choices) {
     const record = {
       ...row,
       taskId: item.taskId,
-      managed: item.managed ? old.managed : null,
+      managed: item.managed,
       unread: fresh || Boolean(old?.unread),
       event: row.event || old?.event
     };
@@ -3162,6 +3173,9 @@ function apply(board2, state, items, choices) {
     } else if (action === "promote" || action === "complete") {
       record.managed = action === "complete" ? "done" : "todo";
       board2.updateTask(item.taskId, item.version, { status: record.managed }, void 0, void 0, actor);
+    }
+    if (record.managed && ["create", "promote", "complete"].includes(action) && !record.dismissed) {
+      board2.database.prepare("INSERT OR REPLACE INTO review_imports(identity,task,status) VALUES(?,?,?)").run(receiptKey(state.login, row.key), record.taskId, record.managed);
     }
     if (!row.requested) record.unread = false;
     state.records[row.key] = record;
@@ -3214,12 +3228,20 @@ async function reviewSync(board2, dir2, input, { fetch = fetchReviews, schedule 
         throw error;
       }
       if (typeof board2 === "function") board2 = board2();
-      const items = plan(board2, { ...state, autoDone }, page.rows.sort((a, b) => a.key.localeCompare(b.key)));
-      const token = digest([page.login, repos, autoDone, items]);
-      if (preview) return { ...view(board2, state), preview: { login: page.login, items, token } };
-      if (confirm && input.token !== token) throw new Error("Review requests or cards changed. Preview again.");
-      Object.assign(state, { login: page.login, repos, autoDone });
-      apply(board2, state, items, confirm ? input.choices : {});
+      const warning = page.unavailable?.length ? `Could not access ${page.unavailable.length} known pull request(s). Their saved state is unchanged.` : null;
+      if (!preview) board2.database.exec("BEGIN IMMEDIATE");
+      try {
+        const items = plan(board2, { ...state, login: page.login, repos, autoDone }, page.rows.sort((a, b) => a.key.localeCompare(b.key)));
+        const token = digest([page.login, repos, autoDone, items, page.unavailable ?? []]);
+        if (preview) return { ...view(board2, state), warning, preview: { login: page.login, items, token } };
+        if (confirm && input.token !== token) throw new Error("Review requests or cards changed. Preview again.");
+        Object.assign(state, { login: page.login, repos, autoDone, warning });
+        board2.database.exec("CREATE TABLE IF NOT EXISTS review_imports(identity TEXT PRIMARY KEY, task TEXT NOT NULL, status TEXT NOT NULL)");
+        apply(board2, state, items, confirm ? input.choices : {});
+        board2.database.exec("COMMIT");
+      } finally {
+        if (!preview && board2.database.isTransaction) board2.database.exec("ROLLBACK");
+      }
       state.attempt = state.success = Date.now();
       state.error = null;
     }

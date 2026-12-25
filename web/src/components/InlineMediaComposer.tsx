@@ -1,3 +1,4 @@
+import { useAttachmentSource } from "../nativeAttachments";
 import {
   forwardRef,
   useEffect,
@@ -189,7 +190,7 @@ function PersistedImageBlock({
       contentEditable={false}
       data-inline-media-segment={segment.id}
     >
-      <img src={resolvePersistedAttachmentUrl(segment.url)} alt={segment.alt} draggable={false} />
+      <img src={useAttachmentSource(resolvePersistedAttachmentUrl(segment.url))} alt={segment.alt} draggable={false} />
       <button
         type="button"
         disabled={disabled}
@@ -255,7 +256,7 @@ function PersistedVideoBlock({
       data-inline-media-segment={segment.id}
     >
       <video
-        src={attachmentContentUrl({ id: segment.attachmentId })}
+        src={useAttachmentSource(attachmentContentUrl({ id: segment.attachmentId }))}
         aria-label={segment.filename}
         controls
       />

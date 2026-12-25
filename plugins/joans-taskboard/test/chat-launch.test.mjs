@@ -23,7 +23,7 @@ test("retry interrupted chat setup in its original worktree without replaying a 
     HOME:home, CODEX_HOME:join(home,".codex"), TASKBOARD_STATE_DIR:home,
     TASKBOARD_DATABASE:join(home,"board.sqlite"),
   });
-  const { taskChat, taskChatOptions } = await import("../routing.mjs");
+  const { taskChat, taskChatOptions, linkedTaskChats } = await import("../routing.mjs");
   const board = new TaskboardDatabase(process.env.TASKBOARD_DATABASE);
   board.createProject({id:"project",name:"Test",workspacePath:cwd});
   const actor = {type:"user",id:"tester",name:"Tester",avatarUrl:null};
@@ -37,10 +37,14 @@ test("retry interrupted chat setup in its original worktree without replaying a 
   git("-c","user.name=Tester","-c","user.email=test@example.com","commit","--allow-empty","-m","Initial");
 
   const threads = new Map();
+  let offline=false;
   let injections = 0, submissions = 0;
   t.mock.method(CodexAppServer.prototype,"request",async (method,params) => {
     switch (method) {
       case "project/list": return {data:[{id:"project",roots:[{path:cwd}]}]};
+      case "thread/list":
+        if (offline) throw new Error("offline");
+        return {data:params.archived ? [{id:"fork"},{id:"worker"}] : []};
       case "thread/start": {
         const thread = {id:"test-"+threads.size,cwd:params.cwd,turns:[]};
         threads.set(thread.id,thread);
@@ -56,7 +60,10 @@ test("retry interrupted chat setup in its original worktree without replaying a 
       case "turn/start":
         submissions++;
         if (submissions === 1) throw new Error("Codex app-server rejected 'turn/start': invalid input");
-        throw new Error("response lost");
+        if (submissions === 2) throw new Error("response lost");
+        threads.get(params.threadId).turns.push({id:"accepted"});
+        if (submissions === 3) throw new Error("response lost after acceptance");
+        return {turn:{id:"accepted"}};
       default: throw new Error("Unexpected request "+method);
     }
   });
@@ -78,8 +85,60 @@ test("retry interrupted chat setup in its original worktree without replaying a 
   const dispatch = {...selection,prompt:"Start",useWorktree:false};
   await assert.rejects(taskChat(dispatch),/Chat saved.*invalid input/);
   await assert.rejects(taskChat(dispatch),/first turn may have started/);
+  await assert.rejects(taskChat(dispatch),/acceptance is still unknown/);
+  const unknown = await taskChat({taskId:task.id,hostId:"local",threadId:"test-1"});
+  assert.equal(unknown.outcome,"unresolved");
+  await assert.rejects(taskChat(dispatch),/acceptance is still unknown/);
+  threads.get("test-1").turns.push({id:"manual"});
   const reopened = await taskChat(dispatch);
   assert.equal(reopened.threadId,"test-1");
   assert.equal(submissions,2);
   assert.equal(threads.size,2);
+  const one = {...dispatch,requestId:"one",useWorktree:true};
+  const first = taskChat(one);
+  await assert.rejects(taskChat(one),/already being handled/);
+  await assert.rejects(first,/response lost after acceptance/);
+  assert.equal((await taskChat(one)).outcome,"accepted");
+  assert.equal((await taskChat(one)).threadId,"test-2");
+  await assert.rejects(taskChat({...one,prompt:"different"}),/different launch settings/);
+  assert.equal(submissions,3);
+  assert.equal(git("worktree","list","--porcelain").match(/^worktree /gm).length,3);
+  assert.equal((await taskChat({...one,requestId:"two"})).threadId,"test-3");
+  assert.equal(submissions,4);
+  const idle = {...selection,requestId:"three",useWorktree:false};
+  assert.equal((await taskChat(idle)).outcome,"idle");
+  assert.equal((await taskChat(idle)).threadId,"test-4");
+  assert.equal(threads.size,5);
+  threads.set("fork",{id:"fork",cwd,forkedFromId:"test-0"});
+  threads.set("worker",{id:"worker",cwd,forkedFromId:"fork",source:{subAgent:{}}});
+  const linked=await linkedTaskChats(task.id);
+  assert.deepEqual(linked.partialErrors,[]);
+  assert.equal(linked.chats.find(c=>c.threadId==="fork").parentThreadId,"test-0");
+  assert.ok(!linked.chats.some(c=>c.threadId==="worker"));
+  offline=true;
+  const stale=await linkedTaskChats(task.id,true);
+  assert.match(stale.partialErrors[0],/offline/);
+  assert.deepEqual(stale.chats,linked.chats);
+});
+
+test("an interrupted reservation is reclaimable after process exit", async t=>{
+  const dir=mkdtempSync(join(tmpdir(),"board-claim-"));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const file=join(dir,"test.sqlite");
+  const url=new URL("../chat-launch.mjs",import.meta.url).href;
+  execFileSync(process.execPath,["--input-type=module","-e",`
+    import { DatabaseSync } from "node:sqlite";
+    import { pendingLaunch,reserveLaunch } from ${JSON.stringify(url)};
+    const db=new DatabaseSync(process.argv[1]);
+    db.exec("CREATE TABLE task_chats(task,host,thread,cwd,project)");
+    pendingLaunch(db,{taskId:"a",hostId:"local",key:"test"});
+    reserveLaunch(db,"test","test");
+  `,file]);
+  const {DatabaseSync}=await import("node:sqlite");
+  const {reserveLaunch}=await import(url);
+  const db=new DatabaseSync(file);
+  t.after(()=>db.close());
+  const release=reserveLaunch(db,"test","test");
+  assert.throws(()=>reserveLaunch(db,"test","test"),/already being handled/);
+  release();
 });

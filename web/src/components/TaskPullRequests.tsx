@@ -27,10 +27,12 @@ export function TaskPullRequests({taskId,options}:{taskId:string;options?:ChatOp
         if (token === generation.current) setPulls(updated);
       }
     }
-    void load().catch(()=> {
+    // Name refresh and fork discovery both replace options on initial open.
+    // Coalesce a burst, but still read the cache immediately on first mount.
+    const timer = window.setTimeout(() => void load().catch(()=> {
       if (token === generation.current) setError("Could not load pull requests. Try refreshing.");
-    });
-    return ()=>{generation.current++;};
+    }), options ? 150 : 0);
+    return ()=>{window.clearTimeout(timer);generation.current++;};
   },[taskId,options,busy]);
 
   async function change(action:"attach"|"detach"|"refresh",link?:string) {

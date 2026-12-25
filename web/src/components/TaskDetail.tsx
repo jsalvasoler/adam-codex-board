@@ -1,3 +1,5 @@
+import { editDecision, type EditBaseline } from "../taskEdits";
+import { savePanelFiles, readPanelFile } from "../nativeAttachments";
 import { TaskPullRequests } from "./TaskPullRequests";
 import { locale } from "../i18n";
 import type { ChatOptions } from "./TaskChatDialog";
@@ -204,7 +206,9 @@ async function downloadAttachmentFile(attachment: Attachment) {
     return;
   }
 
-  const response = await fetch(resolveTaskboardUrl(attachmentDownloadUrl(attachment)));
+  const response = window.taskboardPanel
+    ? new Response(await readPanelFile(attachment.id))
+    : await fetch(resolveTaskboardUrl(attachmentDownloadUrl(attachment)));
   if (!response.ok) {
     throw new ApiError(response.status, await response.json().catch(() => ({})));
   }
@@ -215,7 +219,7 @@ async function downloadAttachmentFile(attachment: Attachment) {
   document.body.appendChild(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function contextValue(context: DevelopmentContext | null): string {
@@ -506,6 +510,11 @@ export function TaskDetail({
   const editingUploadedAttachmentsRef = useRef<Map<string, Attachment>>(new Map());
   // A removed fallback can leave text equal to the stored body but different
   // from the document the user started editing. That still needs a body PATCH.
+  const titleBaseline = useRef<EditBaseline | null>(null);
+  const descriptionBaseline = useRef<EditBaseline>(task);
+  const commentBaseline = useRef("");
+  const [titleConflict, setTitleConflict] = useState(false);
+  const [descriptionConflict, setDescriptionConflict] = useState(false);
   const descriptionEditValueRef = useRef("");
   const commentEditValueRef = useRef("");
   const draft = serializeInlineMedia(commentSegments);
@@ -519,12 +528,15 @@ export function TaskDetail({
   useEffect(() => {
     const taskChanged = currentTask.id !== task.id;
     setCurrentTask(task);
-    if (document.activeElement !== titleRef.current) setTitle(task.title);
+    if (taskChanged || titleBaseline.current === null) setTitle(task.title);
     if (taskChanged || !editingDescription) {
       setDescription(task.description);
       setDescriptionSegments(createInlineMediaSegments(task.description, referenceTasks));
     }
     if (taskChanged) {
+      titleBaseline.current = null;
+      setTitleConflict(false);
+      setDescriptionConflict(false);
       setEditingDescription(false);
       setChangeStatusToTodo(false);
     }
@@ -574,12 +586,13 @@ export function TaskDetail({
       listTaskActivities(task.id, controller.signal),
     ]).then(
       ([nextComments, nextActivities]) => {
+        if (controller.signal.aborted) return;
         setComments(nextComments);
         setTaskActivities(nextActivities);
         setCommentsLoading(false);
       },
       (error) => {
-        if ((error as Error).name === "AbortError") return;
+        if (controller.signal.aborted || (error as Error).name === "AbortError") return;
         setCommentsError(messageFor(error));
         setCommentsLoading(false);
       },
@@ -592,10 +605,11 @@ export function TaskDetail({
     setAttachmentsError(null);
     void listAttachments(task.id, controller.signal).then(
       (nextAttachments) => {
+        if (controller.signal.aborted) return;
         setAttachments(nextAttachments.filter((attachment) => !attachment.commentId));
       },
       (error) => {
-        if ((error as Error).name === "AbortError") return;
+        if (controller.signal.aborted || (error as Error).name === "AbortError") return;
         setAttachmentsError(messageFor(error));
       },
     );
@@ -677,13 +691,11 @@ export function TaskDetail({
     try {
       const saved = await onUpdate(currentTask, changes);
       setCurrentTask(saved);
-      setTitle(saved.title);
-      setDescription(saved.description);
+      if (titleBaseline.current === null) setTitle(saved.title);
+      if (!editingDescription) setDescription(saved.description);
       return saved;
     } catch (error) {
       onError(issueMessageFor(error));
-      setTitle(currentTask.title);
-      setDescription(currentTask.description);
       return null;
     } finally {
       setSavingProperty(null);
@@ -826,26 +838,45 @@ export function TaskDetail({
       event.currentTarget.blur();
     }
     if (event.key === "Escape") {
-      setTitle(currentTask.title);
+      discardTitle();
       event.currentTarget.blur();
     }
   }
 
-  async function saveTitle() {
+  function discardTitle() {
+    titleBaseline.current = null;
+    setTitleConflict(false);
+    setTitle(currentTask.title);
+  }
+
+  async function saveTitle(overwrite = false) {
+    const baseline = titleBaseline.current;
     const normalized = title.trim();
+    const decision = baseline && editDecision(baseline, currentTask, "title", normalized);
+    if (!decision || decision === "unchanged") {
+      discardTitle();
+      return;
+    }
     if (!normalized) {
-      setTitle(currentTask.title);
+      discardTitle();
       onError("Issue title cannot be empty.");
       return;
     }
-    if (normalized === currentTask.title) {
-      setTitle(normalized);
+    if (!overwrite && decision === "conflict") {
+      setTitleConflict(true);
       return;
     }
-    await saveTask({ title: normalized }, "title");
+    const saved = await saveTask({ title: normalized }, "title");
+    if (saved) {
+      titleBaseline.current = null;
+      setTitleConflict(false);
+      setTitle(saved.title);
+    }
   }
 
   function beginDescriptionEdit() {
+    descriptionBaseline.current = currentTask;
+    setDescriptionConflict(false);
     const segments = createInlineMediaSegments(
       descriptionDocument, referenceTasks, descriptionAttachments,
     );
@@ -854,18 +885,20 @@ export function TaskDetail({
     setEditingDescription(true);
   }
 
-  async function saveDescription() {
+  async function saveDescription(overwrite = false) {
     if (savingProperty === "description") return;
     const draftDescription = serializeInlineMedia(descriptionSegments).trim();
     const inlineImages = inlineMediaImages(descriptionSegments);
     const inlineFiles = inlineMediaFiles(descriptionSegments);
-    if (
-      draftDescription === currentTask.description
-      && draftDescription === descriptionEditValueRef.current
-      && inlineImages.length === 0
-      && inlineFiles.length === 0
-    ) {
+    const decision = editDecision(descriptionBaseline.current, currentTask, "description",
+      draftDescription, descriptionEditValueRef.current, inlineImages.length + inlineFiles.length > 0);
+    if (decision === "unchanged") {
+      setDescription(currentTask.description);
       setEditingDescription(false);
+      return;
+    }
+    if (!overwrite && decision === "conflict") {
+      setDescriptionConflict(true);
       return;
     }
     const removedMentionIds = removedMentionTaskIds(
@@ -876,19 +909,17 @@ export function TaskDetail({
     setSavingProperty("description");
     onError(null);
     try {
-      const upload = (file: File, kind: Attachment["kind"]) => uploadAttachment(currentTask.id, file, kind);
-      const uploadedImages = await uploadInlineAttachments(inlineImages, upload);
-      const uploadedFiles = await uploadInlineAttachments(inlineFiles, upload);
-      const resolvedDescription = resolveInlineAttachments(
-        draftDescription,
-        [...inlineImages, ...inlineFiles],
-        [...uploadedImages, ...uploadedFiles],
-      ).trim();
-      const saved = await onUpdate(currentTask, { description: resolvedDescription }).catch((error) => {
-        onError(issueMessageFor(error));
-        return null;
-      });
-      if (!saved) return;
+      const pending = [...inlineImages,...inlineFiles];
+      let saved: Task;
+      if (window.taskboardPanel && pending.length) {
+        saved = await savePanelFiles<Task>("edit_task", currentTask.id,
+          {version:currentTask.version, description:draftDescription}, pending);
+      } else {
+        const uploaded = await uploadInlineAttachments(pending,
+          (file, kind) => uploadAttachment(currentTask.id, file, kind));
+        const description = resolveInlineAttachments(draftDescription, pending, uploaded).trim();
+        saved = await onUpdate(currentTask, {description});
+      }
       setCurrentTask(saved);
       setDescription(saved.description);
       const nextAttachments = await listAttachments(saved.id);
@@ -919,29 +950,34 @@ export function TaskDetail({
     setSubmitting(true);
     setCommentsError(null);
     try {
-      if (!pendingCommentRef.current) {
-        pendingCommentRef.current = {
-          comment: await createComment(task.id, body),
-          uploadedAttachments: new Map(),
-        };
-      }
-      const { comment, uploadedAttachments } = pendingCommentRef.current;
       const pending = [...commentInlineImages, ...commentInlineFiles];
-      const uploaded: Attachment[] = [];
-      for (const item of pending) {
-        let attachment = uploadedAttachments.get(item.id);
-        if (!attachment) {
-          attachment = await uploadCommentAttachment(
-            comment.id, item.file, item.type === "pending-image" ? "inline" : "attachment",
-          );
-          uploadedAttachments.set(item.id, attachment);
+      let nextComment: Comment;
+      if (window.taskboardPanel && pending.length) {
+        nextComment = await savePanelFiles<Comment>("add_comment", task.id, {body}, pending);
+      } else {
+        if (!pendingCommentRef.current) {
+          pendingCommentRef.current = {
+            comment: await createComment(task.id, body),
+            uploadedAttachments: new Map(),
+          };
         }
-        uploaded.push(attachment);
+        const { comment, uploadedAttachments } = pendingCommentRef.current;
+        const uploaded: Attachment[] = [];
+        for (const item of pending) {
+          let attachment = uploadedAttachments.get(item.id);
+          if (!attachment) {
+            attachment = await uploadCommentAttachment(
+              comment.id, item.file, item.type === "pending-image" ? "inline" : "attachment",
+            );
+            uploadedAttachments.set(item.id, attachment);
+          }
+          uploaded.push(attachment);
+        }
+        const resolvedBody = resolveInlineAttachments(body, pending, uploaded);
+        nextComment = resolvedBody !== comment.body
+          ? await updateComment(comment, resolvedBody)
+          : comment;
       }
-      const resolvedBody = resolveInlineAttachments(body, pending, uploaded);
-      const nextComment = resolvedBody !== comment.body
-        ? await updateComment(comment, resolvedBody)
-        : comment;
       // This submission is complete before the existing status/mention work.
       pendingCommentRef.current = null;
       setComments((current) => current.some((item) => item.id === nextComment.id)
@@ -987,6 +1023,7 @@ export function TaskDetail({
       referenceTasks,
       comment.attachments,
     );
+    commentBaseline.current = comment.body;
     commentEditValueRef.current = serializeInlineMedia(segments).trim();
     setEditingSegments(segments);
     setActiveMenuId(null);
@@ -1000,12 +1037,15 @@ export function TaskDetail({
   async function saveComment(comment: Comment) {
     const body = editingDraft.trim();
     if (
-      body === comment.body
-      && body === commentEditValueRef.current
+      (body === comment.body || body === commentEditValueRef.current)
       && editingInlineImages.length === 0
       && editingInlineFiles.length === 0
     ) {
       endCommentEdit();
+      return;
+    }
+    if (commentBaseline.current !== comment.body) {
+      setCommentsError("This comment changed elsewhere. Copy your draft and reopen the comment before saving.");
       return;
     }
     const removedMentionIds = removedMentionTaskIds(
@@ -1016,19 +1056,24 @@ export function TaskDetail({
     setCommentsError(null);
     try {
       const pending = [...editingInlineImages, ...editingInlineFiles];
-      const uploaded: Attachment[] = [];
-      for (const item of pending) {
-        let attachment = editingUploadedAttachmentsRef.current.get(item.id);
-        if (!attachment) {
-          attachment = await uploadCommentAttachment(
-            comment.id, item.file, item.type === "pending-image" ? "inline" : "attachment",
-          );
-          editingUploadedAttachmentsRef.current.set(item.id, attachment);
+      let updated: Comment;
+      if (window.taskboardPanel && pending.length) {
+        updated = await savePanelFiles<Comment>("edit_comment", comment.id, {body, version:comment.version}, pending);
+      } else {
+        const uploaded: Attachment[] = [];
+        for (const item of pending) {
+          let attachment = editingUploadedAttachmentsRef.current.get(item.id);
+          if (!attachment) {
+            attachment = await uploadCommentAttachment(
+              comment.id, item.file, item.type === "pending-image" ? "inline" : "attachment",
+            );
+            editingUploadedAttachmentsRef.current.set(item.id, attachment);
+          }
+          uploaded.push(attachment);
         }
-        uploaded.push(attachment);
+        const resolvedBody = resolveInlineAttachments(body, pending, uploaded).trim();
+        updated = await updateComment(comment, resolvedBody);
       }
-      const resolvedBody = resolveInlineAttachments(body, pending, uploaded).trim();
-      const updated = await updateComment(comment, resolvedBody);
       setComments((current) => current.map((item) => item.id === updated.id ? updated : item));
       const relationAnchor = await getTask(currentTask.id);
       const savedWithAddedRelations = await addMentionRelations(relationAnchor, editingSegments);
@@ -1129,6 +1174,7 @@ export function TaskDetail({
                   rows={1}
                   value={title}
                   aria-label="Issue title"
+                  onFocus={() => { titleBaseline.current ??= currentTask; }}
                   disabled={savingProperty === "title"}
                   onChange={(event) => {
                     setTitle(event.target.value.replace(/\n/g, ""));
@@ -1137,6 +1183,12 @@ export function TaskDetail({
                   onKeyDown={handleTitleKeyDown}
                   onBlur={() => void saveTitle()}
                 />
+                {titleConflict && <div role="alert">
+                  Title changed elsewhere. Latest title: {currentTask.title}
+                  <button type="button" className="button" onClick={discardTitle}>Use latest title</button>
+                  <button type="button" className="button" disabled={savingProperty !== null}
+                    onClick={() => void saveTitle(true)}>Save my title</button>
+                </div>}
                 <IssueParentLink
                   task={currentTask}
                   tasks={tasks}
@@ -1166,6 +1218,15 @@ export function TaskDetail({
                       void saveDescription();
                     }}
                   >
+                    {descriptionConflict && <div role="alert">
+                      Description changed elsewhere. Latest description: {currentTask.description}
+                      <button type="button" className="button" onClick={() => {
+                        setDescription(currentTask.description);
+                        setEditingDescription(false);
+                      }}>Use latest description</button>
+                      <button type="button" className="button" disabled={savingProperty !== null}
+                        onClick={() => void saveDescription(true)}>Save my description</button>
+                    </div>}
                     <InlineMediaComposer
                       ref={descriptionComposerRef}
                       segments={descriptionSegments}
@@ -1190,6 +1251,7 @@ export function TaskDetail({
                             referenceTasks,
                             attachments,
                           ));
+                          setDescription(currentTask.description);
                           setEditingDescription(false);
                         }
                       }}

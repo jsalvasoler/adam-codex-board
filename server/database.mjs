@@ -1788,9 +1788,26 @@ export class TaskboardDatabase {
     };
   }
 
-  createTask(input) {
-    this.database.exec("BEGIN IMMEDIATE");
+  // Keep the lock local to synchronous writes. Repeated savepoint names are
+  // resolved innermost first, including inside an existing caller transaction.
+  withTransaction(write) {
+    const nested = this.database.isTransaction;
+    this.database.exec(nested ? "SAVEPOINT board_write" : "BEGIN IMMEDIATE");
     try {
+      const result = write();
+      if (typeof result?.then === "function") throw new Error("Board transactions must be synchronous.");
+      this.database.exec(nested ? "RELEASE board_write" : "COMMIT");
+      return result;
+    } catch (error) {
+      if (this.database.isTransaction) {
+        this.database.exec(nested ? "ROLLBACK TO board_write; RELEASE board_write" : "ROLLBACK");
+      }
+      throw error;
+    }
+  }
+
+  createTask(input) {
+    return this.withTransaction(() => {
       const project = this.database.prepare(`
         SELECT
           projects.id,
@@ -1880,12 +1897,8 @@ export class TaskboardDatabase {
         timestamp,
         input.agentSession ? JSON.stringify(input.agentSession) : null,
       );
-      this.database.exec("COMMIT");
       return this.getTask(id);
-    } catch (error) {
-      this.database.exec("ROLLBACK");
-      throw error;
-    }
+    });
   }
 
   updateTask(id, version, changes, threadId, threadBinding, actor, agentSession) {
@@ -1983,8 +1996,7 @@ export class TaskboardDatabase {
     const timestamp = now();
     values.push(timestamp, current.id, version);
 
-    this.database.exec("BEGIN IMMEDIATE");
-    try {
+    this.withTransaction(() => {
       const result = this.database.prepare(`
         UPDATE tasks SET ${assignments.join(", ")} WHERE id = ? AND version = ?
       `).run(...values);
@@ -2012,11 +2024,7 @@ export class TaskboardDatabase {
         `).run(JSON.stringify(mergedLabels), timestamp, destinationProjectId);
       }
       this.#recordTaskActivity(current.id, actor, activityChanges, timestamp);
-      this.database.exec("COMMIT");
-    } catch (error) {
-      this.database.exec("ROLLBACK");
-      throw error;
-    }
+    });
     return this.getTask(current.id);
   }
 
@@ -2084,8 +2092,7 @@ export class TaskboardDatabase {
       ? `thread_id = ?, thread_codex_project_id = ?, thread_codex_project_kind = ?,
         thread_codex_host_id = ?, thread_workspace_path = ?,`
       : "";
-    this.database.exec("BEGIN IMMEDIATE");
-    try {
+    this.withTransaction(() => {
       if (beforeTaskId !== undefined) sortOrder = this.#boardSortOrder(id, status, beforeTaskId, columnOrder);
       const result = this.database.prepare(`
         UPDATE tasks
@@ -2101,11 +2108,7 @@ export class TaskboardDatabase {
         taskFieldChanges(current, { status }),
         timestamp,
       );
-      this.database.exec("COMMIT");
-    } catch (error) {
-      this.database.exec("ROLLBACK");
-      throw error;
-    }
+    });
     return this.getTask(current.id);
   }
 
@@ -2401,8 +2404,7 @@ export class TaskboardDatabase {
   createComment(taskId, input) {
     const id = randomUUID();
     const timestamp = now();
-    this.database.exec("BEGIN IMMEDIATE");
-    try {
+    this.withTransaction(() => {
       const task = this.#requireTask(taskId);
       const changeRevision = this.#nextCommentAttachmentRevision();
       this.database.prepare(`
@@ -2426,11 +2428,7 @@ export class TaskboardDatabase {
         changeRevision,
         input.agentSession ? JSON.stringify(input.agentSession) : null,
       );
-      this.database.exec("COMMIT");
-    } catch (error) {
-      this.database.exec("ROLLBACK");
-      throw error;
-    }
+    });
     return this.getComment(id);
   }
 
@@ -2447,8 +2445,7 @@ export class TaskboardDatabase {
       ? `thread_id = ?, thread_codex_project_id = ?, thread_codex_project_kind = ?,
         thread_codex_host_id = ?, thread_workspace_path = ?,`
       : "";
-    this.database.exec("BEGIN IMMEDIATE");
-    try {
+    this.withTransaction(() => {
       const current = this.#requireComment(id);
       this.#requireCommentVersion(current, version);
       const changeRevision = this.#nextCommentAttachmentRevision();
@@ -2462,11 +2459,7 @@ export class TaskboardDatabase {
         this.#throwMissingCommentOrConflict(id, version);
       }
       this.#consumeAttachmentBodyFallback(current.taskId, current.id);
-      this.database.exec("COMMIT");
-    } catch (error) {
-      this.database.exec("ROLLBACK");
-      throw error;
-    }
+    });
     return this.getComment(id);
   }
 
@@ -2500,8 +2493,7 @@ export class TaskboardDatabase {
   }
 
   createAttachment(taskId, input) {
-    this.database.exec("BEGIN IMMEDIATE");
-    try {
+    this.withTransaction(() => {
       const task = this.#requireTask(taskId);
       const changeRevision = this.#nextCommentAttachmentRevision();
       this.database.prepare(`
@@ -2518,11 +2510,7 @@ export class TaskboardDatabase {
         now(),
         changeRevision,
       );
-      this.database.exec("COMMIT");
-    } catch (error) {
-      this.database.exec("ROLLBACK");
-      throw error;
-    }
+    });
     return this.getAttachment(input.id);
   }
 
@@ -2535,8 +2523,7 @@ export class TaskboardDatabase {
   }
 
   createCommentAttachment(commentId, input) {
-    this.database.exec("BEGIN IMMEDIATE");
-    try {
+    this.withTransaction(() => {
       const comment = this.#requireComment(commentId);
       const changeRevision = this.#nextCommentAttachmentRevision();
       this.database.prepare(`
@@ -2554,11 +2541,7 @@ export class TaskboardDatabase {
         now(),
         changeRevision,
       );
-      this.database.exec("COMMIT");
-    } catch (error) {
-      this.database.exec("ROLLBACK");
-      throw error;
-    }
+    });
     return this.getAttachment(input.id);
   }
 

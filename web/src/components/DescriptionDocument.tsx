@@ -1,3 +1,4 @@
+import { useAttachmentSource } from "../nativeAttachments";
 import { memo, useEffect, useState, type ClipboardEvent, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { attachmentContentUrl } from "../api";
@@ -12,6 +13,11 @@ import {
 import { MarkdownDocument } from "./MarkdownDocument";
 import { LinearIcon } from "./LinearIcon";
 import { StatusIcon } from "./SemanticIcons";
+
+function AttachmentVideo({attachment}: {attachment: Attachment}) {
+  const src = useAttachmentSource(attachmentContentUrl(attachment));
+  return <video className="document-inline-video" src={src} aria-label={attachment.filename} controls />;
+}
 
 function referencedTask(
   href: string,
@@ -178,12 +184,7 @@ export const DescriptionDocument = memo(function DescriptionDocument({
         if (attachment) {
           if (attachment.contentType.startsWith("video/")) {
             return (
-              <video
-                className="document-inline-video"
-                src={attachmentContentUrl(attachment)}
-                aria-label={attachment.filename}
-                controls
-              />
+              <AttachmentVideo attachment={attachment} />
             );
           }
           return (

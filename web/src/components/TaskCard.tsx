@@ -1,3 +1,4 @@
+import { useAttachmentSource } from "../nativeAttachments";
 import { locale } from "../i18n";
 import { ChatActivityButton } from "./ChatActivity";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -151,7 +152,7 @@ function TaskCardMedia({ src }: { src: string }) {
       style={presentation ? { width: presentation.width } : undefined}
     >
       <img
-        src={src}
+        src={useAttachmentSource(src)}
         alt=""
         loading="lazy"
         onLoad={(event) => {

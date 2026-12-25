@@ -85,3 +85,16 @@ it("identifies report sources across hosts, duplicate names, renames and missing
   expect(reportTitle(options,"local","one")).toBe("Updated title");
   expect(reportTitle(options,"local","unavailable")).toBe("Thread vailable · Local");
 });
+
+it("requests a full scan only for explicit refreshes", async()=>{
+  const {call,props}=setup([first]);
+  const view=render(<TaskThreads {...props}/>);
+  await waitFor(()=>expect(call).toHaveBeenCalledTimes(3));
+  expect(call).toHaveBeenLastCalledWith("task_chat_options",{taskId:"card",discoverForks:true});
+  fireEvent.click(screen.getByLabelText("Refresh threads"));
+  await waitFor(()=>expect(call).toHaveBeenCalledTimes(6));
+  expect(call).toHaveBeenLastCalledWith("task_chat_options",{taskId:"card",discoverForks:true,fullScan:true});
+  view.rerender(<TaskThreads {...props} revision={1}/>);
+  await waitFor(()=>expect(call).toHaveBeenCalledTimes(9));
+  expect(call).toHaveBeenLastCalledWith("task_chat_options",{taskId:"card",discoverForks:true});
+});

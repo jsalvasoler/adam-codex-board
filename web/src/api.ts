@@ -108,7 +108,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (init?.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   const method = (init?.method ?? "GET").toUpperCase();
   const tool = nativeTool(path, method, init?.body);
-  if (tool) return globalThis.window?.taskboardPanel!.call<T>(tool.name, tool.args);
+  if (tool) {
+    init?.signal?.throwIfAborted();
+    const result = await globalThis.window!.taskboardPanel!.call<T>(tool.name, tool.args);
+    init?.signal?.throwIfAborted();
+    return result;
+  }
   if (method !== "GET" && method !== "HEAD") {
     headers.set("X-Taskboard-User-Id", currentUserActor.id);
     headers.set("X-Taskboard-User-Name", encodeURIComponent(currentUserActor.name));
@@ -623,7 +628,7 @@ export async function createTask(projectId: string, draft: TaskDraft, threadId?:
   return data.task;
 }
 
-export async function updateTask(task: Task, draft: TaskDraft, threadId?: string): Promise<Task> {
+export async function updateTask(task: Task, draft: Partial<TaskDraft>, threadId?: string): Promise<Task> {
   const data = await request<{ task: Task }>(`/api/tasks/${encodeURIComponent(task.id)}`, {
     method: "PATCH",
     body: JSON.stringify({ version: task.version, ...draft, ...(threadId ? { threadId } : {}) }),
@@ -857,13 +862,13 @@ export function attachmentDownloadUrl(attachment: { id: string }): string {
 
 export function resolvePersistedAttachmentUrl(value: string): string {
   if (/^\/?api\/attachments\/[^/?#]+\/content$/.test(value)) {
-    return resolveTaskboardUrl(value);
+    return globalThis.window?.taskboardPanel ? value : resolveTaskboardUrl(value);
   }
   try {
     const url = new URL(value);
     const match = url.pathname.match(/\/api\/attachments\/([^/]+)\/content$/);
     if (url.protocol === "http:" && url.hostname === "127.0.0.1" && match) {
-      return resolveTaskboardUrl(`/api/attachments/${match[1]}/content`);
+      return resolvePersistedAttachmentUrl(`/api/attachments/${match[1]}/content`);
     }
   } catch {
     return value;

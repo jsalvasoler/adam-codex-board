@@ -20,7 +20,7 @@ export interface ChatOptions {
   chats: LinkedChat[];
 }
 interface Project { id: string; name: string; cwd: string }
-export type ChatTarget = { hostId: string; projectId: string; cwd: string; useWorktree: boolean; review?: boolean; reportBack: boolean };
+export type ChatTarget = { requestId?: string; hostId: string; projectId: string; cwd: string; useWorktree: boolean; review?: boolean; reportBack: boolean };
 
 export function TaskChatDialog({ options, title, review, onOpen, onClose }: {
   options: ChatOptions;
@@ -51,10 +51,13 @@ export function TaskChatDialog({ options, title, review, onOpen, onClose }: {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [hostId, options.hosts]);
+  const request = useRef<{key:string; id:string} | null>(null);
   async function open(target: ChatTarget) {
     setError("");
     setOpening(true);
-    try { await onOpen(target); onClose(); }
+    const key = JSON.stringify(target);
+    if (request.current?.key !== key) request.current = {key, id:crypto.randomUUID()};
+    try { await onOpen({...target, requestId:request.current.id}); onClose(); }
     catch (e) { setError(e instanceof Error ? e.message : String(e)); setOpening(false); }
   }
   const workspaceKey = (p: Project) => JSON.stringify([p.id, p.cwd]);

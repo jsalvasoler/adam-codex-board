@@ -1,3 +1,4 @@
+import { useAttachmentSource } from "../nativeAttachments";
 import {
   Children,
   createContext,
@@ -558,6 +559,7 @@ function MarkdownImage({ node, ...props }: ComponentPropsWithoutRef<"img"> & Ext
   return (
     <img
       {...props}
+      src={useAttachmentSource(props.src)}
       className={[props.className, onImageClick ? "is-previewable" : ""].filter(Boolean).join(" ") || undefined}
       data-taskboard-inline-media-markdown={selfContainedMarkdown}
       onClick={onImageClick}

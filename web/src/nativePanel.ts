@@ -11,10 +11,13 @@ export function panelQuery() {
   return globalThis.window?.taskboardPanel ? new URLSearchParams(globalThis.window?.taskboardPanel.query) : new URL(document.baseURI).searchParams;
 }
 
-export function boardFetch(url: string, init?: RequestInit) {
+export async function boardFetch(url: string, init?: RequestInit) {
   if (!globalThis.window?.taskboardPanel) return fetch(url, init);
+  init?.signal?.throwIfAborted();
   const path = new URL(url).pathname + new URL(url).search;
-  return globalThis.window?.taskboardPanel.call<{status:number; body:string}>("board_json_request", {
+  const {status, body} = await globalThis.window.taskboardPanel.call<{status:number; body:string}>("board_json_request", {
     path, method:init?.method ?? "GET", body:init?.body,
-  }).then(({status, body}) => new Response(status === 204 ? null : body, {status}));
+  });
+  init?.signal?.throwIfAborted();
+  return new Response(status === 204 ? null : body, {status});
 }

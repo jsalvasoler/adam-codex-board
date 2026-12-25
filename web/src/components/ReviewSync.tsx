@@ -5,7 +5,7 @@ export type ReviewRow = {taskId?:string; key:string; repo:string; number:number;
   card?:Card; unread:boolean; event?:string; pending?:boolean};
 type Item = {row:ReviewRow; action:string; identifier?:string; matches:(Card & {id:string;title:string;archived:boolean})[]};
 export type ReviewState = {login?:string; repos:string[]; autoDone:boolean; minutes:number; enabled:boolean; success?:number;
-  error?:string; rows:ReviewRow[]; preview?:{items:Item[]; login:string; token:string}};
+  warning?:string; error?:string; rows:ReviewRow[]; preview?:{items:Item[]; login:string; token:string}};
 const actions:Record<string,string>={expire:"Remove suggestion",link:"Link",choose:"Choose a card",dismiss:"Keep archived",track:"Keep",complete:"Move to Done",promote:"Move to Todo"};
 const call=(action:string,args:object={})=>window.taskboardPanel!.call<ReviewState>("github_reviews",{action,...args});
 const info=(row:ReviewRow)=>row.repo+"#"+row.number+" · @"+row.author+" · "+row.status;
@@ -74,13 +74,14 @@ export function ReviewSync({onOpen,state,setState}:{
   }
   return <>
     <button className="button review-trigger" onClick={()=>{dialog.current?.showModal();void run("status");}}>
-      PR reviews {count>0 && <span aria-label={count+" new requests"}>{count}</span>}{state?.error && " !"}
+      PR reviews {count>0 && <span aria-label={count+" new requests"}>{count}</span>}{(state?.error || state?.warning) && " !"}
     </button>
     <dialog className="task-chat-dialog review-sync" ref={dialog} aria-labelledby="review-title"
       onCancel={event=>{if(busy) event.preventDefault();}}>
       <h2 id="review-title">GitHub review requests</h2>
       <p>{state?.login?"@"+state.login+" · "+(state.enabled?"Every "+state.minutes+" min":"Manual sync"):"Direct requests only · Uses GitHub CLI on this Mac"}</p>
       {state?.success && <p>Last synced {new Date(state.success).toLocaleString()}</p>}
+      {state?.warning && <p role="status">{state.warning}</p>}
       <div className="review-scroll"><fieldset disabled={busy}>
         {!preview && <>
           <label>Repositories

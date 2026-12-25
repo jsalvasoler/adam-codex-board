@@ -1,3 +1,5 @@
+import { forkIndex } from "./fork-index.mjs";
+import { chatMembership } from "./chat-membership.mjs";
 import { createSkillReader } from "./skill-reader.mjs";
 import { preparePulls, syncThreadPulls, linkedPulls, changeManualLink, refreshMetadata } from "./pull-requests.mjs";
 import { buildTaskContext as snapshot, buildTaskReference, buildTaskTurn } from "./task-context.mjs";
@@ -10,7 +12,7 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { CodexAppServer } from "../../server/codex-app-server.mjs";
-import { launchKey, pendingLaunch, recordLaunch, updateLaunch } from "./chat-launch.mjs";
+import { claimLaunch, recordLaunch, updateLaunch } from "./chat-launch.mjs";
 
 const home = homedir();
 const existingBoard = path.join(home, "repos/adam-codex-board/.data/taskboard.sqlite");
@@ -57,7 +59,7 @@ function chatDatabase() {
     CREATE TABLE IF NOT EXISTS task_report_times (task TEXT PRIMARY KEY, last_completed INTEGER);
     CREATE TABLE IF NOT EXISTS chat_activity (
       task TEXT, host TEXT, thread TEXT, checkpoint TEXT, initialized INTEGER DEFAULT 0,
-      report_back INTEGER DEFAULT 0, preference_at INTEGER DEFAULT 0,
+      report_back INTEGER DEFAULT 0, preference_at INTEGER DEFAULT 0, report_boundary TEXT,
       state TEXT DEFAULT 'idle', unread INTEGER DEFAULT 0, result_turn TEXT, preview TEXT,
       async_question INTEGER DEFAULT 0, updated INTEGER, read_revision TEXT, checked INTEGER DEFAULT 0,
       PRIMARY KEY(task,host,thread));
@@ -75,6 +77,18 @@ function chatDatabase() {
     CREATE TABLE IF NOT EXISTS task_chat_lineage (
       task TEXT NOT NULL, host TEXT NOT NULL, thread TEXT NOT NULL,
       parent TEXT, title TEXT, cwd TEXT NOT NULL, PRIMARY KEY(task,host,thread))`);
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('chat_activity') WHERE name='report_boundary'").get()) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      if (!db.prepare("SELECT 1 FROM pragma_table_info('chat_activity') WHERE name='report_boundary'").get()) {
+        db.exec("ALTER TABLE chat_activity ADD COLUMN report_boundary TEXT");
+        // Legacy opt-ins lack a verifiable starting turn. Keep the read cursor
+        // intact and require fresh authorization instead of replaying replies.
+        db.prepare("UPDATE chat_activity SET report_back=0,preference_at=? WHERE report_back=1").run(Date.now());
+      }
+      db.exec("COMMIT");
+    } catch (error) { db.close(); throw error; }
+  }
   preparePulls(db);
   return db;
 }
@@ -135,33 +149,16 @@ export function workspaceOptions(taskId) {
   } finally { db.close(); }
 }
 
-function linkedChats(db,taskId,task,includeSubagents=false) {
-  const chats = db.prepare(`SELECT thread AS threadId, host AS hostId, cwd, project AS projectId
-    FROM task_chats WHERE task=? ORDER BY rowid DESC`).all(taskId);
-  if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bindings'").get()) {
-    chats.push(...db.prepare("SELECT thread AS threadId, host AS hostId, cwd FROM bindings WHERE task=? ORDER BY rowid DESC").all(taskId));
-  }
-  if (task.threadId) chats.push({threadId:task.threadId, hostId:task.hostId, cwd:task.cwd || ""});
-  chats.push(...task.commentChats);
-  const lineage = db.prepare(`SELECT thread AS threadId, host AS hostId, parent AS parentThreadId, title, cwd
-    FROM task_chat_lineage WHERE task=? ORDER BY rowid`).all(taskId);
-  const metadata = new Map(lineage.map(row => [JSON.stringify([row.hostId,row.threadId]), row]));
-  chats.push(...lineage);
-  const hidden = db.prepare("SELECT 1 FROM chat_subagents WHERE host=? AND thread=?");
-  const seen = new Set();
-  return chats.filter(chat => {
-    const key = JSON.stringify([chat.hostId, chat.threadId]);
-    if (seen.has(key) || (!includeSubagents && hidden.get(chat.hostId,chat.threadId))) return false;
-    seen.add(key);
-    return true;
-  }).map(chat => ({...metadata.get(JSON.stringify([chat.hostId,chat.threadId])), ...chat}));
+function linkedChats(db,taskId,task) {
+  return [...chatMembership(db,null,taskId,task).values()].map(({task,host,thread,...rest})=>
+    ({hostId:host,threadId:thread,...rest}));
 }
 
-export function taskChatOptions(taskId, {includeSubagents=false}={}) {
+export function taskChatOptions(taskId) {
   const task = loadTask(taskId);
   const db = chatDatabase();
   try {
-    const chats = linkedChats(db,taskId,task,includeSubagents);
+    const chats = linkedChats(db,taskId,task);
     const activities=readActivity(db)[taskId] ?? [];
     const managed=db.prepare("SELECT 1 FROM report_threads WHERE task=? AND host=? AND thread=?");
     const selection=db.prepare("SELECT comment_id FROM chat_context WHERE task=? AND host=? AND thread=?");
@@ -222,66 +219,20 @@ export async function refreshChatNames(taskId) {
   return taskChatOptions(taskId);
 }
 
-// Indexed thread/list rows may omit ancestry. thread/read returns the persisted
-// fork source. It is immutable, so reuse each successful lookup on later refreshes.
-const forkParents = new Map();
-
-async function discoverHostForks(taskId, hostId, roots) {
-  const api = appServer(hostId);
-  const index = new Map();
-  let unreadable = false;
-  // Codex UUIDv7 IDs encode the creation millisecond in their first 48 bits.
-  // Older threads cannot descend from these roots. Keep same-millisecond peers.
-  const timestamp = id => /^[a-f0-9]{8}-[a-f0-9]{4}-7/i.test(id) ? id.slice(0,13).toLowerCase() : "";
-  const earliest = roots.map(chat => timestamp(chat.threadId)).sort()[0];
-  const candidates = new Map();
-  try {
-    for (const archived of [false, true]) {
-      let cursor;
-      do {
-        const page = await api.request("thread/list", {
-          archived, cursor, limit:100, modelProviders:[], useStateDbOnly:true, currentAccountOnly:true,
-          sourceKinds:["cli","vscode","exec","appServer","unknown","subAgent","subAgentReview","subAgentCompact","subAgentThreadSpawn","subAgentOther"],
-        });
-        for (const thread of page.data) candidates.set(thread.id, thread);
-        cursor = page.nextCursor;
-      } while (cursor);
-    }
-    // Forks with no user turn may already have a rollout but still be hidden
-    // from thread/list. Use only the filenames, then ask Codex for metadata.
+async function rolloutThreads(hostId) {
     const rolloutIds = await hostCommand(hostId, ["sh", "-ec", `
       base="\${CODEX_HOME:-$HOME/.codex}"
       for dir in "$base/sessions" "$base/archived_sessions"; do
         if test -d "$dir"; then find "$dir" -type f -name 'rollout-*.jsonl'; fi
       done | sed -nE 's/.*-([[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12})[.]jsonl$/\\1/p'
     `], {maxBuffer:32 * 1024 * 1024});
-    for (const id of [...rolloutIds.trim().split("\n"), ...roots.map(root => root.threadId)]) {
-      if (id && !candidates.has(id)) candidates.set(id, {id});
-    }
-    const entries = [...candidates.values()].filter(thread => {
-      const created = timestamp(thread.id);
-      return !created || !earliest || created >= earliest;
-    });
-    for (let offset = 0; offset < entries.length; offset += 8) {
-      await Promise.all(entries.slice(offset, offset + 8).map(async thread => {
-        const key = JSON.stringify([hostId, thread.id]);
-        const cached = forkParents.get(key);
-        if (cached) {
-          index.set(thread.id, cached);
-          return;
-        }
-        try {
-          const result = await api.request("thread/read", {threadId:thread.id, includeTurns:false});
-          const {id, cwd, forkedFromId, preview} = result.thread;
-          const row = {thread:{id, cwd, name:result.thread.name, preview:preview?.slice(0,120)},
-            parent:forkedFromId, subagent:isSubagent(result.thread)};
-          index.set(id, row);
-          forkParents.set(key, row);
-        } catch { unreadable = true; }
-      }));
-    }
-  } finally { await api.close(); }
+    return rolloutIds.trim().split("\n");
+}
 
+async function discoverHostForks(taskId, hostId, roots, fullScan) {
+  const {index,unreadable}=await forkIndex(hostId,fullScan,{
+    open:appServer,rollouts:rolloutThreads,isSubagent,
+  });
   const children = new Map();
   for (const {thread, parent} of index.values()) {
     if (!parent) continue;
@@ -295,23 +246,23 @@ async function discoverHostForks(taskId, hostId, roots) {
       VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(task,host,thread) DO UPDATE
       SET parent=COALESCE(excluded.parent,parent), title=COALESCE(title,excluded.title), cwd=excluded.cwd`);
     for (const id of pending) {
-      for (const child of children.get(id) ?? []) pending.add(child);
       const row = index.get(id);
       if (row?.subagent) {
         hideSubagent(db,hostId,id);
         continue;
       }
+      for (const child of children.get(id) ?? []) pending.add(child);
       if (row) save.run(taskId, hostId, id, row.parent ?? null, row.thread.name?.trim() || row.thread.preview?.slice(0,120) || null, row.thread.cwd);
     }
   } finally { db.close(); }
   return unreadable;
 }
 
-export async function linkedTaskChats(taskId) {
+export async function linkedTaskChats(taskId,fullScan=false) {
   const {hosts, chats} = taskChatOptions(taskId);
   const hostIds = [...new Set(chats.map(chat => chat.hostId))];
   const results = await Promise.allSettled(hostIds.map(hostId =>
-    discoverHostForks(taskId, hostId, chats.filter(chat => chat.hostId === hostId))));
+    discoverHostForks(taskId, hostId, chats.filter(chat => chat.hostId === hostId),fullScan)));
   const partialErrors = results.flatMap((result, i) => {
     const name = hosts.find(host => host.id === hostIds[i])?.name || hostIds[i];
     if (result.status === "rejected") return [`Could not refresh chats on ${name}. ${result.reason.message}`];
@@ -421,19 +372,26 @@ async function createChatWorktree(hostId, cwd) {
   return {root, source:fast ? devbox.worktreeCheckout : cwd, cwd:path.normalize(directory).replace(/\/$/, "")};
 }
 
-export async function taskChat({taskId, hostId, threadId, projectId, cwd, commentId, review=false, prompt, useWorktree = !review, reportBack=false}, onTurn) {
+export async function taskChat({taskId, requestId, hostId, threadId, projectId, cwd, commentId, review=false, prompt, useWorktree = !review, reportBack=false}, onTurn) {
   if (!hostId || (!threadId && !(projectId && cwd))) throw new Error("Select a host and project to start a chat.");
   if (threadId && (projectId || cwd)) throw new Error("Choose a saved chat or select a new workspace.");
   const api = appServer(hostId);
   const links = chatDatabase();
-  let running = false;
+  let running = false, release;
+  const outcome = threadId ? "opened" : review || prompt ? "accepted" : "idle";
   try {
-    const key = launchKey({taskId,hostId,cwd,useWorktree,commentId,review,prompt,reportBack});
-    const pending = pendingLaunch(links,{taskId,hostId,threadId,key});
+    const claim=claimLaunch(links,{taskId,hostId,threadId,requestId,projectId,cwd,useWorktree,commentId,review,prompt,reportBack});
+    release=claim.release;
+    const {pending,receipt,key}=claim;
+    if (receipt?.thread) {
+      if (outcome === "accepted" && receipt.outcome !== "accepted")
+        throw new Error("Chat setup finished without a confirmed dispatch. Check Threads before sending a prompt manually.");
+      return chatResult(hostId,receipt.thread,receipt.cwd,outcome);
+    }
     const preservePending=commentId===undefined && Boolean(pending);
     if (preservePending) commentId=pending.commentId;
     if (threadId && !pending) {
-      const saved = taskChatOptions(taskId,{includeSubagents:true}).chats.find(chat => chat.threadId === threadId && chat.hostId === hostId);
+      const saved = taskChatOptions(taskId).chats.find(chat => chat.threadId === threadId && chat.hostId === hostId);
       if (!saved) throw new Error("This chat is not linked to this task on the selected host.");
       const {thread} = await api.request("thread/read", {threadId});
       cwd=thread.cwd;
@@ -449,17 +407,22 @@ export async function taskChat({taskId, hostId, threadId, projectId, cwd, commen
       const skillText = taskSkill();
       const source = pending?.source ?? cwd;
       let allocate = !pending;
-      let alreadyStarted = pending?.phase === "submitting";
+      let alreadyStarted = false;
       let worktree;
       if (pending) {
+        const reopening = Boolean(threadId);
         ({threadId,cwd,projectId} = pending);
         reportBack = Boolean(pending.reportBack);
         try {
-          const {thread} = alreadyStarted
-            ? await api.request("thread/read",{threadId})
+          const {thread} = pending.phase === "submitting"
+            ? await api.request("thread/read",{threadId,includeTurns:true})
             : await api.resumeThread({threadId});
           if (thread.cwd !== cwd) throw new Error("The saved chat belongs to a different workspace.");
-          alreadyStarted ||= Boolean(thread.turns?.length || thread.status?.type === "active");
+          alreadyStarted = Boolean(thread.turns?.length || thread.status?.type === "active");
+          if (pending.phase === "submitting" && !alreadyStarted) {
+            if (reopening) return chatResult(hostId,threadId,cwd,"unresolved");
+            throw new Error("First turn acceptance is still unknown. Open the saved chat in Threads and verify it before sending a prompt manually.");
+          }
         } catch (error) {
           // Local Codex drops unnamed empty threads when the app-server exits.
           if (pending.phase !== "allocated" || !error.message.includes("no rollout found for thread id")) throw error;
@@ -485,9 +448,9 @@ export async function taskChat({taskId, hostId, threadId, projectId, cwd, commen
           if (worktree) await hostCommand(hostId, ["git", "-C", worktree.source, "worktree", "remove", worktree.root]);
           throw error;
         }
-        recordLaunch(links,{taskId,hostId,threadId,cwd,projectId,source,key:pending?.key ?? key,commentId,reportBack},pending?.threadId);
+        recordLaunch(links,{taskId,hostId,threadId,cwd,projectId,source,key,commentId,reportBack},pending?.threadId);
       }
-      const launch = {taskId,hostId,threadId,projectId,cwd,reportBack};
+      const launch = {taskId,hostId,threadId,projectId,cwd,reportBack,key};
       let submitting = false;
       try {
         if (allocate || pending.phase === "allocated") {
@@ -525,6 +488,7 @@ export async function taskChat({taskId, hostId, threadId, projectId, cwd, commen
             onTurn?.();
           }
         }
+        launch.outcome = alreadyStarted || running ? "accepted" : "idle";
         updateLaunch(links,launch,null);
       } catch (error) {
         // Only a rejection from the server proves that it did not accept the turn.
@@ -538,10 +502,16 @@ export async function taskChat({taskId, hostId, threadId, projectId, cwd, commen
         throw new Error(tip+" "+error.message,{cause:error});
       }
     }
-    const url = new URL("codex://threads/" + encodeURIComponent(threadId));
-    url.searchParams.set("hostId",hostId);
-    return {url:String(url),threadId,cwd};
-  } finally { links.close(); if (!running) await api.close(); }
+    return chatResult(hostId,threadId,cwd,outcome);
+  } finally {
+    try { release?.(); } finally { links.close(); if (!running) await api.close(); }
+  }
+}
+
+function chatResult(hostId,threadId,cwd,outcome) {
+  const url = new URL("codex://threads/" + encodeURIComponent(threadId));
+  url.searchParams.set("hostId",hostId);
+  return {url:String(url),threadId,cwd,outcome};
 }
 
 const skillDir = new URL(existsSync(new URL("./native-skills/",import.meta.url)) ?
@@ -646,7 +616,11 @@ for name,value in json.load(sys.stdin).items():
 
 export function boardActivity() {
   const db=chatDatabase();
-  try {return readActivity(db);} finally {db.close();}
+  let board;
+  try {
+    board=new DatabaseSync(boardFile,{readOnly:true});
+    return readActivity(db,chatMembership(db,board));
+  } finally {board?.close();db.close();}
 }
 
 export function collectReports(database,force=false) {
@@ -660,6 +634,7 @@ export async function setChatOptions({taskId,hostId,threadId,adopt,reportBack,re
   const db=chatDatabase();
   let api;
   try {
+    const preference=db.prepare("SELECT checkpoint, preference_at FROM chat_activity WHERE task=? AND host=? AND thread=?").get(...args);
     if (readTurnId) {
       db.prepare("UPDATE chat_activity SET unread=0 WHERE task=? AND host=? AND thread=? AND result_turn=?")
         .run(...args,readTurnId);
@@ -698,6 +673,7 @@ export async function setChatOptions({taskId,hostId,threadId,adopt,reportBack,re
       confirmContext(taskId,hostId,threadId,context.revision);
     } else if (reportBack!==undefined) {
       if (!chat.managed) throw new Error("Adopt this chat before requesting a report.");
+      let boundary=null;
       if (reportBack) {
         api ??= appServer(hostId);
         const {data}=await api.request("thread/turns/list",{threadId,limit:1,sortDirection:"desc"});
@@ -706,15 +682,19 @@ export async function setChatOptions({taskId,hostId,threadId,adopt,reportBack,re
           const saved=await selectedContext(db,taskId,hostId,threadId);
           await prepareContext(hostId,threadId,taskId,saved.task,saved.commentId,taskSkill(),true);
         }
-        // An existing completed reply must never become eligible when arming a new request.
-        if (head && !pendingTurn(head) && !chat.activity?.reportBack) {
-          db.prepare(`INSERT INTO chat_activity(task,host,thread,initialized,checkpoint) VALUES (?,?,?,1,?)
-            ON CONFLICT(task,host,thread) DO UPDATE SET checkpoint=excluded.checkpoint,initialized=1`).run(...args,head.id);
+        // A running turn may finish while context is written. Start with that
+        // exact turn, or strictly after the last completed one. Never advance
+        // the independent activity cursor or overwrite a concurrent cancellation.
+        if (head && head.id!==preference?.checkpoint) {
+          boundary=(pendingTurn(head) ? "from:" : "after:")+head.id;
         }
       }
-      db.prepare(`INSERT INTO chat_activity(task,host,thread,initialized,report_back,preference_at)
-        VALUES (?,?,?,1,?,?) ON CONFLICT(task,host,thread) DO UPDATE SET report_back=excluded.report_back,
-        preference_at=excluded.preference_at,initialized=1`).run(...args,Number(reportBack),Date.now());
+      const result=db.prepare(`INSERT INTO chat_activity(task,host,thread,initialized,report_back,preference_at,report_boundary)
+        VALUES (?,?,?,1,?,?,?) ON CONFLICT(task,host,thread) DO UPDATE SET report_back=excluded.report_back,
+        preference_at=max(preference_at+1,excluded.preference_at),report_boundary=excluded.report_boundary,initialized=1
+        WHERE excluded.report_back=0 OR (preference_at=? AND checkpoint IS ?)`)
+        .run(...args,Number(reportBack),Date.now(),boundary,preference?.preference_at ?? 0,preference?.checkpoint ?? null);
+      if (!result.changes) throw new Error("Chat activity changed. Check the latest reply before requesting a report again.");
       // Cancellation takes effect locally even when the host cannot be reached.
       if (!reportBack && !refresh) {
         const saved=await selectedContext(db,taskId,hostId,threadId);

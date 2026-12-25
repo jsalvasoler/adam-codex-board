@@ -30,15 +30,33 @@ async function query(query,variables={}) {
   } catch (error) {
     if (error.code==="ENOENT") throw new Error("Install GitHub CLI (gh) on this Mac.");
     if (/rate limit/i.test(error.stderr)) throw new Error("GitHub rate limit reached. Try again later.");
-    throw new Error("GitHub unavailable. Check your connection, repository access and gh auth status.");
+    // gh exits nonzero for partial GraphQL failures. Only accept errors scoped
+    // to individual known IDs, and check the returned account again below.
+    if (!variables.ids || !error.stdout?.trim()) throw new Error("GitHub unavailable. Check your connection, repository access and gh auth status.");
+    response=error;
   }
-  const {data,errors}=JSON.parse(response.stdout);
-  if (!data || errors?.length) throw new Error("Incomplete GitHub response. Retry after checking access.");
+  return reviewResponse(response.stdout,variables.ids,Boolean(response instanceof Error));
+}
+
+export function reviewResponse(body,ids,failed=false) {
+  let parsed;
+  try { parsed=JSON.parse(body); } catch { throw new Error("Invalid GitHub response."); }
+  const {data,errors}=parsed ?? {};
+  if (!data?.viewer?.login || (failed && !errors?.length)) throw new Error("Incomplete GitHub response.");
+  for (const error of errors ?? []) {
+    const [field,index]=error.path ?? [];
+    if (!ids || !Array.isArray(data.nodes) || field!=="nodes" || !Number.isInteger(index) ||
+        index<0 || index>=ids.length || !["NOT_FOUND","FORBIDDEN"].includes(error.type))
+      throw new Error("Incomplete GitHub response. Retry after checking access.");
+    data.nodes[index]=null;
+  }
   return data;
 }
 
 export function parseReview(pr,login) {
-  if (!pr?.repository?.id || !pr.id || !pr.updatedAt || !pr.state || !pr.reviewRequests?.nodes ||
+  if (!pr?.repository?.id || !pr.repository.nameWithOwner || !pr.id || !pr.updatedAt || !pr.url ||
+      !Number.isSafeInteger(pr.number) || !["OPEN","MERGED","CLOSED"].includes(pr.state) ||
+      !Array.isArray(pr.reviewRequests?.nodes) ||
       pr.reviewRequests.pageInfo.hasNextPage || !pr.timelineItems?.nodes || !pr.reviews?.nodes)
     throw new Error("Incomplete pull request data. Sync stopped.");
   const mine=item=>item?.requestedReviewer?.login===login;
@@ -55,8 +73,10 @@ export function parseReview(pr,login) {
 
 export async function fetchReviews({repos,login:expected,records},run=query) {
   const {viewer:{login}}=await run("query { viewer { login } }");
+  if (!login) throw new Error("Missing GitHub account.");
   if (expected && login!==expected) throw new Error("GitHub account changed. Switch back to @"+expected+" to sync.");
   const result=new Map();
+  const unavailable=[];
   const scope=repo=>!repos.length || repos.includes(repo.toLowerCase());
   const check=data=>{
     if (data.viewer.login!==login) throw new Error("GitHub account changed during sync.");
@@ -72,6 +92,7 @@ export async function fetchReviews({repos,login:expected,records},run=query) {
     } `+fields,{login,filter,cursor});
     check(data);
     const {nodes,pageInfo,issueCount}=data.search;
+    if (!Array.isArray(nodes) || typeof pageInfo?.hasNextPage !== "boolean") throw new Error("Incomplete GitHub search response.");
     if (issueCount>1000 || (pageInfo.hasNextPage && (!pageInfo.endCursor || cursor===pageInfo.endCursor)))
       throw new Error("Too many results. Narrow the repository list.");
     for (const node of nodes) {
@@ -87,11 +108,13 @@ export async function fetchReviews({repos,login:expected,records},run=query) {
     const ids=known.slice(i,i+25).map(r=>r.id);
     const data=await run(`query($login:String!,$ids:[ID!]!) { viewer { login } nodes(ids:$ids) { ...Review } } `+fields,{login,ids});
     check(data);
-    if (data.nodes.length!==ids.length) throw new Error("Incomplete GitHub response.");
-    for (const node of data.nodes) {
+    if (!Array.isArray(data.nodes) || data.nodes.length!==ids.length) throw new Error("Incomplete GitHub response.");
+    for (const [offset,node] of data.nodes.entries()) {
+      if (node===null) { unavailable.push(ids[offset]); continue; }
+      if (!node?.id || node.id!==ids[offset]) throw new Error("Unexpected GitHub review identity.");
       const row=parseReview(node,login);
       if (scope(row.repo)) result.set(row.key,row);
     }
   }
-  return {login,rows:[...result.values()]};
+  return {login,rows:[...result.values()],unavailable};
 }

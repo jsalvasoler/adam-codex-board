@@ -348,7 +348,7 @@ function pathField(value, name) {
   return normalized;
 }
 
-function parseDevelopmentContext(value) {
+export function parseDevelopmentContext(value) {
   if (value === null) return null;
   assertPlainObject(value);
   if (value.type === "branch") {
@@ -443,7 +443,7 @@ function actorFromRequest(request) {
   return { type: "user", id, name, avatarUrl };
 }
 
-function resolveAssignee(target, actor) {
+export function resolveAssignee(target, actor) {
   if (target === undefined) return actor;
   if (target === "codex-agent") return CODEX_AGENT_ACTOR;
   if (actor.type !== "user") {
@@ -463,7 +463,7 @@ function parseIssueRelationType(value) {
   return value;
 }
 
-function parseAttachmentHeaders(request) {
+export function parseAttachmentHeaders(request) {
   const encodedFilename = request.headers["x-taskboard-filename"];
   if (typeof encodedFilename !== "string") {
     throw new ApiError(400, "INVALID_FILENAME", "X-Taskboard-Filename is required");

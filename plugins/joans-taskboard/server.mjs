@@ -1,3 +1,4 @@
+import { registerPanelAttachments } from "./panel-attachments.mjs";
 import { reviewSync } from "./review-sync.mjs";
 import { scheduleReviews, installWorker } from "./review-schedule.mjs";
 import { existsSync } from "node:fs";
@@ -69,6 +70,10 @@ function boardOrigin() {
 }
 
 registerTaskTools(server, async () => new URL(`/${token}/`, await boardOrigin()), greetingName);
+registerPanelAttachments(server, async () => {
+  await boardOrigin();
+  return board.database;
+}, join(dirname(boardFile), "attachments"), greetingName);
 const appOnly = {ui:{visibility:["app"]}};
 server.registerTool("copy_to_clipboard", {
   description: "Copy text from the taskboard to the Mac clipboard.",
@@ -92,10 +97,10 @@ server.registerTool("task_pull_requests", {
   return {content:[],structuredContent:await taskPullRequests(input)};
 });
 server.registerTool("task_chat_options", {
-  inputSchema:{taskId:id, refreshNames:z.boolean().optional(), discoverForks:z.boolean().optional()}, _meta:appOnly,
-}, async ({taskId, refreshNames, discoverForks}) => {
+  inputSchema:{taskId:id, refreshNames:z.boolean().optional(), discoverForks:z.boolean().optional(),fullScan:z.boolean().optional()}, _meta:appOnly,
+}, async ({taskId, refreshNames, discoverForks, fullScan}) => {
   await boardOrigin();
-  return {content:[], structuredContent:refreshNames ? await refreshChatNames(taskId) : discoverForks ? await linkedTaskChats(taskId) : taskChatOptions(taskId)};
+  return {content:[], structuredContent:refreshNames ? await refreshChatNames(taskId) : discoverForks ? await linkedTaskChats(taskId,fullScan) : taskChatOptions(taskId)};
 });
 server.registerTool("chat_projects", {
   inputSchema:{hostId:id}, _meta:appOnly,
@@ -110,7 +115,7 @@ server.registerTool("set_chat_options", {
 });
 server.registerTool("open_board_task_chat", {
   description:"Open a saved chat or start one in the selected host and workspace.",
-  inputSchema:{taskId:id, hostId:id, threadId:id.optional(), readTurnId:id.optional(), projectId:id.optional(), cwd:id.optional(), commentId:id.nullable().optional(), review:z.boolean().optional(), useWorktree:z.boolean().optional(),reportBack:z.boolean().optional()},
+  inputSchema:{taskId:id, hostId:id, requestId:id.max(128).optional(), threadId:id.optional(), readTurnId:id.optional(), projectId:id.optional(), cwd:id.optional(), commentId:id.nullable().optional(), review:z.boolean().optional(), useWorktree:z.boolean().optional(),reportBack:z.boolean().optional()},
   _meta:appOnly,
 }, async selection => {
   await boardOrigin();
@@ -125,8 +130,8 @@ server.registerTool("task_workspaces", {
   return {content:[{type:"text",text:JSON.stringify(result)}],structuredContent:result};
 });
 server.registerTool("dispatch_task", {
-  description:"Only on explicit request. Create a linked task thread. Omit prompt and review to leave idle. Supply a prompt to run or review=true for a PR review. Use reportBack=true only when asked to publish one final task comment. Default chat only.",
-  inputSchema:{taskId:id,hostId:id,projectId:id,cwd:id,commentId:id.optional(),prompt:id.optional(),review:z.boolean().optional(),useWorktree:z.boolean().optional(),reportBack:z.boolean().optional()},
+  description:"Only on explicit request. Create a linked task thread. Use a fresh requestId per assignment and reuse it for retries. Omit prompt and review to leave idle. Supply a prompt to run or review=true for a PR review. Use reportBack=true only when asked to publish one final task comment. Default chat only.",
+  inputSchema:{taskId:id,hostId:id,requestId:id.max(128).optional(),projectId:id,cwd:id,commentId:id.optional(),prompt:id.optional(),review:z.boolean().optional(),useWorktree:z.boolean().optional(),reportBack:z.boolean().optional()},
 },async selection=>{
   await boardOrigin();
   const chat=await openTaskChat(selection);

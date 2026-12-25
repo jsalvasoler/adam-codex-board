@@ -24,18 +24,28 @@ function urlIndex(db) {
   return index;
 }
 
+// Commit the identity of each importer-owned card alongside the card itself.
+// If the separate sync config fails to commit, recover ownership by immutable
+// review ID and account. A URL match alone can never grant ownership.
+const receiptKey=(login,key)=>digest([login,key]);
 function plan(board,state,rows) {
+  const receipts=board.database.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='review_imports'").get()
+    ? board.database.prepare("SELECT task, status FROM review_imports WHERE identity=?") : null;
   const index=urlIndex(board.database);
   return rows.flatMap(row=>{
     const old=state.records[row.key];
     if (old?.dismissed || (old && old.updated>row.updated) || (!old && !row.requested)) return [];
     if (old?.pending && !row.requested) return [{row,action:"expire",matches:[]}];
-    const card=old?.taskId && board.getTask(old.taskId);
-    if (old?.taskId && (!card || card.archivedAt)) return [{row,action:"dismiss",matches:[]}];
+    const receipt=receipts?.get(receiptKey(state.login,row.key));
+    const owner=old?.taskId || receipt?.task;
+    const card=owner && board.getTask(owner);
+    if (owner && (!card || card.archivedAt)) return [{row,action:"dismiss",matches:[]}];
     const matches=card?[]:index.get(row.repo.toLowerCase()+"#"+row.number)??[];
     const ambiguous=matches.length>1 || matches[0]?.multiple;
     let action=card?"track":ambiguous?"choose":matches[0]?.archived?"dismiss":matches.length?"link":"create";
-    let managed=Boolean(old?.managed && card && card.status===old.managed);
+    const managedStatus=receipt && receipt.task===owner && (!old?.taskId || old.managed)
+      ? receipt.status : old?.managed;
+    let managed=Boolean(managedStatus && card && card.status===managedStatus);
     if (managed && board.database.prepare(`SELECT 1 FROM task_activities a,json_each(a.changes) c
       WHERE a.task_id=? AND a.actor_id!=? AND json_extract(c.value,'$.field')='status' LIMIT 1`).get(card.id,actor.id))
       managed=false;
@@ -44,7 +54,7 @@ function plan(board,state,rows) {
       if (closed(row) && state.autoDone && card.status!=="done") action="complete";
       else if (row.status==="Ready" && (card.status==="backlog" || (fresh && card.status==="done"))) action="promote";
     }
-    return [{row,action,matches,managed,fresh:Boolean(fresh),taskId:card?.id,version:card?.version,identifier:card?.identifier}];
+    return [{row,action,matches,managed:managed ? managedStatus : null,fresh:Boolean(fresh),taskId:card?.id,version:card?.version,identifier:card?.identifier}];
   });
 }
 
@@ -54,7 +64,7 @@ function apply(board,state,items,choices) {
     if (action==="expire") {delete state.records[row.key];continue;}
     const old=state.records[row.key];
     const choice=choices?.[row.key];
-    const record={...row,taskId:item.taskId,managed:item.managed?old.managed:null,
+    const record={...row,taskId:item.taskId,managed:item.managed,
       unread:fresh || Boolean(old?.unread),event:row.event || old?.event};
     if (choice==="dismiss" || action==="dismiss") {
       record.dismissed=true;
@@ -73,6 +83,10 @@ function apply(board,state,items,choices) {
     } else if (action==="promote" || action==="complete") {
       record.managed=action==="complete"?"done":"todo";
       board.updateTask(item.taskId,item.version,{status:record.managed},undefined,undefined,actor);
+    }
+    if (record.managed && ["create","promote","complete"].includes(action) && !record.dismissed) {
+      board.database.prepare("INSERT OR REPLACE INTO review_imports(identity,task,status) VALUES(?,?,?)")
+        .run(receiptKey(state.login,row.key),record.taskId,record.managed);
     }
     if (!row.requested) record.unread=false;
     state.records[row.key]=record;
@@ -128,12 +142,21 @@ export async function reviewSync(board,dir,input,{fetch=fetchReviews,schedule}={
         throw error;
       }
       if (typeof board==="function") board=board();
-      const items=plan(board,{...state,autoDone},page.rows.sort((a,b)=>a.key.localeCompare(b.key)));
-      const token=digest([page.login,repos,autoDone,items]);
-      if (preview) return {...view(board,state),preview:{login:page.login,items,token}};
-      if (confirm && input.token!==token) throw new Error("Review requests or cards changed. Preview again.");
-      Object.assign(state,{login:page.login,repos,autoDone});
-      apply(board,state,items,confirm?input.choices:{});
+      const warning=page.unavailable?.length
+        ? `Could not access ${page.unavailable.length} known pull request(s). Their saved state is unchanged.` : null;
+      if (!preview) board.database.exec("BEGIN IMMEDIATE");
+      try {
+        const items=plan(board,{...state,login:page.login,repos,autoDone},page.rows.sort((a,b)=>a.key.localeCompare(b.key)));
+        const token=digest([page.login,repos,autoDone,items,page.unavailable ?? []]);
+        if (preview) return {...view(board,state),warning,preview:{login:page.login,items,token}};
+        if (confirm && input.token!==token) throw new Error("Review requests or cards changed. Preview again.");
+        Object.assign(state,{login:page.login,repos,autoDone,warning});
+        board.database.exec("CREATE TABLE IF NOT EXISTS review_imports(identity TEXT PRIMARY KEY, task TEXT NOT NULL, status TEXT NOT NULL)");
+        apply(board,state,items,confirm?input.choices:{});
+        board.database.exec("COMMIT");
+      } finally {
+        if (!preview && board.database.isTransaction) board.database.exec("ROLLBACK");
+      }
       state.attempt=state.success=Date.now();
       state.error=null;
     }

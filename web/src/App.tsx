@@ -1,3 +1,4 @@
+import { savePanelFiles } from "./nativeAttachments";
 import { locale } from "./i18n";
 import { AttentionView, attentionGroups, markResultRead } from "./components/AttentionView";
 import { ReviewSync, reviewFlagsFor, acknowledgeReview, type ReviewState } from "./components/ReviewSync";
@@ -570,11 +571,11 @@ interface LocalRealtimeSyncProps {
   setActivity: Dispatch<SetStateAction<BoardActivity>>;
   selectedProjectId: string;
   detailTaskId: string | null;
-  refreshProjectList: () => Promise<void>;
+  refreshProjectList: () => Promise<boolean>;
   refreshTasks: (
     projectId: string,
     options?: { quiet?: boolean; signal?: AbortSignal },
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   refreshProjectBoardDisplaySettings: () => Promise<void>;
   setConnection: Dispatch<SetStateAction<ConnectionState>>;
   setCommentsRevision: Dispatch<SetStateAction<number>>;
@@ -582,7 +583,7 @@ interface LocalRealtimeSyncProps {
   setReadmeRevision: Dispatch<SetStateAction<number>>;
 }
 
-function LocalRealtimeSync({
+export function LocalRealtimeSync({
   setActivity,
   selectedProjectId,
   detailTaskId,
@@ -605,6 +606,7 @@ function LocalRealtimeSync({
     if (window.taskboardPanel) {
       setConnection("live");
       let previous: number | undefined;
+      let delay = 2500;
       let stopped = false;
       let timer: number;
       const check = async () => {
@@ -614,15 +616,29 @@ function LocalRealtimeSync({
           setConnection("live");
           // A turn can finish without a card mutation or a task comment.
           setActivity(current => JSON.stringify(current) === JSON.stringify(revision.activity) ? current : revision.activity);
-          if (!stopped && previous !== undefined && previous !== revision.version) {
+          // Acknowledge only a fully applied snapshot, including the first
+          // sample (initial list reads may predate it). Retry on the next poll.
+          if (previous !== revision.version) {
             const { selectedProjectId, detailTaskId } = selectionRef.current;
-            await refreshProjectList();
-            if (selectedProjectId) await refreshTasks(selectedProjectId, {quiet:true});
-            if (detailTaskId) setCommentsRevision(value => value + 1);
+            const projectsReady = await refreshProjectList();
+            if (stopped) return;
+            const tasksReady = selectedProjectId && selectionRef.current.selectedProjectId === selectedProjectId
+              && await refreshTasks(selectedProjectId, {quiet:true});
+            if (stopped) return;
+            if (projectsReady && tasksReady && selectedProjectId === selectionRef.current.selectedProjectId) {
+              previous = revision.version;
+              if (detailTaskId || selectionRef.current.detailTaskId) {
+                setCommentsRevision(value => value + 1);
+                setAttachmentsRevision(value => value + 1);
+              }
+            } else throw new Error("Snapshot not applied.");
           }
-          previous = revision.version;
-        } catch { if (!stopped) setConnection("reconnecting"); }
-        if (!stopped) timer = window.setTimeout(check, 2500);
+          delay = 2500;
+        } catch {
+          delay = Math.min(delay * 2, 10000);
+          if (!stopped) setConnection("reconnecting");
+        }
+        if (!stopped) timer = window.setTimeout(check, delay);
       };
       void check();
       return () => { stopped = true; window.clearTimeout(timer); };
@@ -2045,7 +2061,7 @@ export function App() {
         listProjects(),
         listTasks(GLOBAL_PROJECT_ID),
       ]);
-      if (requestId !== projectsRequestRef.current) return;
+      if (requestId !== projectsRequestRef.current) return false;
       setProjects(nextProjects.map((project) => project.id === GLOBAL_PROJECT_ID
         ? {
             ...project,
@@ -2057,6 +2073,7 @@ export function App() {
       setProjectLoadError((current) => (
         current?.operation === "refresh" && current.requestId === requestId ? null : current
       ));
+      return true;
     } catch (error) {
       if (requestId === projectsRequestRef.current) {
         setProjectLoadError({
@@ -2066,6 +2083,7 @@ export function App() {
           message: errorMessage(error),
         });
       }
+      return false;
     }
   }, []);
 
@@ -2084,7 +2102,7 @@ export function App() {
         listTasks(taskProjectId, options.signal),
         listArchivedTasks(taskProjectId, options.signal),
       ]);
-      if (requestId !== tasksRequestRef.current) return;
+      if (requestId !== tasksRequestRef.current) return false;
       setTasks(sortTasks(nextTasks));
       setArchivedTasks(sortTasks(nextArchivedTasks));
       setProjects((current) => current.map((project) => {
@@ -2098,12 +2116,14 @@ export function App() {
       setTasksLoadError((current) => (
         current?.requestId === requestId ? null : current
       ));
+      return true;
     } catch (error) {
       if ((error as Error).name !== "AbortError" && requestId === tasksRequestRef.current) {
         setTasksLoadError({ source: "tasks", requestId, message: errorMessage(error) });
       }
+      return false;
     } finally {
-      if (!options.quiet && requestId === tasksRequestRef.current) setTasksLoading(false);
+      if (requestId === tasksRequestRef.current) setTasksLoading(false);
     }
   }, []);
 
@@ -2524,14 +2544,18 @@ export function App() {
     if (!selectedProjectId || !editor) return;
     const targetProjectId = editorProjectId ?? selectedProjectId;
     setActionError(null);
-    let saved = await createTaskRequest(targetProjectId, draft);
+    const pending = [...inlineImages, ...inlineFiles];
+    const nativeUpload = window.taskboardPanel && pending.length > 0;
+    let saved = nativeUpload
+      ? await savePanelFiles<Task>("create_task", undefined, {projectId:targetProjectId,...draft}, pending)
+      : await createTaskRequest(targetProjectId, draft);
     setProjects((current) => current.map((project) => (
       project.id === targetProjectId
         ? { ...project, issueCount: project.issueCount + 1 }
         : project
     )));
     let postCreateWriteFailed = false;
-    if (inlineFiles.length > 0 || inlineImages.length > 0) {
+    if (!nativeUpload && pending.length > 0) {
       const [fileResults, inlineResults] = await Promise.all([
           Promise.allSettled(
             inlineFiles.map((file) => uploadAttachment(saved.id, file.file, "attachment")),
@@ -2787,7 +2811,7 @@ export function App() {
     ));
 
     try {
-      const updated = await updateTaskRequest(task, { ...taskToDraft(task), ...changes });
+      const updated = await updateTaskRequest(task, changes);
       setTasks((current) => sortTasks(current.map((candidate) =>
         candidate.id === updated.id ? updated : candidate,
       )));

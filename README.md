@@ -100,6 +100,8 @@ The dashboard checks attachments alongside thread activity and when opening the 
 
 The board tracks each PR by repository identity and number. A new review request marks the original card unread. Use **Mark read** in **PR reviews** to acknowledge it. Review submissions and removed requests have separate labels. Enable automatic completion if you want merged or closed PRs moved to Done. Existing linked cards and manual status changes keep their columns.
 
+An inaccessible pull request keeps its last known state. Check the warning and retry after restoring access.
+
 Sync uses read-only GitHub queries and local board writes. It never dispatches an agent, submits a review or uses model tokens. The local worker runs while you are logged in, including when the window is closed. It checks for overdue syncs after wake. Polling can miss requests withdrawn between checks. If authentication fails, check **PR reviews** for the last successful sync and retry. The board keeps associations, scoped PR metadata and dismissals in `github-reviews.sqlite` in its local data directory. Credentials stay with the CLI.
 
 ## Choose where work runs
@@ -116,6 +118,10 @@ A new worktree starts from committed files. Choose **Existing project folder** i
 
 Set `devbox.worktreeCheckout` to an alternate checkout of the same repository to create worktrees there at the selected project’s current commit. You can optionally set `devbox.checkoutCheck` to a trusted command and its arguments as a JSON array, and `devbox.checkoutReadyText` to the text its output must contain. This command runs on your SSH host in the alternate checkout. Keep machine-specific values in local settings.
 
+## Editing and attachments
+
+A conflicting title or description stays in the editor for you to resolve. You can paste images or attach up to 10 files totaling 8 MiB per save. The panel saves the text and files together. If a save fails, retry from the same draft.
+
 ## Activity and reports
 
 **Agent working** counts running chats. A blue dot means a new result is ready. Open that chat or select **Mark as read**. **Needs input** stays visible for an outstanding question or approval when Codex exposes it. A disconnected host shows **Status unknown**. These signals are independent of the task column.
@@ -124,11 +130,11 @@ Reports show the author and originating thread, for example **Codex · Check the
 
 Replies stay in the chat by default. To publish one linked comment, choose **Report back when finished** on a new or managed chat, dispatch with `reportBack: true`, or ask **“Post these findings to the task”**. For a longer assignment, end your prompt with **“and report back to the task when finished”**. Uncheck the option to cancel.
 
-The board requires both a request and a final **Task update** summary. It publishes only the summary, then returns to chat only. Steering and questions leave the request pending. A newer manual status change takes priority.
+The board requires both a request and a final **Task update** summary. It publishes only the summary, then returns to chat only. Steering and questions leave the request pending. A newer manual status change takes priority. A report never closes a task. When upgrading to 0.18.0, re-enable any pending reports. Older requests lack the turn boundary needed to exclude earlier replies.
 
-In **Threads**, choose **… → Manage chat** to attach context to a linked-only fork. Existing history is skipped. When upgrading, reopen existing managed chats through the board to refresh their instructions. The first sync treats existing history as read.
+In **Threads**, choose **… → Manage chat** to attach context to a linked-only fork. Existing history is skipped. Opening a task checks recent forks. Use **Refresh threads** for a complete search including older and idle forks. When upgrading, reopen existing managed chats through the board to refresh their instructions. The first sync treats existing history as read.
 
-If setup fails after a thread is saved, retry with the same settings or reopen it through **Threads**. If the first prompt may have been accepted, check the thread before sending it again.
+If setup fails after a thread is saved, retry with the same settings or reopen it through **Threads**. For tool calls, reuse the same `requestId` when retrying an assignment. If the first prompt may have been accepted, check the thread before sending it again. The dashboard will never automatically resend an uncertain prompt.
 
 ## Task status
 

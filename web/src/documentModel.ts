@@ -107,7 +107,9 @@ export function parseInternalDocumentUrl(
   baseUri: string,
 ): InternalDocumentReference | null {
   try {
-    const base = new URL(baseUri);
+    // Embedded panels can have an opaque base URI.
+    const base = new URL(globalThis.window?.taskboardPanel && /^\/?api\/attachments\//.test(href)
+      ? "https://taskboard.invalid/" : baseUri);
     base.search = "";
     base.hash = "";
     const url = new URL(href, base);

@@ -1,10 +1,11 @@
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { TaskboardDatabase } from "../../../server/database.mjs";
-import { parseReview, fetchReviews } from "../github-reviews.mjs";
+import { parseReview, fetchReviews, reviewResponse } from "../github-reviews.mjs";
 import { reviewSync } from "../review-sync.mjs";
 
 const user={type:"user",id:"local-user",name:"Test",avatarUrl:null};
@@ -26,7 +27,7 @@ function fixture(t) {
   }
   const create=url=>board.createTask({projectId:"local",title:"Manual",description:url,status:"in_progress",
     priority:"none",labels:[],actor:user,assignee:user,startDate:null,dueDate:null});
-  return {board,run,apply,create,tasks:()=>board.listTasks({})};
+  return {dir,board,run,apply,create,tasks:()=>board.listTasks({})};
 }
 
 test("preview, canonical URL matching, ambiguous selection, dismissal and idempotent imports",async t=>{
@@ -127,4 +128,58 @@ test("completion defaults off, repeated events preserve human decisions and defe
   assert.equal(board.getTask(card.id).status,"backlog");
   assert.equal(board.getTask(next.rows.find(r=>r.number===2).taskId).status,"todo");
   assert.equal(tasks().length,4);
+});
+
+test("failed batch rolls back and post-commit interruption preserves importer ownership",async t=>{
+  const {board,dir,apply,tasks,run}=fixture(t);
+  const a=row(1), b={...row(2),status:"Draft"};
+  board.database.exec(`CREATE TRIGGER fail_second BEFORE INSERT ON tasks
+    WHEN NEW.title LIKE '%#2 %' BEGIN SELECT RAISE(ABORT,'interrupted'); END`);
+  await assert.rejects(apply([a,b]),/interrupted/);
+  assert.equal(tasks().length,0);
+  board.database.exec("DROP TRIGGER fail_second");
+  const configDb=new DatabaseSync(join(dir,"github-reviews.sqlite"));
+  t.after(()=>configDb.close());
+  configDb.exec("CREATE TRIGGER fail_save BEFORE INSERT ON config BEGIN SELECT RAISE(ABORT,'lost config'); END");
+  await assert.rejects(apply([a,b]),/lost config/);
+  assert.equal(tasks().length,2);
+  configDb.exec("DROP TRIGGER fail_save");
+  const card=tasks().find(task=>task.title.includes("#1"));
+  board.updateTask(card.id,card.version,{description:"Edited after import"},undefined,undefined,user);
+  const result=await apply([a,b]);
+  assert.ok(result.rows.every(r=>r.managed==="backlog"));
+  await run("sync",[a,b].map(r=>({...r,status:"Ready"})));
+  assert.equal(tasks().length,2);
+  assert.ok(tasks().every(task=>task.status==="todo"));
+  assert.equal(board.getTask(card.id).description,"Edited after import");
+});
+
+test("inaccessible known reviews stay intact while independent changes sync",async t=>{
+  const {apply,run,board}=fixture(t);
+  const a=row(1), b=row(2);
+  const previous=await apply([a,b]);
+  const viewer={login:"viewer"};
+  let unavailable=true;
+  const fetch=state=>fetchReviews(state,async(_,v)=>{
+    if (!v) return {viewer};
+    if (v.ids) return {viewer,nodes:[unavailable?null:raw(2)]};
+    return {viewer,search:{nodes:[{...raw(1),isDraft:false},raw(3)],pageInfo:{hasNextPage:false}}};
+  });
+  const result=await run("sync",[],{},fetch);
+  assert.match(result.warning,/1 known/);
+  assert.deepEqual(result.rows.find(r=>r.key===b.key),previous.rows.find(r=>r.key===b.key));
+  assert.equal(board.getTask(result.rows.find(r=>r.key===a.key).taskId).status,"todo");
+  assert.equal(result.rows.length,3);
+  const {preview}=await run("preview",[],{},fetch);
+  unavailable=false;
+  await assert.rejects(run("apply",[],{token:preview.token},fetch),/Preview again/);
+  assert.equal((await run("sync",[],{},fetch)).warning,null);
+});
+
+test("accept only narrowly scoped partial errors on known review lookups",()=>{
+  const data={viewer:{login:"viewer"},nodes:[raw(1),raw(2)]};
+  const partial=errors=>reviewResponse(JSON.stringify({data,errors}),["pr1","pr2"],true);
+  assert.equal(partial([{type:"FORBIDDEN",path:["nodes",1]}]).nodes[1],null);
+  for(const errors of [[],[{type:"FORBIDDEN",path:["viewer"]}],[{type:"NOT_FOUND",path:["nodes",2]}],[{type:"RATE_LIMITED",path:["nodes",0]}]])
+    assert.throws(()=>partial(errors));
 });

@@ -1,3 +1,4 @@
+import { chatMembership, memberKey } from "./chat-membership.mjs";
 import { syncThreadPulls } from "./pull-requests.mjs";
 import { backgroundMarker } from "./task-context.mjs";
 
@@ -6,7 +7,7 @@ const busy = new Set();
 const lastSync = new Map();
 const owners = new Map();
 const key = (host,thread) => JSON.stringify([host,thread]);
-const statuses = new Map([["in progress","in_progress"],["review","in_review"],["blocked","blocked"],["done","done"]]);
+const statuses = new Map([["in progress","in_progress"],["review","in_review"],["blocked","blocked"]]);
 
 export function observeTurnEvent(host,thread,event) {
   if (event.params?.threadId !== thread && event.method !== "app-server/terminated") return;
@@ -23,12 +24,13 @@ function asActivity(row) {
     unread:Boolean(row.unread),turnId:row.result_turn ?? undefined,preview:row.preview ?? undefined};
 }
 
-export function readActivity(db) {
+export function readActivity(db,members) {
   const result = Object.create(null);
   for (const row of db.prepare(`SELECT a.*,l.title,r.thread AS managed FROM chat_activity a
     LEFT JOIN task_chat_lineage l USING(task,host,thread)
     LEFT JOIN report_threads r USING(task,host,thread)
     LEFT JOIN chat_subagents s USING(host,thread) WHERE s.thread IS NULL`).all()) {
+    if (members && !members.has(memberKey(row.task,row.host,row.thread))) continue;
     (result[row.task] ??= []).push(asActivity(row));
   }
   return result;
@@ -64,22 +66,45 @@ function applyTurn(database, db, row, turn, live) {
     WHERE a.task_id=? AND json_extract(c.value,'$.field')='status'
     AND (a.actor_type='user' OR a.actor_id NOT LIKE 'codex-%')
     AND unixepoch(a.created_at)>=? LIMIT 1`).get(row.task,started ?? 0);
+  // Process turns in chronological order. Earlier private replies still
+  // contribute unread activity, but cannot satisfy or cancel this opt-in.
+  let eligible=!row.report_boundary;
+  if (row.report_boundary==="from:"+turn.id) {
+    row.report_boundary=null;
+    eligible=true;
+  } else if (row.report_boundary==="after:"+turn.id) row.report_boundary=null;
   const preference = reportPreference(turn);
-  if (preference!==undefined && (started ?? 0)*1000 >= row.preference_at) row.report_back=Number(preference);
-  if (!live && ["interrupted","failed"].includes(turn.status)) row.report_back=0;
-  const report = !live && row.report_back && turn.status==="completed" &&
+  // A cancellation can be steering added after this turn started.
+  if (eligible && preference===false) row.report_back=0;
+  if (eligible && preference===true && (started ?? 0)*1000 >= row.preference_at) row.report_back=1;
+  if (eligible && !live && ["interrupted","failed"].includes(turn.status)) row.report_back=0;
+  const report = eligible && !live && row.report_back && turn.status==="completed" &&
     latestMessage(turn)?.match(/^\*\*Task update · (In Progress|Review|Blocked|Done)\*\*[ \t]*\r?\n([\s\S]+)/im);
-  const status = report ? statuses.get(report[1].toLowerCase()) :
+  // A report may summarize completion, but only the owner can close a task.
+  const status = report ? statuses.get(report[1].toLowerCase()) ?? task.status :
     (["todo","backlog"].includes(task.status) && (live || turn.status==="completed") ? "in_progress" : task.status);
   const time=turn.completedAt ?? started ?? 0;
   const previous=db.prepare("SELECT last_completed FROM task_report_times WHERE task=?").get(row.task);
-  if (!newer && time >= (previous?.last_completed ?? 0) && status!==task.status)
-    database.moveTask(row.task,task.version,status,undefined,undefined,undefined,actor);
-  if (!report || !report[2].trim()) return;
-  if (!database.database.prepare("SELECT 1 FROM comments WHERE task_id=? AND author_id=?").get(row.task,actor.id)) {
-    const threadBinding={threadId:row.thread,codexHostId:row.host,codexProjectId:row.project,
-      codexProjectKind:row.host==="local"?"local":"remote",workspacePath:row.cwd};
-    database.createComment(row.task,{body:report[2].trim(),threadBinding,actor});
+  const move=()=>{
+    if (!newer && time >= (previous?.last_completed ?? 0) && status!==task.status)
+      database.moveTask(row.task,task.version,status,undefined,undefined,undefined,actor);
+  };
+  if (!report) return move();
+  if (!report[2].trim()) return;
+  if (!db.prepare("SELECT 1 FROM processed_turns WHERE thread=? AND turn=?").get(row.thread,turn.id)) {
+    database.withTransaction(()=>{
+      // Store a delivery receipt alongside the comment and status. Retrying
+      // after a failed chat checkpoint must not recreate even a deleted comment.
+      database.database.exec(`CREATE TABLE IF NOT EXISTS task_report_deliveries (
+        task TEXT, host TEXT, thread TEXT, turn TEXT, PRIMARY KEY(task,host,thread,turn))`);
+      const receipt=database.database.prepare("INSERT OR IGNORE INTO task_report_deliveries VALUES (?,?,?,?)")
+        .run(row.task,row.host,row.thread,turn.id);
+      if (!receipt.changes || database.database.prepare("SELECT 1 FROM comments WHERE task_id=? AND author_id=?").get(row.task,actor.id)) return;
+      const threadBinding={threadId:row.thread,codexHostId:row.host,codexProjectId:row.project,
+        codexProjectKind:row.host==="local"?"local":"remote",workspacePath:row.cwd};
+      database.createComment(row.task,{body:report[2].trim(),threadBinding,actor});
+      move();
+    });
   }
   db.prepare("INSERT OR REPLACE INTO task_report_times VALUES (?,?)").run(row.task,Math.max(time,previous?.last_completed ?? 0));
   db.prepare("INSERT OR IGNORE INTO processed_turns VALUES (?,?)").run(row.thread,turn.id);
@@ -158,30 +183,30 @@ function storeSnapshot(database,db,row,result) {
     if (question) { asyncQuestion=1; preview=question.slice(0,220); }
     if (readState && !readState.firstUnread && state!=="failed" && (turnId!==current.result_turn || current.read_revision!==revision)) unread=0;
     db.prepare(`UPDATE chat_activity SET checkpoint=?,initialized=1,state=?,unread=?,result_turn=?,preview=?,
-      report_back=?,updated=?,read_revision=?,checked=?,async_question=? WHERE task=? AND host=? AND thread=?`)
-      .run(checkpoint,state,Number(unread),turnId,preview,row.report_back,updated ?? null,revision,Date.now(),asyncQuestion,...args);
+      report_back=?,report_boundary=?,updated=?,read_revision=?,checked=?,async_question=? WHERE task=? AND host=? AND thread=?`)
+      .run(checkpoint,state,Number(unread),turnId,preview,row.report_back,row.report_boundary,updated ?? null,revision,Date.now(),asyncQuestion,...args);
     db.exec("COMMIT");
   } finally { if (db.isTransaction) db.exec("ROLLBACK"); }
 }
 
 function trackedChats(database,db) {
-  const links=db.prepare(`SELECT task,host,thread FROM task_chats UNION
-    SELECT task,host,thread FROM task_chat_lineage`).all();
-  if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bindings'").get())
-    links.push(...db.prepare("SELECT task,host,thread FROM bindings").all());
-  links.push(...database.database.prepare(`SELECT id AS task,COALESCE(thread_codex_host_id,'local') AS host,
-    thread_id AS thread FROM tasks WHERE thread_id IS NOT NULL UNION
-    SELECT task_id,COALESCE(thread_codex_host_id,'local'),thread_id FROM comments WHERE thread_id IS NOT NULL`).all());
+  const members=chatMembership(db,database.database);
   const active=new Set(database.database.prepare("SELECT id FROM tasks WHERE archived_at IS NULL AND status NOT IN ('done','canceled')").all().map(t=>t.id));
   const add=db.prepare("INSERT OR IGNORE INTO chat_activity(task,host,thread) VALUES (?,?,?)");
-  for (const {task,host,thread} of links) if (active.has(task)) add.run(task,host,thread);
+  for (const {task,host,thread} of members.values()) if (active.has(task)) add.run(task,host,thread);
   const rows=db.prepare(`SELECT a.*,c.cwd,c.project,r.thread AS managed FROM chat_activity a
     LEFT JOIN task_chats c USING(task,host,thread) LEFT JOIN report_threads r USING(task,host,thread)
     LEFT JOIN chat_subagents s USING(host,thread) WHERE s.thread IS NULL`).all();
-  const clear=db.prepare("UPDATE chat_activity SET state='idle',unread=0 WHERE task=? AND host=? AND thread=?");
+  const retire=db.prepare("DELETE FROM chat_activity WHERE task=? AND host=? AND thread=?");
+  const pause=db.prepare("UPDATE chat_activity SET state='idle',async_question=0 WHERE task=? AND host=? AND thread=?");
   return rows.filter(r=>{
+    if (!members.has(memberKey(r.task,r.host,r.thread))) {
+      // Relinking an orphan starts a new baseline, never a backlog replay.
+      retire.run(r.task,r.host,r.thread);
+      return false;
+    }
     if (active.has(r.task)) return true;
-    if (r.state!=="idle" || r.unread) clear.run(r.task,r.host,r.thread);
+    if (r.state!=="idle" || r.async_question) pause.run(r.task,r.host,r.thread);
     return false;
   });
 }
@@ -239,7 +264,8 @@ export async function collectActivity(database,force,openLinks,appServer) {
         api=appServer(host);
         await syncHost(database,db,api,rows,force);
       } catch(error) {
-        db.prepare("UPDATE chat_activity SET state='unknown' WHERE host=?").run(host);
+        const mark=db.prepare("UPDATE chat_activity SET state='unknown' WHERE task=? AND host=? AND thread=?");
+        for (const row of rows) mark.run(row.task,row.host,row.thread);
         console.error("Cannot sync host",host,error.message);
       } finally {busy.delete(host);await api?.close();}
     }));

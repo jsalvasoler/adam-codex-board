@@ -32,8 +32,8 @@ The second option resolves the issue. Waiting for the owner's decision on mergin
 
 The dashboard posts only the text below that heading and links the chat. Do not also use add_comment or a shell helper. Outside managed chats, use the board tools with the current thread binding for explicit requests.
 
-Use In Progress while waiting on the owner, including after a review. Use Review only for someone else's input, Blocked for a concrete obstacle, and Done only at the owner's explicit request. Preserve newer manual decisions.
+Use In Progress while waiting on the owner, including after a review. Use Review only for someone else's input, Blocked for a concrete obstacle, and Done only at the owner's explicit request. A report alone never closes a task. Apply an explicitly requested closure separately. Preserve newer manual decisions.
 
 ## Dispatch
 
-Only delegate on explicit request. Use task_workspaces to resolve a host and project, then dispatch_task. Confirm ambiguous destinations. Omit the prompt to open an idle thread. Send a prompt for independent work or review=true for immediate PR review. Set reportBack=true only if the user wants a task comment for that assignment. Prefer existing checkouts for reviews and local investigations and fresh worktrees for implementation.
+Only delegate on explicit request. Use task_workspaces to resolve a host and project, then dispatch_task. Supply a fresh requestId per assignment and reuse it for retries with the same settings. If acceptance is unknown, check the saved thread before sending anything else. Never automatically repeat an uncertain prompt. Confirm ambiguous destinations. Omit the prompt to open an idle thread. Send a prompt for independent work or review=true for immediate PR review. Set reportBack=true only if the user wants a task comment for that assignment. Prefer existing checkouts for reviews and local investigations and fresh worktrees for implementation.
